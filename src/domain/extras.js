@@ -1,0 +1,57 @@
+export function computeExtraPlan(state, dist) {
+  const amt = Math.max(0, state.extraDraft.amount);
+  const strat = state.extraDraft.strategy;
+  const hasDebts = dist.activeDebts.length > 0;
+  const shortfall = dist.fixedShortfall;
+  const buckets = [];
+  let rem = amt;
+
+  if (amt <= 0) return { buckets: [], title: 'Ingresa un monto extra', subtitle: 'Empieza en 0 · Escribe un monto para ver el desglose', savingsPortion: 0 };
+
+  if (strat === 'smart') {
+    if (shortfall > 0 && rem > 0) {
+      const c = Math.min(rem, shortfall);
+      buckets.push({ key: 'deficit', name: 'Cubrir déficit de fijos', desc: 'Protege tus compromisos', emoji: '🛡️', color: '#FF3B30', amount: c, isSavings: false });
+      rem -= c;
+    }
+    if (rem > 0) {
+      if (hasDebts) {
+        const s = Math.round(rem * 0.40);
+        const d = Math.round(rem * 0.30);
+        const f = rem - s - d;
+        buckets.push({ key: 'save', name: 'Ahorro / Inversión', desc: '40% para crecer tu patrimonio', emoji: '📈', color: '#0EA5E9', amount: s, isSavings: true });
+        buckets.push({ key: 'debt', name: 'Abono a deudas', desc: '30% para salir más rápido', emoji: '💳', color: '#FF9500', amount: d, isSavings: false });
+        buckets.push({ key: 'fun',  name: 'Disfrute y metas', desc: '30% para celebrar sin culpa', emoji: '🎉', color: '#AF52DE', amount: f, isSavings: false });
+      } else {
+        const s = Math.round(rem * 0.60);
+        const f = rem - s;
+        buckets.push({ key: 'save', name: 'Ahorro e Inversión', desc: '60% a rendimientos y colchón', emoji: '📈', color: '#0EA5E9', amount: s, isSavings: true });
+        buckets.push({ key: 'fun',  name: 'Disfrute y metas', desc: '40% para disfrutar tu logro', emoji: '🎉', color: '#AF52DE', amount: f, isSavings: false });
+      }
+    }
+    return {
+      buckets,
+      title: 'Estrategia Inteligente',
+      subtitle: hasDebts ? '40% Ahorro · 30% Deudas · 30% Disfrute' : '60% Ahorro · 40% Disfrute',
+      savingsPortion: buckets.filter(b => b.isSavings).reduce((a, b) => a + b.amount, 0)
+    };
+  }
+
+  if (strat === 'wealth') {
+    const s = Math.round(amt * 0.70);
+    const f = amt - s;
+    buckets.push({ key: 'save', name: 'Ahorro e Inversión (70%)', desc: 'Acelera tus rendimientos', emoji: '🚀', color: '#28C76F', amount: s, isSavings: true });
+    buckets.push({ key: 'fun',  name: 'Disfrute controlado (30%)', desc: 'Recompensa por tu ingreso', emoji: '❤️', color: '#AF52DE', amount: f, isSavings: false });
+    return { buckets, title: 'Patrimonio (70/30)', subtitle: 'Enfoque fuerte en crecimiento', savingsPortion: s };
+  }
+
+  if (hasDebts) {
+    const d = Math.round(amt * 0.75);
+    const s = amt - d;
+    buckets.push({ key: 'debt', name: 'Abono directo a deuda (75%)', desc: `Prioriza "${dist.activeDebts[0].name}"`, emoji: '🔥', color: '#FF3B30', amount: d, isSavings: false });
+    buckets.push({ key: 'save', name: 'Respaldo de emergencia (25%)', desc: 'Evita volver a endeudarte', emoji: '🛡️', color: '#0EA5E9', amount: s, isSavings: true });
+    return { buckets, title: 'Matar Deudas (75/25)', subtitle: 'Libera flujo mensual rápido', savingsPortion: s };
+  }
+  buckets.push({ key: 'save', name: '100% Ahorro e Inversión', desc: 'Sin deudas activas, todo crece para ti', emoji: '🏆', color: '#28C76F', amount: amt, isSavings: true });
+  return { buckets, title: 'Libre de Deudas', subtitle: '100% hacia tu patrimonio', savingsPortion: amt };
+}
