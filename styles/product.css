@@ -121,8 +121,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .input-box:is(input, select, textarea) { font-size: max(16px, .94rem) !important; }
 #clearSalaryBtn { min-height: 40px; min-width: 40px; }
 #salaryInput { min-width: 0; }
-.sheet-backdrop:not(.open), .fullscreen-modal:not(.open), .walkthrough-modal:not(.open) { visibility: hidden; }
-.sheet-backdrop.open, .fullscreen-modal.open, .walkthrough-modal.open { visibility: visible; }
+.sheet-backdrop:not(.open), .fullscreen-modal:not(.open) { visibility: hidden; }
+.sheet-backdrop.open, .fullscreen-modal.open { visibility: visible; }
 body.modal-locked { touch-action: auto; }
 .onboarding-card { overflow-y: auto; overscroll-behavior: contain; }
 #obStepContent .txt-sec, #obStepContent label { font-size: .9rem !important; }
@@ -189,7 +189,6 @@ body.modal-locked { touch-action: auto; }
 .calendar-fields p { margin: 0; }
 .text-control { padding: .23rem .18rem; border: none; background: none; font-weight: 750; cursor: pointer; }
 .text-control:hover { text-decoration: underline; }
-.expense-heading h2, .guide-heading h2, .learning-library h2, .advice-summary h2, .dialog-heading h2 {
   margin: 0; font-size: 1.1rem; font-weight: 760; letter-spacing: -.025em;
 }
 .expense-heading p { margin: .18rem 0 0; }
@@ -236,29 +235,6 @@ body.modal-locked { touch-action: auto; }
 .expense-actions { display: flex; gap: .55rem; margin-top: .25rem; }
 .expense-actions .btn-primary { flex: 1; }
 
-.guide-library { display: grid; gap: .75rem; padding: .35rem .06rem .2rem; }
-.guide-heading p, .advice-summary > p { margin: .35rem 0 0; color: var(--text-secondary); font-size: .88rem; line-height: 1.48; }
-.guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
-.guide-card {
-  display: flex; flex-direction: column; align-items: stretch; overflow: hidden; cursor: pointer;
-  text-align: left; color: var(--text-primary); padding: 0;
-}
-.guide-card img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover; background: var(--fill-soft); }
-.guide-card-copy { display: grid; padding: .7rem; gap: .35rem; }
-.guide-card-copy strong { font-size: .92rem; line-height: 1.25; }
-.guide-card:hover { border-color: var(--ios-blue); }
-.guide-dialog-cover { position: relative; }
-.guide-dialog-cover img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; background: var(--fill-soft); }
-.guide-dialog-cover button { position: absolute; top: .7rem; right: .7rem; background: var(--glass-bg); }
-.guide-dialog-copy { padding: 1rem; }
-.guide-dialog-copy h2 { margin: .25rem 0 .5rem; font-size: 1.4rem; }
-.guide-dialog-copy :is(p, li), .learning-library details p { line-height: 1.53; font-size: .94rem; color: var(--text-secondary); }
-.guide-dialog-copy ol { padding-left: 1.35rem; }
-.guide-dialog-copy li + li { margin-top: .42rem; }
-.guide-prompt { padding: .78rem; border-radius: .7rem; background: var(--fill-soft); font-weight: 740; }
-.learning-library details { border-top: 1px solid var(--separator); }
-.learning-library h2 { margin-bottom: .7rem; }
-.learning-library details p { margin: 0 0 .85rem; }
 .investment-library #adviceContainer { margin-top: .45rem; }
 .investment-library > summary { padding-block: .3rem; }
 .advice-summary dl { margin: .8rem 0 0; gap: .42rem; }
@@ -267,11 +243,9 @@ body.modal-locked { touch-action: auto; }
 .advice-summary dd { margin: .24rem 0 0; font-weight: 790; }
 .advice-summary > .advice-footnote { font-size: .76rem; padding-top: .58rem; }
 
-@media (min-width: 640px) { .guide-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 360px) {
   .budget-summary .glass-card > p:first-child { font-size: .7rem !important; }
   .calendar-links summary, .text-control { font-size: .76rem; }
-  .guide-card-copy { padding: .55rem; }
   .ios-tabbar { padding-inline: .12rem; }
 }
 @media (max-height: 550px) { .ios-header { position: static; } }
@@ -297,3 +271,54 @@ body.modal-locked { touch-action: auto; }
   line-height: 1.35;
 }
 .expense-balance.txt-red { color: var(--ios-red); }
+
+/* Primary navigation and compact sections */
+:root { --bg-base: #f5f7f4; }
+html.dark { --bg-base: #121a17; }
+.ambient-bg { background: var(--bg-base); }
+.ios-tabbar { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tabbar-indicator, html.dark .tabbar-indicator {
+  width: calc((100% - .4rem) / 5);
+  transition: transform 180ms ease-out;
+}
+.tab-btn span { font-size: clamp(11px, 3vw, 13px); }
+.tab-btn.active svg { transform: none; }
+.tab-view.anim-fade { animation: product-appear 170ms ease-out both; }
+.product-dialog[open] { animation: product-appear 160ms ease-out both; }
+@keyframes product-appear {
+  from { opacity: .7; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-view.anim-fade, .product-dialog[open] { animation: none; }
+}
+
+.pay-calendar { padding-block: .65rem; }
+.period-heading strong { font-size: .87rem; line-height: 1.3; }
+.income-card, html.dark .income-card { background: #1d4938; }
+.budget-summary {
+  gap: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-card);
+  background: var(--glass-bg);
+  padding: .22rem;
+}
+.budget-summary .glass-card { border: 0; box-shadow: none; border-radius: 0 !important; }
+.budget-summary .glass-card + .glass-card { border-inline-start: 1px solid var(--separator); }
+.compact-section > summary, .expense-options > summary {
+  cursor: pointer;
+  color: var(--text-primary);
+  font-weight: 720;
+  line-height: 1.4;
+}
+.compact-section[open] > summary, .expense-options[open] > summary { margin-bottom: .75rem; }
+.expense-options { padding: .65rem 0; border-block: 1px solid var(--separator); }
+.expense-options label + label { margin-top: .65rem; }
+.back-link { align-self: flex-start; }
+#debtsCardContainer:empty { display: none; }
+.expense-heading h2, .advice-summary h2, .dialog-heading h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: -.025em;
+}
+.advice-summary > p { color: var(--text-secondary); line-height: 1.45; }

@@ -26,7 +26,6 @@ export function loadState(state) {
     state.darkMode = Boolean(p.darkMode);
     state.checkedKeys = p.checkedKeys && typeof p.checkedKeys === 'object' ? p.checkedKeys : {};
     state.onboardingDone = Boolean(p.onboardingDone);
-    state.walkthroughDone = Boolean(p.walkthroughDone);
     state.history = Array.isArray(p.history) ? p.history : [];
     state.paySchedule = normalizeSchedule(p.paySchedule);
     Object.assign(state, normalizePeriodData(p));
@@ -151,7 +150,6 @@ export function persistState(state) {
       debtSim: state.debtSim,
       marketSim: state.marketSim,
       onboardingDone: state.onboardingDone,
-      walkthroughDone: state.walkthroughDone,
       core: state.core,
       debts: state.debts,
       goals: state.goals,

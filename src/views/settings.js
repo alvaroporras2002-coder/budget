@@ -132,18 +132,16 @@ export const markup = `
   </section>
 
   <!-- Categorías Principales -->
-  <section class="glass-card p-16">
-    <h2 style="font-size:1rem;font-weight:800;margin:0;">Categorías Principales</h2>
-    <p class="txt-sec" style="font-size:0.75rem;margin:0.2rem 0 0.75rem;">Alterna entre 🔒 Fijo, ⚡ Auto (%) o 🚫 No uso</p>
+  <details class="glass-card p-16 compact-section">
+    <summary>Categorías Principales</summary>
     <div id="settingsCoreList" class="flex flex-col gap-12"></div>
-  </section>
+  </details>
 
   <!-- Servicios, Suscripciones y Otros Gastos -->
-  <section class="glass-card p-16">
-    <h2 style="font-size:1rem;font-weight:800;margin:0;">Servicios y Otros Gastos</h2>
-    <p class="txt-sec" style="font-size:0.75rem;margin:0.2rem 0 0.75rem;">Inician pausados en 0 hasta que los actives</p>
+  <details class="glass-card p-16 compact-section">
+    <summary>Servicios y Otros Gastos</summary>
     <div id="settingsServicesList" class="flex flex-col gap-12"></div>
-  </section>
+  </details>
 
   <!-- Acciones rápidas: Vaciar a cero, Tour, Onboarding, Restaurar -->
   <section class="glass-card p-16 flex flex-col gap-10">
@@ -153,29 +151,17 @@ export const markup = `
     </div>
 
     <button id="clearAllToZeroBtn" type="button" class="btn-primary btn-red w-full">
-      🧹 Vaciar todo a cero (0)
+      Borrar datos
     </button>
 
-    <button id="replayWalkthroughBtn" type="button" class="btn-glass w-full">
-      ✨ Ver Tour Animado de la app
-    </button>
 
     <button id="restartOnboardingBtn" type="button" class="btn-glass w-full">
-      🧭 Reiniciar configuración inicial (Onboarding)
+      Editar configuración inicial
     </button>
 
 
   </section>
 
-  <!-- Guía rápida para instalar en iPhone -->
-  <section class="glass-card p-16">
-    <h3 class="text-center" style="font-size:0.9375rem;font-weight:800;margin:0 0 0.625rem;">📱 Instalar en tu iPhone</h3>
-    <ol class="txt-sec flex flex-col gap-8" style="font-size:0.8125rem;padding-left:1.125rem;margin:0;line-height:1.45;">
-      <li>Abre este archivo en <strong>Safari</strong> desde tu iPhone.</li>
-      <li>Toca el botón <strong>Compartir</strong> en la barra inferior.</li>
-      <li>Elige <strong>"Agregar a pantalla de inicio"</strong> para usarla como app nativa.</li>
-    </ol>
-  </section>
 </main>
 `;
 

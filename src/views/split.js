@@ -5,19 +5,6 @@ import { expenseMarkup } from '../components/expense-log.js';
 export const markup = `
 <main id="view-split" class="tab-view active">
 
-  <!-- Saludo personalizado centrado -->
-  <p id="greetingLine" class="text-center txt-sec" style="font-size:0.8125rem;font-weight:700;margin:0;">
-    Empieza desde cero · Escribe tu monto recibido
-  </p>
-
-  <!-- Control Segmentado: Mensual / Quincenal / Semanal -->
-  <div id="periodControl" class="segmented cols-3" data-index="0">
-    <div class="segmented-thumb"></div>
-    <button type="button" class="segmented-btn is-active" data-period="monthly">Mensual</button>
-    <button type="button" class="segmented-btn" data-period="biweekly">Quincenal</button>
-    <button type="button" class="segmented-btn" data-period="weekly">Semanal</button>
-  </div>
-
   ${calendarMarkup}
 
   <!-- Tarjeta Principal: Ingreso desde cero -->
@@ -79,10 +66,10 @@ export const markup = `
 
   ${expenseMarkup}
 
-  <!-- Barra de Distribución + Progreso de Transferencias -->
-  <section class="glass-card p-16">
+  <details class="glass-card p-16 compact-section">
+    <summary>Detalle del reparto</summary>
     <div class="flex items-center justify-between gap-8 mb-6">
-      <span style="font-size:0.84375rem;font-weight:800;">Plan de reparto</span>
+
       <span id="doneCounterText" class="txt-blue" style="font-size:0.75rem;font-weight:800;">0 sobres listos</span>
     </div>
 
@@ -93,10 +80,10 @@ export const markup = `
     </div>
 
     <div class="flex items-center justify-between gap-8 mt-8" style="font-size:0.71875rem;">
-      <span class="txt-ter">Toca Fijo o Auto para editar un sobre</span>
+      <button id="budgetOverviewBtn" type="button" class="text-control">Resumen financiero</button>
       <button id="resetChecksBtn" type="button" class="mini-pill-btn hidden">Desmarcar</button>
     </div>
-  </section>
+  </details>
 
   <!-- Tarjeta Consolidada de Deudas con interés, plazo y simulación -->
   <section id="debtsCardContainer"></section>
@@ -142,20 +129,12 @@ export const markup = `
 `;
 
 export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI,
-  renderCalendar, renderExpenseLog, openGuideFromBudget }) {
-  document.getElementById('variableAlert').addEventListener('click', event => {
-    if (event.target.closest('[data-budget-help]')) openGuideFromBudget('estres-por-pagos');
-  });
+  renderCalendar, renderExpenseLog }) {
   function renderSplitView() {
     const dist = computeDistribution();
     syncCurrencyUI();
     renderCalendar(dist.period);
     const expenses = renderExpenseLog(dist);
-
-    const name = state.profile.name.trim();
-    document.getElementById('greetingLine').textContent = name
-      ? `Hola, ${name}`
-      : 'Tu presupuesto por período';
 
     const pIdx = state.period === 'monthly' ? 0 : (state.period === 'biweekly' ? 1 : 2);
     setSegmentedIndex(document.getElementById('periodControl'), pIdx);
@@ -196,7 +175,6 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
           <div>
             <p class="txt-red" style="font-size:0.84375rem;font-weight:800;margin:0;">Tus fijos superan este pago por ${fmtMoney(dist.fixedShortfall)}</p>
             <p class="txt-sec" style="font-size:0.75rem;margin:0.2rem 0 0;">Revisa tus compromisos o conecta un ingreso extra.</p>
-            <button type="button" class="text-control" data-budget-help>Cómo priorizar pagos →</button>
           </div>
         </div>
       `;

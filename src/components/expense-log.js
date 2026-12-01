@@ -26,10 +26,13 @@ export const expenseMarkup = `
           max="999999999999" step="0.01" placeholder="0" required />
       </label>
       <label>Categoría <select class="input-box" id="expenseCategory" required></select></label>
+      <details class="expense-options" id="expenseOptions">
+        <summary>Fecha y nota</summary>
       <label>Fecha <input class="input-box" id="expenseDate" type="date" required /></label>
       <label>Nota (opcional)
         <input class="input-box" id="expenseNote" type="text" maxlength="90" placeholder="Ej. Supermercado" />
       </label>
+      </details>
       <div class="expense-actions">
         <button type="button" class="btn-secondary txt-red" id="deleteExpenseBtn" hidden>Eliminar</button>
         <button type="submit" class="btn-primary">Guardar gasto</button>
@@ -72,6 +75,7 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
     amount.step = state.currency === 'CRC' ? '1' : '0.01';
     amount.min = amount.step;
     note.value = expense?.note ?? '';
+    get('expenseOptions').open = Boolean(expense);
     get('expenseCurrency').textContent = state.currency === 'USD' ? '($)' : '(₡)';
     get('expenseDialogTitle').textContent = expense ? 'Editar gasto' : 'Registrar gasto';
     remove.hidden = !expense;
@@ -96,6 +100,7 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
     if (expense) openExpense(null, expense, button);
   });
 
+  date.addEventListener('invalid', () => { get('expenseOptions').open = true; });
   form.addEventListener('submit', event => {
     event.preventDefault();
     const category = categories.find(item => item.id === categoryField.value);
