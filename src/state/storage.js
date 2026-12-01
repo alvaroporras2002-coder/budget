@@ -1,0 +1,166 @@
+import { normalizeSchedule } from '../domain/calendar.js';
+import { normalizeExpense } from '../domain/expenses.js';
+import { normalizePeriodData } from './pay-periods.js';
+import { CORE_CATEGORIES, zeroCore } from './defaults.js';
+
+const STORAGE_KEY = 'mi_salario_zero_v1';
+
+export function loadState(state) {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        state.darkMode = true;
+      }
+      return;
+    }
+    const p = JSON.parse(raw);
+    if (!p || typeof p !== 'object') return;
+
+    state.currency = p.currency === 'USD' ? 'USD' : 'CRC';
+    state.exchangeRate = Math.max(1, Number(p.exchangeRate) || 510);
+    state.period = ['monthly', 'biweekly', 'weekly'].includes(p.period) ? p.period : 'monthly';
+    state.salary = Math.max(0, Math.round(Number(p.salary) || 0));
+    state.fontScale = [0.95, 1, 1.12, 1.25].includes(Number(p.fontScale)) ? Number(p.fontScale) : 1;
+    state.lowMonthMode = Boolean(p.lowMonthMode);
+    state.darkMode = Boolean(p.darkMode);
+    state.checkedKeys = p.checkedKeys && typeof p.checkedKeys === 'object' ? p.checkedKeys : {};
+    state.onboardingDone = Boolean(p.onboardingDone);
+    state.walkthroughDone = Boolean(p.walkthroughDone);
+    state.history = Array.isArray(p.history) ? p.history : [];
+    state.paySchedule = normalizeSchedule(p.paySchedule);
+    Object.assign(state, normalizePeriodData(p));
+    state.expenses = Array.isArray(p.expenses) ? p.expenses.map(normalizeExpense).filter(Boolean) : [];
+
+    if (p.profile && typeof p.profile === 'object') {
+      state.profile = {
+        name: String(p.profile.name || ''),
+        age: String(p.profile.age || ''),
+        goal: String(p.profile.goal || 'balance'),
+        risk: ['conservative', 'moderate', 'aggressive'].includes(p.profile.risk) ? p.profile.risk : 'moderate'
+      };
+    }
+
+    if (p.debtSim && typeof p.debtSim === 'object') {
+      state.debtSim = {
+        extraMonthly: Math.max(0, Math.round(Number(p.debtSim.extraMonthly) || 0)),
+        strategy: p.debtSim.strategy === 'snowball' ? 'snowball' : 'avalanche'
+      };
+    }
+
+    if (p.marketSim && typeof p.marketSim === 'object') {
+      state.marketSim = {
+        profile: ['conservative', 'moderate', 'growth'].includes(p.marketSim.profile) ? p.marketSim.profile : 'moderate',
+        monthlyContrib: Math.max(0, Math.round(Number(p.marketSim.monthlyContrib) || 0)),
+        initialSum: Math.max(0, Math.round(Number(p.marketSim.initialSum) || 0)),
+        years: [1, 3, 5, 10, 20].includes(Number(p.marketSim.years)) ? Number(p.marketSim.years) : 5
+      };
+    }
+
+    if (p.core && typeof p.core === 'object') {
+      const def = zeroCore();
+      CORE_CATEGORIES.forEach(c => {
+        const sc = p.core[c.key];
+        if (sc && typeof sc === 'object') {
+          def[c.key] = {
+            mode: ['fixed', 'variable', 'unused'].includes(sc.mode) ? sc.mode : def[c.key].mode,
+            fixedAmount: Math.max(0, Math.round(Number(sc.fixedAmount) || 0)),
+            weight: Math.max(1, Number(sc.weight) || def[c.key].weight)
+          };
+        }
+      });
+      state.core = def;
+    }
+
+    if (Array.isArray(p.debts)) {
+      state.debts = p.debts.map(d => ({
+        id: String(d.id || 'debt_' + Math.random().toString(36).slice(2, 7)),
+        name: String(d.name || 'Deuda'),
+        amount: Math.max(0, Math.round(Number(d.amount) || 0)),
+        balance: Math.max(0, Math.round(Number(d.balance) || 0)),
+        apr: d.apr == null ? null : Math.max(0, Math.min(120, Number(d.apr) || 0)),
+        termMonths: Math.max(1, Math.min(360, parseInt(d.termMonths, 10) || 12)),
+        active: Boolean(d.active)
+      }));
+    }
+
+    if (Array.isArray(p.goals)) {
+      state.goals = p.goals.map(g => ({
+        id: String(g.id || 'goal_' + Math.random().toString(36).slice(2, 7)),
+        name: String(g.name || 'Meta'),
+        emoji: String(g.emoji || '🎯'),
+        target: Math.max(1, Math.round(Number(g.target) || 0)),
+        saved: Math.max(0, Math.round(Number(g.saved) || 0)),
+        months: Math.max(1, parseInt(g.months, 10) || 12),
+        color: String(g.color || '#0EA5E9')
+      }));
+    }
+
+    if (Array.isArray(p.services)) {
+      state.services = p.services.map(s => ({
+        id: String(s.id || 'srv_' + Math.random().toString(36).slice(2, 7)),
+        name: String(s.name || 'Gasto'),
+        emoji: String(s.emoji || '🎯'),
+        color: String(s.color || '#5856D6'),
+        mode: ['fixed', 'variable', 'unused'].includes(s.mode) ? s.mode : 'unused',
+        fixedAmount: Math.max(0, Math.round(Number(s.fixedAmount) || 0)),
+        weight: Math.max(1, Number(s.weight) || 4),
+        isEssential: Boolean(s.isEssential),
+        custom: Boolean(s.custom)
+      }));
+    }
+
+    if (p.connectedExtra && p.connectedExtra.amount > 0) {
+      state.connectedExtra = {
+        amount: Math.round(Number(p.connectedExtra.amount)),
+        concept: String(p.connectedExtra.concept || 'Extra')
+      };
+    }
+
+    if (p.extraDraft && typeof p.extraDraft === 'object') {
+      state.extraDraft = {
+        amount: Math.max(0, Math.round(Number(p.extraDraft.amount) || 0)),
+        concept: String(p.extraDraft.concept || ''),
+        strategy: ['smart', 'wealth', 'debt'].includes(p.extraDraft.strategy) ? p.extraDraft.strategy : 'smart',
+        checkedBuckets: p.extraDraft.checkedBuckets || {}
+      };
+    }
+  } catch (err) {
+    console.warn('Error cargando estado:', err);
+  }
+}
+
+export function persistState(state) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      currency: state.currency,
+      exchangeRate: state.exchangeRate,
+      period: state.period,
+      paySchedule: state.paySchedule,
+      selectedPeriodDate: state.selectedPeriodDate,
+      activePeriodKey: state.activePeriodKey,
+      incomeByFrequency: state.incomeByFrequency,
+      periodDrafts: state.periodDrafts,
+      expenses: state.expenses,
+      salary: state.salary,
+      fontScale: state.fontScale,
+      lowMonthMode: state.lowMonthMode,
+      darkMode: state.darkMode,
+      checkedKeys: state.checkedKeys,
+      profile: state.profile,
+      debtSim: state.debtSim,
+      marketSim: state.marketSim,
+      onboardingDone: state.onboardingDone,
+      walkthroughDone: state.walkthroughDone,
+      core: state.core,
+      debts: state.debts,
+      goals: state.goals,
+      services: state.services,
+      extraDraft: state.extraDraft,
+      connectedExtra: state.connectedExtra,
+      history: state.history
+    }));
+  } catch (err) {
+    console.warn('Error guardando estado:', err);
+  }
+}
