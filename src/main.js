@@ -1,5 +1,4 @@
 import { createOnboarding } from './components/onboarding.js';
-import { initGuideLibrary } from './components/guide-library.js';
 import { monthlyShare } from './domain/calendar.js';
 import { activatePeriod, rememberPeriod } from './state/pay-periods.js';
 import { createCalendarControls } from './components/pay-calendar.js';
@@ -32,7 +31,7 @@ document.querySelector('.views-stage').innerHTML = [split, extras, goals, advice
 
 const renderCalendar = createCalendarControls({ state, getPeriod: () => activePayPeriod, changePeriod });
 const renderSplitView = split.createView({
-  renderCalendar, renderExpenseLog: (...args) => renderExpenseLog(...args), openGuideFromBudget,
+  renderCalendar, renderExpenseLog: (...args) => renderExpenseLog(...args),
   analyzeDebt, computeDistribution, copyAmount, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI
 });
 const renderExpenseLog = createExpenseLog({
@@ -76,11 +75,6 @@ function setSalary(amount) {
   if (!state.selectedPeriodDate) state.incomeByFrequency[state.period] = amount;
 }
 
-function openGuideFromBudget(id) {
-  switchTab('advice');
-  document.querySelector(`[data-guide="${id}"]`)?.click();
-}
-
 function configureIncome({ currency, period, salary }) {
   state.currency = currency;
   rememberPeriod(state);
@@ -90,7 +84,7 @@ function configureIncome({ currency, period, salary }) {
   setSalary(Math.max(0, salary || 0));
 }
 
-const { openOnboarding, openWalkthrough } = createOnboarding({
+const { openOnboarding } = createOnboarding({
   state, setBodyLocked, parseNum, fmtInput, esc, setSegmentedIndex, configureIncome, saveState, renderActiveTab
 });
 
@@ -106,7 +100,6 @@ let pendingConfirmFn = null;
 function wipeEverythingToZero() {
   Object.assign(state, createFreshZeroState(state));
   state.onboardingDone = true;
-  state.walkthroughDone = true;
   activePayPeriod = activatePeriod(state);
   saveState();
   applyFontScale();
@@ -199,8 +192,6 @@ function syncCurrencyUI() {
   document.getElementById('debtCurrSym').textContent = sym;
   document.getElementById('settingsCurrencyLabel').textContent = state.currency === 'USD' ? '$ Dólares' : '₡ Colones';
 
-  document.getElementById('wtDemoSalaryNum').textContent = sym + '0';
-  document.getElementById('wtDemoExtraPill').textContent = '+' + sym + '0';
 }
 
 /* ----------------------------------------------------------------------
@@ -408,9 +399,6 @@ function switchTab(tabName, focusHeading = false) {
   const nextIdx = TABS_ORDER.indexOf(tabName);
   if (nextIdx === -1) return;
 
-  const prevIdx = state.prevTabIndex;
-  const dirClass = nextIdx > prevIdx ? 'anim-from-right' : (nextIdx < prevIdx ? 'anim-from-left' : 'anim-fade');
-
   state.activeTab = tabName;
   state.prevTabIndex = nextIdx;
 
@@ -418,15 +406,17 @@ function switchTab(tabName, focusHeading = false) {
     split: 'Mi presupuesto',
     extras: 'Ingresos extra',
     goals: 'Metas',
-    advice: 'Consejos',
+    advice: 'Resumen',
     history: 'Historial',
     settings: 'Ajustes'
   };
   document.getElementById('headerTitle').textContent = titles[tabName] || 'Mi Salario';
-  document.getElementById('tabbarIndicator').style.transform = `translateX(${nextIdx * 100}%)`;
+  const navTab = tabName === 'advice' ? 'split' : tabName;
+  const navIndex = ['split', 'extras', 'goals', 'history', 'settings'].indexOf(navTab);
+  document.getElementById('tabbarIndicator').style.transform = `translateX(${navIndex * 100}%)`;
 
   document.querySelectorAll('.tab-btn').forEach(btn => {
-    const isActive = btn.dataset.tab === tabName;
+    const isActive = btn.dataset.tab === navTab;
     btn.classList.toggle('active', isActive);
     if (isActive) btn.setAttribute('aria-current', 'page');
     else btn.removeAttribute('aria-current');
@@ -436,8 +426,7 @@ function switchTab(tabName, focusHeading = false) {
     const view = document.getElementById('view-' + t);
     view.classList.remove('active', 'anim-from-right', 'anim-from-left', 'anim-fade');
     if (t === tabName) {
-      void view.offsetWidth;
-      view.classList.add('active', dirClass);
+      view.classList.add('active', 'anim-fade');
     }
   });
 
@@ -456,6 +445,8 @@ function clearExtraDraft() {
 }
 
 function initEvents() {
+  document.getElementById('budgetOverviewBtn').addEventListener('click', () => switchTab('advice', true));
+  document.getElementById('backToBudgetBtn').addEventListener('click', () => switchTab('split', true));
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.addEventListener('click', () => {
       if (b.dataset.tab !== state.activeTab) switchTab(b.dataset.tab);
@@ -694,7 +685,6 @@ function initEvents() {
   });
 
   document.getElementById('settingsAddDebtBtn').addEventListener('click', () => openDebtSheet(null));
-  document.getElementById('replayWalkthroughBtn').addEventListener('click', openWalkthrough);
   document.getElementById('restartOnboardingBtn').addEventListener('click', openOnboarding);
 
   document.getElementById('clearAllToZeroBtn').addEventListener('click', () => {
@@ -876,7 +866,6 @@ activePayPeriod = activatePeriod(state);
 applyFontScale();
 applyTheme();
 initEvents();
-initGuideLibrary(switchTab);
 renderSplitView();
 
 if (!state.onboardingDone) {

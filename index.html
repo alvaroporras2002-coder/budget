@@ -38,7 +38,7 @@
       </button>
 
       <div class="header-center">
-        <p class="header-kicker">MI SALARIO</p>
+
         <h1 id="headerTitle" class="header-title" tabindex="-1">Mi presupuesto</h1>
       </div>
 
@@ -83,12 +83,6 @@
           <span>Metas</span>
         </button>
 
-        <button type="button" class="tab-btn" data-tab="advice" data-idx="3">
-          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
-          </svg>
-          <span>Consejos</span>
-        </button>
 
         <button type="button" class="tab-btn" data-tab="history" data-idx="4">
           <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -113,8 +107,8 @@
   <div id="onboardingModal" class="fullscreen-modal" role="dialog" aria-modal="true" aria-label="Configuración inicial">
     <div class="glass-card-strong onboarding-card">
       <div class="flex items-center justify-between mb-10">
-        <span id="obStepCounter" class="wt-badge">Paso 1 de 5</span>
-        <button id="obSkipBtn" type="button" class="wt-skip-btn">Empezar en 0</button>
+        <span id="obStepCounter" class="wt-badge">Paso 1 de 3</span>
+        <button id="obSkipBtn" type="button" class="wt-skip-btn">Omitir</button>
       </div>
 
       <div class="ob-progress-track">
@@ -126,167 +120,6 @@
       <div class="flex items-center gap-10 mt-16">
         <button id="obPrevBtn" type="button" class="btn-glass hidden" style="min-width:6.5rem;">Anterior</button>
         <button id="obNextBtn" type="button" class="btn-primary flex-1">Siguiente</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================================================
-       MODAL 2: WALKTHROUGH ANIMADO (5 DIAPOSITIVAS NO EDITABLES)
-       ======================================================================== -->
-  <div id="walkthroughModal" class="walkthrough-modal" role="dialog" aria-modal="true" aria-label="Tour de Mi Salario">
-    <div class="glass-card-strong wt-card">
-      <div class="wt-topbar">
-        <span id="wtStepBadge" class="wt-badge">1 de 5</span>
-        <button id="wtSkipBtn" type="button" class="wt-skip-btn">Saltar</button>
-      </div>
-
-      <div id="wtViewport" class="wt-viewport">
-        <div id="wtTrack" class="wt-track">
-
-          <!-- DIAPOSITIVA 1: SALARIO VARIABLE -->
-          <div class="wt-slide">
-            <div class="wt-stage">
-              <div class="demo-mini-card">
-                <div class="demo-seg">
-                  <div class="demo-seg-pill"></div>
-                  <span>Mensual</span>
-                  <span>Quincenal</span>
-                  <span>Semanal</span>
-                </div>
-                <p style="font-size:0.65rem;color:var(--text-tertiary);font-weight:700;margin:0 0 0.125rem;">Pago neto recibido</p>
-                <div id="wtDemoSalaryNum" class="demo-salary-num">₡0</div>
-                <div class="demo-wave-bar"><div class="demo-wave-fill"></div></div>
-              </div>
-            </div>
-            <h3 class="wt-title">Empieza Desde Cero</h3>
-            <p class="wt-desc">Escribe tu monto real cuando lo recibas y alterna entre Mensual, Quincenal o Semanal sin datos inventados.</p>
-          </div>
-
-          <!-- DIAPOSITIVA 2: SOBRES INTELIGENTES -->
-          <div class="wt-slide">
-            <div class="wt-stage">
-              <div class="demo-env-list">
-                <div class="demo-env-row">
-                  <div class="demo-check-anim">✓</div>
-                  <span style="font-size:1rem;">🏠</span>
-                  <div class="flex-1 text-left">
-                    <div class="flex items-center justify-between">
-                      <span style="font-size:0.75rem;font-weight:800;">Vivienda</span>
-                      <span style="font-size:0.625rem;font-weight:800;color:var(--ios-orange);background:rgba(217,119,6,0.14);padding:0.1rem 0.4rem;border-radius:999px;">🔒 Fijo</span>
-                    </div>
-                    <div class="demo-mini-bar"><div style="width:100%;background:var(--ios-orange);"></div></div>
-                  </div>
-                </div>
-                <div class="demo-env-row">
-                  <span style="font-size:1rem;margin-left:0.125rem;">🛒</span>
-                  <div class="flex-1 text-left">
-                    <div class="flex items-center justify-between">
-                      <span style="font-size:0.75rem;font-weight:800;">Alimentación</span>
-                      <span style="font-size:0.625rem;font-weight:800;color:var(--ios-blue);background:rgba(0,122,255,0.13);padding:0.1rem 0.4rem;border-radius:999px;">⚡ Auto %</span>
-                    </div>
-                    <div class="demo-mini-bar"><div class="demo-bar-auto1"></div></div>
-                  </div>
-                </div>
-                <div class="demo-env-row">
-                  <span style="font-size:1rem;margin-left:0.125rem;">🎯</span>
-                  <div class="flex-1 text-left">
-                    <div class="flex items-center justify-between">
-                      <span style="font-size:0.75rem;font-weight:800;">Metas e Inv.</span>
-                      <span style="font-size:0.625rem;font-weight:800;color:var(--ios-teal);background:rgba(14,165,233,0.14);padding:0.1rem 0.4rem;border-radius:999px;">⚡ Auto %</span>
-                    </div>
-                    <div class="demo-mini-bar"><div class="demo-bar-auto2"></div></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <h3 class="wt-title">Sobres y Metas Conectadas</h3>
-            <p class="wt-desc">Configura tus <strong>🔒 Fijos</strong>, detalla intereses y plazos en deudas y crea tus propias metas cuando quieras.</p>
-          </div>
-
-          <!-- DIAPOSITIVA 3: DINEROS EXTRAS -->
-          <div class="wt-slide">
-            <div class="wt-stage">
-              <div id="wtDemoExtraPill" class="demo-extra-pill">+₡0</div>
-              <div class="demo-extra-grid">
-                <div class="demo-extra-box">
-                  <div style="font-size:1.1rem;">🛡️</div>
-                  <div style="font-size:0.65rem;font-weight:800;margin-top:0.2rem;">Emergencia</div>
-                  <div style="font-size:0.625rem;font-weight:700;color:var(--ios-teal);">40%</div>
-                </div>
-                <div class="demo-extra-box">
-                  <div style="font-size:1.1rem;">🚀</div>
-                  <div style="font-size:0.65rem;font-weight:800;margin-top:0.2rem;">Inversión</div>
-                  <div style="font-size:0.625rem;font-weight:700;color:var(--ios-green);">30%</div>
-                </div>
-                <div class="demo-extra-box">
-                  <div style="font-size:1.1rem;">🎉</div>
-                  <div style="font-size:0.65rem;font-weight:800;margin-top:0.2rem;">Disfrute</div>
-                  <div style="font-size:0.625rem;font-weight:700;color:var(--ios-purple);">30%</div>
-                </div>
-              </div>
-            </div>
-            <h3 class="wt-title">Aprovecha tus Extras</h3>
-            <p class="wt-desc">Registra bonos, horas extra o ventas. Te sugerimos cómo repartirlos o puedes conectarlos al instante a Dividir.</p>
-          </div>
-
-          <!-- DIAPOSITIVA 4: CONSEJOS, CR, MUNDIAL Y BOLSA -->
-          <div class="wt-slide">
-            <div class="wt-stage">
-              <div class="demo-chart-wrap">
-                <div class="demo-bars">
-                  <div class="demo-bar" style="height:1.75rem;animation-delay:0s;"></div>
-                  <div class="demo-bar" style="height:2.5rem;animation-delay:0.08s;"></div>
-                  <div class="demo-bar" style="height:3.25rem;animation-delay:0.16s;"></div>
-                  <div class="demo-bar" style="height:4rem;animation-delay:0.24s;"></div>
-                  <div class="demo-bar" style="height:4.75rem;animation-delay:0.32s;"></div>
-                  <div class="demo-bar" style="height:5.5rem;animation-delay:0.40s;background:linear-gradient(180deg,#28C76F,#0EA5E9);"></div>
-                </div>
-                <div class="demo-ring-card">
-                  <svg class="demo-ring-svg" width="66" height="66" viewBox="0 0 60 60">
-                    <circle cx="30" cy="30" r="25" fill="none" stroke="var(--fill-med)" stroke-width="6"/>
-                    <circle class="ring-progress" cx="30" cy="30" r="25" fill="none" stroke="var(--ios-green)" stroke-width="6" stroke-linecap="round" transform="rotate(-90 30 30)"/>
-                    <text x="30" y="34" text-anchor="middle" fill="var(--text-primary)" font-size="13" font-weight="800">86%</text>
-                  </svg>
-                  <span style="font-size:0.625rem;font-weight:800;color:var(--ios-green);">Bolsa y CR</span>
-                </div>
-              </div>
-            </div>
-            <h3 class="wt-title">Inversiones y Simulador</h3>
-            <p class="wt-desc">Explora opciones en Costa Rica y a nivel mundial, simula rendimientos en bolsa/ETFs y aprende paso a paso.</p>
-          </div>
-
-          <!-- DIAPOSITIVA 5: A TU MEDIDA Y LETRA ADAPTABLE -->
-          <div class="wt-slide">
-            <div class="wt-stage">
-              <div class="demo-curr-row">
-                <div class="demo-coin crc">₡</div>
-                <div class="demo-swap-arrows">⇄</div>
-                <div class="demo-coin usd">$</div>
-              </div>
-              <div class="demo-emoji-row">
-                <span class="demo-tag-pill">Aa Letra 95%–125%</span>
-                <span class="demo-tag-pill">🚗 Carro / Viaje</span>
-                <span class="demo-tag-pill">🧹 Vaciar a 0</span>
-              </div>
-            </div>
-            <h3 class="wt-title">100% Nítido y a tu Medida</h3>
-            <p class="wt-desc">Ajusta el tamaño de letra sin que se corte nada, cambia entre ₡ y $ y vacía todo a cero cuando quieras.</p>
-          </div>
-
-        </div>
-      </div>
-
-      <div id="wtDots" class="wt-dots">
-        <button type="button" class="wt-dot active" data-step="0" aria-label="Paso 1"></button>
-        <button type="button" class="wt-dot" data-step="1" aria-label="Paso 2"></button>
-        <button type="button" class="wt-dot" data-step="2" aria-label="Paso 3"></button>
-        <button type="button" class="wt-dot" data-step="3" aria-label="Paso 4"></button>
-        <button type="button" class="wt-dot" data-step="4" aria-label="Paso 5"></button>
-      </div>
-
-      <div class="flex items-center gap-10">
-        <button id="wtPrevBtn" type="button" class="btn-glass hidden" style="min-width:6.5rem;">Anterior</button>
-        <button id="wtNextBtn" type="button" class="btn-primary flex-1">Siguiente</button>
       </div>
     </div>
   </div>

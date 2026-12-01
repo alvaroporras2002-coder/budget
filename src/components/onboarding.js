@@ -3,7 +3,6 @@ export function createOnboarding({
 }) {
   let obDraft = {};
   let obStep = 0;
-  let wtStep = 0;
 
   /* ----------------------------------------------------------------------
      13. ONBOARDING DESDE CERO (SIN VALORES PRELLENADOS NI AHORRO FORZADO)
@@ -177,39 +176,9 @@ export function createOnboarding({
     });
 
     state.onboardingDone = true;
-    state.walkthroughDone = true;
     saveState();
     renderActiveTab();
     closeOnboarding();
-  }
-
-  /* ----------------------------------------------------------------------
-     14. WALKTHROUGH ANIMADO (5 PANELES NO EDITABLES + SWIPE)
-     ---------------------------------------------------------------------- */
-  function openWalkthrough() {
-    wtStep = 0;
-    syncCurrencyUI();
-    setBodyLocked(true);
-    updateWalkthroughUI();
-    document.getElementById('walkthroughModal').classList.add('open');
-  }
-
-  function closeWalkthrough() {
-    document.getElementById('walkthroughModal').classList.remove('open');
-    setBodyLocked(false);
-    state.walkthroughDone = true;
-    saveState();
-  }
-
-  function updateWalkthroughUI() {
-    document.getElementById('wtTrack').style.transform = `translateX(-${wtStep * 20}%)`;
-    document.getElementById('wtStepBadge').textContent = `${wtStep + 1} de 5`;
-    document.getElementById('wtPrevBtn').classList.toggle('hidden', wtStep === 0);
-    document.getElementById('wtNextBtn').textContent = wtStep === 4 ? 'Empezar en 0' : 'Siguiente';
-
-    document.querySelectorAll('#wtDots .wt-dot').forEach((d, idx) => {
-      d.classList.toggle('active', idx === wtStep);
-    });
   }
 
   // Onboarding
@@ -222,39 +191,9 @@ export function createOnboarding({
   });
   document.getElementById('obSkipBtn').addEventListener('click', () => {
     state.onboardingDone = true;
-    state.walkthroughDone = true;
     saveState();
     closeOnboarding();
   });
 
-  // Walkthrough + Swipe
-  document.getElementById('wtNextBtn').addEventListener('click', () => {
-    if (wtStep < 4) { wtStep++; updateWalkthroughUI(); }
-    else closeWalkthrough();
-  });
-  document.getElementById('wtPrevBtn').addEventListener('click', () => {
-    if (wtStep > 0) { wtStep--; updateWalkthroughUI(); }
-  });
-  document.getElementById('wtSkipBtn').addEventListener('click', closeWalkthrough);
-  document.querySelectorAll('#wtDots .wt-dot').forEach(dot => {
-    dot.addEventListener('click', () => {
-      wtStep = parseInt(dot.dataset.step, 10);
-      updateWalkthroughUI();
-    });
-  });
-
-  const wtViewport = document.getElementById('wtViewport');
-  let touchStartX = 0;
-  wtViewport.addEventListener('touchstart', e => {
-    touchStartX = e.changedTouches[0].clientX;
-  }, { passive: true });
-  wtViewport.addEventListener('touchend', e => {
-    const dx = e.changedTouches[0].clientX - touchStartX;
-    if (Math.abs(dx) > 42) {
-      if (dx < 0 && wtStep < 4) { wtStep++; updateWalkthroughUI(); }
-      if (dx > 0 && wtStep > 0) { wtStep--; updateWalkthroughUI(); }
-    }
-  }, { passive: true });
-
-  return { openOnboarding, openWalkthrough };
+  return { openOnboarding };
 }

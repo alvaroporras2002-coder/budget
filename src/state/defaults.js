@@ -47,7 +47,7 @@ export function createFreshZeroState(previous) {
     fontScale: previous ? previous.fontScale : 1,
     lowMonthMode: false,
     darkMode: previous ? previous.darkMode : false,
-    debtsExpanded: true,
+    debtsExpanded: false,
     unusedExpanded: false,
     checkedKeys: {},
     profile: {
@@ -67,7 +67,6 @@ export function createFreshZeroState(previous) {
       years: 5
     },
     onboardingDone: false,
-    walkthroughDone: false,
     core: zeroCore(),
     debts: [],
     goals: [],

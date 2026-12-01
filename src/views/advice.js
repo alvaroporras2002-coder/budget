@@ -1,11 +1,9 @@
-import { libraryMarkup } from '../components/guide-library.js';
-
 export const markup = `
 <main id="view-advice" class="tab-view">
+  <button id="backToBudgetBtn" class="text-control back-link" type="button">‹ Volver a presupuesto</button>
   <section id="adviceSummary"></section>
-  ${libraryMarkup}
   <details class="glass-card p-16 investment-library">
-    <summary>Inversiones y simulador</summary>
+    <summary>Simulador de inversión</summary>
     <div id="adviceContainer" class="flex flex-col gap-12"></div>
   </details>
 </main>
@@ -106,70 +104,6 @@ export function createView({ computeDistribution, computeMarketProjection, fmtIn
         </div>
       </section>
 
-      <!-- 3. Maneras de Invertir en Costa Rica + URLs en texto plano -->
-      <section class="glass-card p-16">
-        <p class="section-heading">Costa Rica</p>
-        <h2 style="font-size:1.0625rem;font-weight:900;margin:0.15rem 0 0.65rem;">🇨🇷 Opciones de Inversión en Costa Rica</h2>
-
-        <div class="flex flex-col gap-10" style="font-size:0.8125rem;line-height:1.42;">
-          <div class="url-ref-box">
-            <strong>1. Certificados de Depósito a Plazo (CDP)</strong>
-            <p class="txt-sec" style="margin:0.2rem 0;">En bancos públicos o privados en ₡ o $. Útiles para metas a corto/mediano plazo con tasa pactada.</p>
-            <span class="txt-ter" style="font-size:0.7rem;">Investiga en el sitio oficial del Banco Central (BCCR):</span>
-            <span class="url-plain">https://www.bccr.fi.cr</span>
-          </div>
-
-          <div class="url-ref-box">
-            <strong>2. Fondos de Inversión y Puestos de Bolsa (SUGEVAL)</strong>
-            <p class="txt-sec" style="margin:0.2rem 0;">Permiten entrar con montos accesibles a carteras administradas o valores locales e internacionales regulados.</p>
-            <span class="txt-ter" style="font-size:0.7rem;">Verifica entidades supervisadas en SUGEVAL:</span>
-            <span class="url-plain">https://www.sugeval.fi.cr</span>
-            <span class="url-plain">https://www.bnvalores.com</span>
-          </div>
-
-          <div class="url-ref-box">
-            <strong>3. Títulos / Bonos del Estado</strong>
-            <p class="txt-sec" style="margin:0.2rem 0;">Instrumentos de deuda pública emitidos por el Ministerio de Hacienda a distintos plazos.</p>
-            <span class="txt-ter" style="font-size:0.7rem;">Consulta información pública oficial:</span>
-            <span class="url-plain">https://www.hacienda.go.cr</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. Inversiones a Nivel Mundial y Bolsa -->
-      <section class="glass-card p-16">
-        <p class="section-heading">Nivel Mundial</p>
-        <h2 style="font-size:1.0625rem;font-weight:900;margin:0.15rem 0 0.65rem;">🌍 Bolsa Global, ETFs y Diversificación</h2>
-
-        <div class="flex flex-col gap-10" style="font-size:0.8125rem;line-height:1.42;">
-          <div class="url-ref-box">
-            <strong>ETFs Indexados (Ej. índices amplios de EE. UU. o globales)</strong>
-            <p class="txt-sec" style="margin:0.2rem 0;">Un ETF (Exchange-Traded Fund) agrupa decenas o cientos de empresas en un solo vehículo, reduciendo el riesgo de depender de una sola acción.</p>
-            <span class="txt-ter" style="font-size:0.7rem;">Guías educativas independientes y regulación:</span>
-            <span class="url-plain">https://www.investor.gov</span>
-            <span class="url-plain">https://www.bogleheads.org/wiki/Getting_started</span>
-            <span class="url-plain">https://www.sec.gov</span>
-          </div>
-
-          <p class="txt-sec" style="margin:0;font-size:0.75rem;">
-            <strong>Ojo con el tipo de cambio:</strong> si ganas en colones (₡) e inviertes en dólares ($), el tipo de cambio puede sumar o restar al convertir de regreso.
-          </p>
-        </div>
-      </section>
-
-      <!-- 5. Tutorial Paso a Paso para Principiantes -->
-      <section class="glass-card p-16">
-        <p class="section-heading">Aprende desde Cero</p>
-        <h2 style="font-size:1.0625rem;font-weight:900;margin:0.15rem 0 0.65rem;">🎓 Tutorial de Inversiones para Principiantes</h2>
-
-        <ol class="txt-sec flex flex-col gap-8" style="font-size:0.8125rem;padding-left:1.15rem;margin:0;line-height:1.45;">
-          <li><strong>Primero tu colchón:</strong> arma un fondo de emergencia líquido antes de arriesgar dinero en bolsa.</li>
-          <li><strong>Define plazo y tolerancia:</strong> dinero que ocuparás en menos de 2 años suele ir mejor en opciones conservadoras; el largo plazo (5+ años) soporta mejor la volatilidad.</li>
-          <li><strong>Revisa comisiones y regulación:</strong> verifica que la entidad esté regulada y compara comisiones de compra/administración.</li>
-          <li><strong>Aporta con constancia:</strong> invertir un monto cómodo cada mes (DCA) evita intentar adivinar el momento perfecto del mercado.</li>
-          <li><strong>Huye de promesas rápidas:</strong> si algo ofrece rentabilidades garantizadas altísimas sin riesgo, investiga con extrema cautela.</li>
-        </ol>
-      </section>
     `;
 
     document.getElementById('useMySavingsSimBtn').addEventListener('click', () => {

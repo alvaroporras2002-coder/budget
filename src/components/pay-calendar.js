@@ -14,6 +14,12 @@ export const calendarMarkup = `
       <details id="payCalendarOptions">
         <summary>Calendario de cobros</summary>
         <div class="calendar-fields">
+<div id="periodControl" class="segmented cols-3" data-index="0">
+    <div class="segmented-thumb"></div>
+    <button type="button" class="segmented-btn is-active" data-period="monthly">Mensual</button>
+    <button type="button" class="segmented-btn" data-period="biweekly">Quincenal</button>
+    <button type="button" class="segmented-btn" data-period="weekly">Semanal</button>
+  </div>
           <label id="fortnightModeField">Frecuencia quincenal
             <select class="input-box" id="fortnightMode">
               <option value="semimonthly">Días 15 y último día del mes</option>
