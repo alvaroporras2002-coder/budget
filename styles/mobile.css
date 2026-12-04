@@ -585,3 +585,16 @@ html.dark .product-dialog::backdrop { background: #000b; }
 @media (prefers-reduced-motion: reduce) {
   .ob-scene::before, .ob-scene-node { animation: none; }
 }
+
+.ob-bugy-video {
+  display: block;
+  width: 100%;
+  max-height: 38dvh;
+  aspect-ratio: 16 / 9;
+  border-radius: .75rem;
+  background: var(--fill-soft);
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.ob-bugy-mission { margin: .85rem 0 .2rem; text-align: center; }
