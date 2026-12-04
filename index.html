@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Mi Salario</title>
+  <title>MONI</title>
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="./assets/app-icon.png" />
+  <link rel="apple-touch-icon" href="./assets/app-icon.png?v=moni" />
 
   <!-- Meta tags PWA para experiencia nativa en iPhone (Safari -> Agregar a pantalla de inicio) -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Mi Salario" />
+  <meta name="apple-mobile-web-app-title" content="MONI" />
   <meta name="theme-color" content="#f4f4ec" id="theme-color-meta" />
   <meta name="format-detection" content="telephone=no" />
   <link rel="stylesheet" href="./styles/theme.css" />
@@ -29,7 +29,32 @@
   </div>
 
   <!-- Contenedor principal -->
-  <div class="app-shell">
+  <main id="authScreen" class="moni-access" aria-labelledby="authTitle">
+    <section class="moni-access-card">
+      <div class="moni-brand">
+        <img src="./assets/app-icon.png?v=moni" width="76" height="76" alt="" />
+        <h1>MONI</h1>
+        <p>Organiza tus cobros. Avanza hacia tus metas.</p>
+      </div>
+      <div class="moni-auth-tabs" role="group" aria-label="Tipo de acceso">
+        <button type="button" data-auth-mode="login" aria-pressed="true">Iniciar sesión</button>
+        <button type="button" data-auth-mode="signup" aria-pressed="false">Crear cuenta</button>
+      </div>
+      <form id="authForm" class="moni-auth-form">
+        <h2 id="authTitle">Iniciar sesión</h2>
+        <label for="authEmail">Correo electrónico</label>
+        <input class="input-box" id="authEmail" type="email" autocomplete="email" required />
+        <label for="authPassword">Contraseña</label>
+        <input class="input-box" id="authPassword" type="password" autocomplete="current-password" required />
+        <button id="authSubmit" type="submit" class="btn-primary">Iniciar sesión</button>
+      </form>
+      <button id="authGoogle" type="button" class="btn-secondary w-full">Continuar con Google</button>
+      <p id="authStatus" class="txt-sec" role="status">El acceso con cuenta estará disponible cuando conectemos Firebase.</p>
+      <button id="authLocal" type="button" class="btn-glass w-full">Continuar sin cuenta</button>
+    </section>
+  </main>
+
+  <div class="app-shell" hidden>
 
     <header class="ios-header">
       <div class="header-center">

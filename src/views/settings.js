@@ -211,7 +211,7 @@ export const markup = `
       <button id="restoreBackupBtn" type="button" class="btn-secondary w-full">Restaurar respaldo</button>
       <input id="restoreBackupFile" type="file" accept=".json,application/json" hidden />
       <button id="exportBackupBtn" type="button" class="btn-secondary w-full">Descargar respaldo</button>
-      <button id="clearAllToZeroBtn" type="button" class="btn-secondary txt-red w-full">Borrar datos</button>
+      <button id="clearAllToZeroBtn" type="button" class="btn-secondary txt-red w-full">Borrar todos los datos</button>
     </section>
   </div>
 </main>
