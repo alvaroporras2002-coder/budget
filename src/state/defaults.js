@@ -48,6 +48,7 @@ export function createFreshZeroState(previous) {
     fontScale: previous ? previous.fontScale : 1,
     lowMonthMode: false,
     colorTheme: previous?.colorTheme || 'forest',
+    wallpaper: previous?.wallpaper ?? 0,
     darkMode: previous ? previous.darkMode : false,
     debtsExpanded: false,
     unusedExpanded: false,

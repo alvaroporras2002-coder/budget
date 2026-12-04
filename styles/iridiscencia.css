@@ -1,0 +1,183 @@
+/* The wallpaper and its palette change together. Cards keep a solid color
+   fallback so amounts and controls stay legible while the image loads. */
+:root,
+html[data-theme="forest"] {
+  --bg-base: #edf5e7;
+  --text-primary: #182c23;
+  --glass-bg: #f5fbf4;
+  --glass-bg-strong: #f5fbf4;
+  --fill-med: #e0ede0;
+  --ios-blue: #14694f;
+  --action-bg: #14694f;
+  --balance-bg: #14694f;
+}
+
+html.dark[data-theme="forest"] {
+  --bg-base: #101915;
+  --text-primary: #fcf8ff;
+  --glass-bg: #202e26;
+  --glass-bg-strong: #202e26;
+  --fill-med: #31443a;
+  --ios-blue: #a7e1bf;
+  --action-bg: #a7e1bf;
+  --action-text: #182c23;
+  --balance-bg: #14694f;
+}
+
+html[data-theme="burgundy"] {
+  --bg-base: #f8edf2;
+  --text-primary: #391b2a;
+  --glass-bg: #fff6fa;
+  --glass-bg-strong: #fff6fa;
+  --fill-med: #f4e0e9;
+  --ios-blue: #83234c;
+  --action-bg: #83234c;
+  --balance-bg: #83234c;
+}
+
+html.dark[data-theme="burgundy"] {
+  --bg-base: #20121a;
+  --text-primary: #fcf8ff;
+  --glass-bg: #352330;
+  --glass-bg-strong: #352330;
+  --fill-med: #593549;
+  --ios-blue: #ffc3dc;
+  --action-bg: #ffc3dc;
+  --action-text: #391b2a;
+}
+
+html[data-theme="terracotta"] {
+  --bg-base: #faf0e8;
+  --text-primary: #3c2216;
+  --glass-bg: #fff8ee;
+  --glass-bg-strong: #fff8ee;
+  --fill-med: #f5e5d8;
+  --ios-blue: #943b23;
+  --action-bg: #943b23;
+  --balance-bg: #943b23;
+}
+
+html.dark[data-theme="terracotta"] {
+  --bg-base: #211612;
+  --text-primary: #fcf8ff;
+  --glass-bg: #38261f;
+  --glass-bg-strong: #38261f;
+  --fill-med: #51362d;
+  --ios-blue: #ffbd9f;
+  --action-bg: #ffbd9f;
+  --action-text: #3c2216;
+}
+
+html[data-theme="navy"] {
+  --bg-base: #edf4fc;
+  --text-primary: #18243e;
+  --glass-bg: #f3f8ff;
+  --glass-bg-strong: #f3f8ff;
+  --fill-med: #e0ebfa;
+  --ios-blue: #264a84;
+  --action-bg: #264a84;
+  --balance-bg: #264a84;
+}
+
+html.dark[data-theme="navy"] {
+  --bg-base: #0f1728;
+  --text-primary: #fcf8ff;
+  --glass-bg: #202c42;
+  --glass-bg-strong: #202c42;
+  --fill-med: #314467;
+  --ios-blue: #b4d0ff;
+  --action-bg: #b4d0ff;
+  --action-text: #18243e;
+}
+
+html.dark[data-theme="burgundy"] { --balance-bg: #83234c; }
+html.dark[data-theme="terracotta"] { --balance-bg: #943b23; }
+html.dark[data-theme="navy"] { --balance-bg: #264a84; }
+
+html {
+  --radius-card: 1.0625rem;
+  --wallpaper-image: url("../assets/iridiscencia/forest-06-claro.webp");
+}
+
+.ambient-bg {
+  display: block;
+  background: var(--wallpaper-image) center / cover no-repeat, var(--bg-base);
+}
+
+.app-shell { background: transparent; }
+.ios-header { padding-top: calc(2.55rem + env(safe-area-inset-top, 0px)); }
+.header-title { letter-spacing: -.055em; }
+.header-title, .section-row h2 {
+  text-shadow: 0 1px 14px var(--bg-base);
+}
+
+.tab-view .glass-card,
+.budget-totals,
+.period-trigger,
+.history-filters button,
+.ios-tabbar {
+  background-color: var(--glass-bg);
+  background-color: color-mix(in srgb, var(--glass-bg) 93%, transparent);
+}
+
+.period-trigger { border-radius: .72rem; }
+.balance-hero { padding: 1.15rem 1rem; border-radius: 1.2rem; }
+.goals-hero strong { font-size: clamp(1.9rem, calc(10vw * var(--font-scale)), 2.85rem); }
+
+.tabbar-wrap {
+  width: calc(100% - 1.125rem);
+  max-width: 700px;
+  bottom: max(.68rem, env(safe-area-inset-bottom, 0px));
+}
+
+.ios-tabbar {
+  padding: .28rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 1.125rem;
+  box-shadow: 0 7px 24px #12132020;
+}
+
+.tab-btn { min-height: 3.15rem; border-radius: .84rem; }
+.tab-btn.active, .history-filters button[aria-pressed="true"] {
+  background: var(--fill-med);
+  color: var(--ios-blue);
+}
+
+.wallpaper-picker { display: grid; gap: .55rem; padding: 1rem; }
+.wallpaper-picker select { width: 100%; min-height: 44px; }
+
+.moni-access {
+  position: relative;
+  z-index: 1;
+  align-items: start;
+  padding-top: max(1.75rem, env(safe-area-inset-top, 0px));
+  background: transparent;
+}
+
+.moni-access-card {
+  background-color: var(--glass-bg-strong);
+  background-color: color-mix(in srgb, var(--glass-bg-strong) 95%, transparent);
+  box-shadow: 0 8px 32px #13131a14;
+}
+
+.moni-access-card .moni-auth-tabs button[aria-pressed="true"] {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+
+#authStatus:empty { display: none; }
+
+@media (min-width: 720px) {
+  .ambient-bg {
+    background-size: auto 100%, auto;
+  }
+
+  .app-shell {
+    background-color: color-mix(in srgb, var(--bg-base) 16%, transparent);
+  }
+}
+
+@media (forced-colors: active) {
+  .ambient-bg { display: none; }
+  .app-shell, .moni-access { background: Canvas; }
+}

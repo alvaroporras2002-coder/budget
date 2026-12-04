@@ -1,3 +1,4 @@
+import { normalizeWallpaper, wallpaperPath } from './components/appearance.js';
 import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
@@ -220,10 +221,22 @@ function applyFontScale() {
   }
 }
 
+function applyWallpaper() {
+  const authScreen = document.getElementById('authScreen');
+  const appearance = document.querySelector('[data-settings-panel="appearance"]');
+  let screen = state.activeTab;
+  if (!authScreen.hidden) screen = authScreen.dataset.mode;
+  else if (screen === 'settings' && !appearance.hidden) screen = 'appearance';
+  const path = wallpaperPath(state.colorTheme, state.darkMode, state.wallpaper, screen);
+  document.documentElement.style.setProperty('--wallpaper-image', `url("${path}")`);
+}
+
 function applyTheme() {
   const root = document.documentElement;
   root.classList.toggle('dark', state.darkMode);
   root.dataset.theme = state.colorTheme;
+  document.getElementById('wallpaperSelect').value = String(state.wallpaper);
+  applyWallpaper();
   document.querySelectorAll('[name=colorTheme]').forEach(input => { input.checked = input.value === state.colorTheme; });
   document.getElementById('darkModeToggle').checked = state.darkMode;
   document.getElementById('theme-color-meta').setAttribute('content', getComputedStyle(root).getPropertyValue('--bg-base').trim());
@@ -527,6 +540,7 @@ function setSettingsSection(section, focusHeading = true) {
   const target = document.getElementById(calendarTarget);
   if (fields.parentElement !== target) target.append(fields);
 
+  applyWallpaper();
   if (state.activeTab === 'settings') {
     const heading = document.getElementById('headerTitle');
     heading.textContent = settings.sections[section]?.label || 'Ajustes';
@@ -641,6 +655,11 @@ function initEvents() {
       applyTheme();
       saveState();
     });
+  });
+  document.getElementById('wallpaperSelect').addEventListener('change', event => {
+    state.wallpaper = normalizeWallpaper(event.target.value);
+    applyWallpaper();
+    saveState();
   });
   document.getElementById('darkModeToggle').addEventListener('change', e => {
     state.darkMode = e.target.checked;
@@ -1151,6 +1170,7 @@ renderSplitView();
 function showLocalApp() {
   document.getElementById('authScreen').hidden = true;
   document.querySelector('.app-shell').hidden = false;
+  applyWallpaper();
   if (!state.onboardingDone) openOnboarding();
 }
 
@@ -1201,6 +1221,7 @@ function initAccess() {
     tabs.forEach(button => button.setAttribute('aria-pressed', String(button === tab)));
     const label = signup ? 'Crear cuenta' : 'Iniciar sesión';
     screen.dataset.mode = signup ? 'signup' : 'login';
+    applyWallpaper();
     document.getElementById('authTitle').textContent = signup ? 'Crea tu cuenta MONI' : 'Bienvenido de vuelta';
     document.getElementById('authSubtitle').textContent = signup
       ? 'Empieza a repartir tus ingresos y crea tu primera meta.'
