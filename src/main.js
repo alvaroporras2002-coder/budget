@@ -1146,12 +1146,25 @@ function initAccess() {
   const form = document.getElementById('authForm');
   const password = document.getElementById('authPassword');
   const status = document.getElementById('authStatus');
+  const name = document.getElementById('authName');
+  const screen = document.getElementById('authScreen');
+  const defaultStatus = status.textContent;
   const tabs = document.querySelectorAll('[data-auth-mode]');
   tabs.forEach(tab => tab.addEventListener('click', () => {
     const signup = tab.dataset.authMode === 'signup';
     tabs.forEach(button => button.setAttribute('aria-pressed', String(button === tab)));
     const label = signup ? 'Crear cuenta' : 'Iniciar sesión';
-    document.getElementById('authTitle').textContent = label;
+    screen.dataset.mode = signup ? 'signup' : 'login';
+    document.getElementById('authTitle').textContent = signup ? 'Crea tu cuenta MONI' : 'Bienvenido de vuelta';
+    document.getElementById('authSubtitle').textContent = signup
+      ? 'Empieza a repartir tus ingresos y crea tu primera meta.'
+      : 'Entra a tu presupuesto y retoma tus metas.';
+    document.getElementById('authNameWrap').hidden = !signup;
+    name.disabled = !signup;
+    name.required = signup;
+    document.getElementById('authGoogleLabel').textContent = signup ? 'Registrarme con Google' : 'Iniciar sesión con Google';
+    document.getElementById('authFaceLabel').textContent = signup ? 'Configurar Face ID' : 'Continuar con Face ID';
+    status.textContent = defaultStatus;
     document.getElementById('authSubmit').textContent = label;
     password.autocomplete = signup ? 'new-password' : 'current-password';
     password.value = '';
@@ -1162,6 +1175,10 @@ function initAccess() {
   };
   form.addEventListener('submit', event => { event.preventDefault(); pending(); });
   document.getElementById('authGoogle').addEventListener('click', pending);
+  document.getElementById('authFaceId').addEventListener('click', () => {
+    password.value = '';
+    status.textContent = 'Face ID todavía no está habilitado. Podrás configurarlo cuando el acceso biométrico esté conectado.';
+  });
   document.getElementById('authLocal').addEventListener('click', () => {
     form.reset();
     try { sessionStorage.setItem(LOCAL_ACCESS_KEY, '1'); } catch { /* Se puede entrar sin persistir la sesión. */ }
