@@ -96,12 +96,17 @@ html.dark[data-theme="navy"] { --balance-bg: #264a84; }
 
 html {
   --radius-card: 1.0625rem;
-  --wallpaper-image: url("../assets/iridiscencia/forest-06-claro.webp");
 }
 
-.ambient-bg {
-  display: block;
-  background: var(--wallpaper-image) center / cover no-repeat, var(--bg-base);
+.ambient-bg { display: none; }
+
+html body {
+  background: transparent;
+}
+
+html {
+  min-height: 100%;
+  background: var(--theme-wallpaper) center / cover no-repeat fixed, var(--bg-base);
 }
 
 .app-shell { background: transparent; }
@@ -167,17 +172,17 @@ html {
 
 #authStatus:empty { display: none; }
 
-@media (min-width: 720px) {
-  .ambient-bg {
-    background-size: auto 100%, auto;
-  }
-
-  .app-shell {
-    background-color: color-mix(in srgb, var(--bg-base) 16%, transparent);
-  }
-}
-
 @media (forced-colors: active) {
-  .ambient-bg { display: none; }
+  html { background: Canvas; }
   .app-shell, .moni-access { background: Canvas; }
 }
+
+:root { --theme-wallpaper: url("../assets/iridiscencia/forest-01-claro.webp"); }
+html[data-theme="forest"] { --theme-wallpaper: url("../assets/iridiscencia/forest-01-claro.webp"); }
+html.dark[data-theme="forest"] { --theme-wallpaper: url("../assets/iridiscencia/forest-01-oscuro.webp"); }
+html[data-theme="burgundy"] { --theme-wallpaper: url("../assets/iridiscencia/burgundy-01-claro.webp"); }
+html.dark[data-theme="burgundy"] { --theme-wallpaper: url("../assets/iridiscencia/burgundy-01-oscuro.webp"); }
+html[data-theme="terracotta"] { --theme-wallpaper: url("../assets/iridiscencia/terracotta-01-claro.webp"); }
+html.dark[data-theme="terracotta"] { --theme-wallpaper: url("../assets/iridiscencia/terracotta-01-oscuro.webp"); }
+html[data-theme="navy"] { --theme-wallpaper: url("../assets/iridiscencia/navy-01-claro.webp"); }
+html.dark[data-theme="navy"] { --theme-wallpaper: url("../assets/iridiscencia/navy-01-oscuro.webp"); }
