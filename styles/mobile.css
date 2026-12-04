@@ -142,6 +142,22 @@ html.dark {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+.editable-balance {
+  text-align: start;
+  border: 0;
+  cursor: pointer;
+}
+.editable-balance-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+  font-size: clamp(.87rem, 4vw, 1.12rem);
+}
+.editable-balance-label .line-icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
 .budget-totals {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

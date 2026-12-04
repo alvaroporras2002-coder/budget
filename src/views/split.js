@@ -8,10 +8,11 @@ export const markup = `
 
   ${calendarMarkup}
 
-  <section class="balance-hero" aria-label="Saldo del período">
-    <p>Disponible hasta el próximo cobro</p>
+  <button id="editAvailableBtn" type="button" class="balance-hero editable-balance"
+    aria-controls="incomeEditor" aria-expanded="false" aria-describedby="incomeEditorLabel">
+    <span class="editable-balance-label">Disponible hasta el próximo cobro ${icon('edit')}</span>
     <strong id="availableBudgetAmount">₡0</strong>
-  </section>
+  </button>
 
   <section class="budget-totals" aria-label="Movimientos del período">
     <button type="button" id="editIncomeBtn" aria-controls="incomeEditor" aria-expanded="false" aria-label="Editar ingreso recibido">
@@ -21,18 +22,8 @@ export const markup = `
     <div><span>Gastado</span><strong id="spentBudgetAmount">₡0</strong></div>
   </section>
 
-  <section id="variableAlert" class="hidden glass-card p-14"></section>
-
-  <div class="section-row">
-    <h2>Tus sobres</h2>
-    <button id="quickAddCustomBtn" type="button" class="text-control">+ Categoría</button>
-  </div>
-  <section id="envelopesList" class="flex flex-col gap-10"></section>
-
-  ${expenseMarkup}
-
   <details id="incomeEditor" class="glass-card p-16 compact-section">
-    <summary>Registrar o editar ingreso</summary>
+    <summary id="incomeEditorLabel">Registrar o editar ingreso</summary>
     <label for="salaryInput" class="txt-sec" style="font-size:0.8125rem;font-weight:700;display:block;">
       Ingreso neto del período
     </label>
@@ -43,6 +34,7 @@ export const markup = `
         id="salaryInput"
         type="text"
         inputmode="numeric"
+        enterkeyhint="done"
         autocomplete="off"
         placeholder="0"
         style="width:100%;max-width:14rem;background:transparent;border:none;outline:none;font-size:2.125rem;font-weight:900;letter-spacing:-0.03em;text-align:center;color:var(--text-primary);"
@@ -67,7 +59,18 @@ export const markup = `
         Quitar
       </button>
     </div>
+    <button id="closeIncomeEditorBtn" type="button" class="btn-secondary mt-12">Listo</button>
   </details>
+
+  <section id="variableAlert" class="hidden glass-card p-14"></section>
+
+  <div class="section-row">
+    <h2>Tus sobres</h2>
+    <button id="quickAddCustomBtn" type="button" class="text-control">+ Categoría</button>
+  </div>
+  <section id="envelopesList" class="flex flex-col gap-10"></section>
+
+  ${expenseMarkup}
 
   <details class="glass-card p-16 compact-section">
     <summary>Detalle del reparto</summary>
