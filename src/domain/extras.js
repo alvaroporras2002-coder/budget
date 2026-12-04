@@ -1,5 +1,6 @@
 export function computeExtraPlan(state, dist) {
   const amt = Math.max(0, state.extraDraft.amount);
+  const round = value => state.currency === 'USD' ? Math.round(value * 100) / 100 : Math.round(value);
   const strat = state.extraDraft.strategy;
   const hasDebts = dist.activeDebts.length > 0;
   const shortfall = dist.fixedShortfall;
@@ -16,14 +17,14 @@ export function computeExtraPlan(state, dist) {
     }
     if (rem > 0) {
       if (hasDebts) {
-        const s = Math.round(rem * 0.40);
-        const d = Math.round(rem * 0.30);
+        const s = round(rem * 0.40);
+        const d = round(rem * 0.30);
         const f = rem - s - d;
         buckets.push({ key: 'save', name: 'Ahorro / Inversión', desc: '40% para crecer tu patrimonio', emoji: '📈', color: '#0EA5E9', amount: s, isSavings: true });
         buckets.push({ key: 'debt', name: 'Abono a deudas', desc: '30% para salir más rápido', emoji: '💳', color: '#FF9500', amount: d, isSavings: false });
         buckets.push({ key: 'fun',  name: 'Disfrute y metas', desc: '30% para celebrar sin culpa', emoji: '🎉', color: '#AF52DE', amount: f, isSavings: false });
       } else {
-        const s = Math.round(rem * 0.60);
+        const s = round(rem * 0.60);
         const f = rem - s;
         buckets.push({ key: 'save', name: 'Ahorro e Inversión', desc: '60% a rendimientos y colchón', emoji: '📈', color: '#0EA5E9', amount: s, isSavings: true });
         buckets.push({ key: 'fun',  name: 'Disfrute y metas', desc: '40% para disfrutar tu logro', emoji: '🎉', color: '#AF52DE', amount: f, isSavings: false });
@@ -38,7 +39,7 @@ export function computeExtraPlan(state, dist) {
   }
 
   if (strat === 'wealth') {
-    const s = Math.round(amt * 0.70);
+    const s = round(amt * 0.70);
     const f = amt - s;
     buckets.push({ key: 'save', name: 'Ahorro e Inversión (70%)', desc: 'Acelera tus rendimientos', emoji: '🚀', color: '#28C76F', amount: s, isSavings: true });
     buckets.push({ key: 'fun',  name: 'Disfrute controlado (30%)', desc: 'Recompensa por tu ingreso', emoji: '❤️', color: '#AF52DE', amount: f, isSavings: false });
@@ -46,7 +47,7 @@ export function computeExtraPlan(state, dist) {
   }
 
   if (hasDebts) {
-    const d = Math.round(amt * 0.75);
+    const d = round(amt * 0.75);
     const s = amt - d;
     buckets.push({ key: 'debt', name: 'Abono directo a deuda (75%)', desc: `Prioriza "${dist.activeDebts[0].name}"`, emoji: '🔥', color: '#FF3B30', amount: d, isSavings: false });
     buckets.push({ key: 'save', name: 'Respaldo de emergencia (25%)', desc: 'Evita volver a endeudarte', emoji: '🛡️', color: '#0EA5E9', amount: s, isSavings: true });

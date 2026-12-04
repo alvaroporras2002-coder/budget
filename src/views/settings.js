@@ -185,6 +185,7 @@ export const markup = `
   <div class="settings-section" data-settings-panel="data" hidden>
     <section class="glass-card p-16 flex flex-col gap-10">
       <button id="restartOnboardingBtn" type="button" class="btn-glass w-full">Editar configuración inicial</button>
+      <button id="exportBackupBtn" type="button" class="btn-secondary w-full">Descargar respaldo</button>
       <button id="clearAllToZeroBtn" type="button" class="btn-secondary txt-red w-full">Borrar datos</button>
     </section>
   </div>

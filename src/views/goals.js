@@ -79,7 +79,7 @@ export function createView({ esc, fmtInput, fmtMoney, openGoalSheet, parseNum, s
     document.getElementById('goalsContainer').querySelectorAll('.goal-custom-add-input').forEach(inp => {
       inp.addEventListener('input', e => {
         const v = parseNum(e.target.value);
-        e.target.value = v > 0 ? fmtInput(v) : '';
+        if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
       });
     });
 
@@ -95,13 +95,14 @@ export function createView({ esc, fmtInput, fmtMoney, openGoalSheet, parseNum, s
         state.history.unshift({
           id: 'goal_' + Date.now(),
           kind: 'goal',
+          goalId: g.id,
           date: new Date().toISOString(),
           income: addAmt,
           concept: `${g.emoji} Meta: ${g.name}`,
           savingsAmount: addAmt,
           buckets: [{ emoji: g.emoji, name: `Aporte a ${g.name}`, amount: addAmt }]
         });
-        saveState();
+        if (!saveState()) { state.history.shift(); g.saved -= addAmt; return; }
         renderGoalsView();
         showToast(`+${fmtMoney(addAmt)} sumados a "${g.name}" ✓`);
       });

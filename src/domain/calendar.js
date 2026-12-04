@@ -80,8 +80,10 @@ export function getPayPeriod(frequency, schedule, reference = todayDate()) {
   };
 }
 
-export function monthlyShare(amount, period) {
+export function monthlyShare(amount, period, currency) {
   const { paymentIndex, paymentsInMonth } = period;
-  return Math.round(amount * (paymentIndex + 1) / paymentsInMonth)
-    - Math.round(amount * paymentIndex / paymentsInMonth);
+  const scale = currency === 'USD' ? 100 : 1;
+  const units = Math.round(amount * scale);
+  return (Math.round(units * (paymentIndex + 1) / paymentsInMonth)
+    - Math.round(units * paymentIndex / paymentsInMonth)) / scale;
 }

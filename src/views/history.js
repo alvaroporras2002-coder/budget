@@ -46,8 +46,20 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
     const button = event.target.closest('[data-del]');
     if (!button) return;
     openConfirm('¿Eliminar registro?', 'Se actualizará tu acumulado en el historial.', 'Eliminar', () => {
-      state.history = state.history.filter(item => item.id !== button.dataset.del);
-      saveState();
+      const previous = state.history;
+      const entry = previous.find(item => item.id === button.dataset.del);
+      const legacy = state.goals.filter(goal => entry?.buckets?.[0]?.name === `Aporte a ${goal.name}`);
+      const goal = entry?.kind === 'goal'
+        ? (entry.goalId ? state.goals.find(item => item.id === entry.goalId) : legacy.length === 1 ? legacy[0] : null)
+        : null;
+      const oldSaved = goal?.saved;
+      if (goal) goal.saved = Math.max(0, Math.round((goal.saved - entry.income) * 100) / 100);
+      state.history = previous.filter(item => item.id !== button.dataset.del);
+      if (!saveState()) {
+        state.history = previous;
+        if (goal) goal.saved = oldSaved;
+        return;
+      }
       renderHistoryView();
       showToast('Registro eliminado');
     });
@@ -77,9 +89,9 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
         <div class="row-detail">
           ${spending !== null ? `<p class="txt-sec">${formatDate(entry.periodStart)} – ${formatDate(entry.periodEnd)}</p>` : ''}
           ${rows.map(row => `<div class="history-detail-row"><span>${esc(row.name)}</span><strong>${fmtMoney(row.amount)}</strong></div>`).join('')}
-          <p>Ahorro o meta <strong>${fmtMoney(saved || 0)}</strong></p>
+          ${entry.connected ? '<p>Reparto propuesto como referencia</p>' : `<p>Ahorro o meta <strong>${fmtMoney(saved || 0)}</strong></p>`}
           ${spending !== null ? `<p>Gastos registrados <strong>${fmtMoney(spending)}</strong></p>` : ''}
-          <button type="button" class="btn-secondary txt-red" data-del="${esc(entry.id)}">Eliminar</button>
+          ${entry.connected ? '<p>Para retirar este extra, desconéctalo desde Presupuesto.</p>' : `<button type="button" class="btn-secondary txt-red" data-del="${esc(entry.id)}">Eliminar</button>`}
         </div>
       </details>`;
   }

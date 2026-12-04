@@ -26,6 +26,10 @@ export const expenseMarkup = `
           max="999999999999" step="0.01" placeholder="0" required />
       </label>
       <label>Categoría <select class="input-box" id="expenseCategory" required></select></label>
+      <div id="expenseDebtFields" hidden>
+        <label>Deuda <select class="input-box" id="expenseDebt"></select></label>
+        <label>Abono al capital <input class="input-box" id="expensePrincipal" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" /></label>
+      </div>
       <details class="expense-options" id="expenseOptions">
         <summary>Fecha y nota</summary>
       <label>Fecha <input class="input-box" id="expenseDate" type="date" required /></label>
@@ -54,6 +58,15 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
   let editingId = null;
   let opener = null;
   let categories = [];
+  const debtField = get('expenseDebt');
+  const principalField = get('expensePrincipal');
+  const syncDebtFields = () => { get('expenseDebtFields').hidden = categoryField.value !== 'debts'; };
+  categoryField.addEventListener('change', syncDebtFields);
+
+  function applyPrincipal(expense, direction) {
+    const debt = state.debts.find(item => item.id === expense?.debtId);
+    if (debt) debt.balance = Math.round((debt.balance + direction * expense.principal) * 100) / 100;
+  }
 
   function openExpense(category, expense, source) {
     const dist = computeDistribution();
@@ -68,6 +81,11 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
     categoryField.textContent = '';
     categories.forEach(item => categoryField.appendChild(new Option(item.name, item.id)));
     categoryField.value = category ?? expense?.category ?? categories[0].id;
+    debtField.replaceChildren(new Option('Solo registrar el gasto', ''));
+    state.debts.forEach(item => debtField.appendChild(new Option(item.name, item.id)));
+    debtField.value = expense?.debtId || '';
+    principalField.value = expense?.principal || '';
+    syncDebtFields();
     date.min = start;
     date.max = end;
     date.value = expense?.date ?? (today >= start && today <= end ? today : start);
@@ -104,19 +122,31 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
   form.addEventListener('submit', event => {
     event.preventDefault();
     const category = categories.find(item => item.id === categoryField.value);
+    const prior = state.expenses.find(entry => entry.id === editingId);
+    const debt = category?.id === 'debts' ? state.debts.find(item => item.id === debtField.value) : null;
+    const principal = debt ? (principalField.valueAsNumber || 0) : 0;
+    const availablePrincipal = (debt?.balance || 0) + (debt && prior?.debtId === debt.id ? prior.principal : 0);
+    if (principal < 0 || principal > amount.valueAsNumber || principal > availablePrincipal) {
+      showToast('El abono al capital no puede superar el pago ni el saldo de la deuda.');
+      return;
+    }
     const expense = normalizeExpense({
       id: editingId ?? (globalThis.crypto?.randomUUID?.() || `expense_${Date.now()}_${Math.random()}`),
       amount: amount.valueAsNumber,
       category: category?.id,
       categoryName: category?.name,
       date: date.value,
-      note: note.value.trim()
+      note: note.value.trim(),
+      debtId: debt?.id, principal
     });
     if (!expense || date.value < date.min || date.value > date.max) return;
+    const previous = [...state.expenses];
+    applyPrincipal(prior, 1);
+    applyPrincipal(expense, -1);
     const existing = state.expenses.findIndex(entry => entry.id === editingId);
     if (existing < 0) state.expenses.unshift(expense);
     else state.expenses[existing] = expense;
-    saveState();
+    if (!saveState()) { state.expenses = previous; applyPrincipal(expense, 1); applyPrincipal(prior, -1); return; }
     dialog.close();
     renderSplitView();
     showToast(existing < 0 ? 'Gasto registrado' : 'Gasto actualizado');
@@ -128,8 +158,11 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
       remove.textContent = 'Confirmar eliminación';
       return;
     }
-    state.expenses = state.expenses.filter(entry => entry.id !== editingId);
-    saveState();
+    const previous = state.expenses;
+    const expense = previous.find(entry => entry.id === editingId);
+    applyPrincipal(expense, 1);
+    state.expenses = previous.filter(entry => entry.id !== editingId);
+    if (!saveState()) { state.expenses = previous; applyPrincipal(expense, -1); return; }
     dialog.close();
     renderSplitView();
     showToast('Gasto eliminado');
@@ -139,10 +172,7 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
     const { items, total, byCategory } = expensesForPeriod(state.expenses, dist.period);
     get('expenseSummary').textContent = total > 0 ? `${fmtMoney(total)} registrados` : 'Aún no has registrado gastos';
     const balance = get('expenseBalance');
-    const available = dist.totalIncome - dist.savings - total;
     balance.hidden = dist.totalIncome <= 0;
-    balance.classList.toggle('txt-red', available < 0);
-    balance.textContent = `Disponible tras gastos y ahorro previsto: ${fmtMoney(available)}`;
     const rows = items.map(expense => `
       <button class="expense-entry" type="button" data-expense-id="${esc(expense.id)}">
         <span><strong>${esc(expense.note || expense.categoryName)}</strong>
