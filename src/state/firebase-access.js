@@ -1,8 +1,8 @@
 const config = {
-  apiKey: 'AIzaSyCy504PU-1-mHBCCLUdyjajJK4gMM2Xd_A',
+  apiKey: 'AIzaSyCy504PU-1-mHBCClUdyjajJK4gMM2Xd_A',
   authDomain: 'moni-77dcb.firebaseapp.com',
   projectId: 'moni-77dcb',
-  appId: '1:943556919453:web:da7434c0322c813950474'
+  appId: '1:943556919453:web:d0a7434c0322c81395d474'
 };
 
 export async function connectFirebaseAccess() {

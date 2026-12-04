@@ -2,7 +2,7 @@ import { commitmentDate, paymentCadences, paymentDetails } from '../domain/commi
 import { icon, savedIconName } from './icons.js';
 import { getPayPeriod, normalizeSchedule } from '../domain/calendar.js';
 import { computeDistribution } from '../domain/budget.js';
-import { fmtMoney, parseNum } from '../domain/format.js';
+import { editColones, fmtMoney, parseNum } from '../domain/format.js';
 import { syncIncome } from '../state/pay-periods.js';
 import { CORE_CATEGORIES } from '../state/defaults.js';
 
@@ -292,12 +292,18 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       return;
     }
     if (field.hasAttribute('data-money')) {
+      if (draft.currency !== 'USD') {
+        const amount = editColones(field);
+        field.setCustomValidity?.(amount === null ? 'Ingresa un monto válido.' : '');
+        if (amount !== null) target[key] = field.value ? amount : '';
+        return;
+      }
       const amount = parseNum(value, draft.currency);
       const valid = !value.trim() || amount > 0 || /^[0.,]+$/.test(value);
       field.setCustomValidity?.(valid ? '' : 'Ingresa un monto válido.');
       if (!valid) return;
       target[key] = value ? amount : '';
-      const decimals = draft.currency === 'USD' ? value.match(/\.([0-9]{0,2})$/) : null;
+      const decimals = value.match(/\.([0-9]{0,2})$/);
       const count = decimals?.[1].length || 0;
       if (value) {
         const cursor = field.selectionStart ?? value.length;

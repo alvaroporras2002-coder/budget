@@ -14,6 +14,27 @@ export function fmtInput(num, currency) {
   return Number(num).toLocaleString('en-US', { maximumFractionDigits: currency === 'USD' ? 2 : 0, useGrouping: currency !== 'USD' });
 }
 
+// While editing, the browser can leave the previous grouping separators in place.
+export function editColones(field) {
+  const raw = field.value;
+  const digits = raw.trim().replace(/^₡\s*/, '').replace(/[.,\s]/g, '');
+  const amount = Number(digits);
+  if (!/^\d*$/.test(digits) || !Number.isSafeInteger(amount)) return null;
+
+  const formatted = digits ? fmtInput(amount, 'CRC') : '';
+  if (formatted !== raw) {
+    const cursor = field.selectionStart ?? raw.length;
+    let digitsAfter = (raw.slice(cursor).match(/\d/g) || []).length;
+    let next = formatted.length;
+    while (next > 0 && digitsAfter > 0) {
+      if (/\d/.test(formatted[--next])) digitsAfter--;
+    }
+    field.value = formatted;
+    field.setSelectionRange?.(next, next);
+  }
+  return amount;
+}
+
 export function parseNum(str, currency) {
   const raw = String(str ?? '').trim().replace(/^[₡$]\s*/, '').replace(/[ \u00a0\u202f]/g, '');
   if (!raw || !/^[\d.,]+$/.test(raw)) return 0;
