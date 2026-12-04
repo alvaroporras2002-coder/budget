@@ -526,3 +526,62 @@ html.dark .product-dialog::backdrop { background: #000b; }
 @media (prefers-reduced-motion: reduce) {
   .ob-demo-animated li { animation: none; }
 }
+
+.ob-scene {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  justify-items: center;
+  align-items: center;
+  margin-block: .6rem .9rem;
+  min-height: 4.35rem;
+}
+
+.ob-scene::before {
+  position: absolute;
+  z-index: -1;
+  inset-inline: 16%;
+  top: calc(50% - 1px);
+  height: 2px;
+  background: var(--ios-blue);
+  content: '';
+  transform-origin: left;
+  animation: ob-scene-connect .6s .16s ease-out both;
+}
+
+.ob-scene-node {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 1rem;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  color: var(--ios-blue);
+  animation: ob-scene-node .44s calc(var(--step) * 180ms) var(--spring) both;
+}
+
+.ob-scene-node:last-child {
+  background: var(--fill-med);
+  border-color: var(--ios-blue);
+}
+
+.ob-scene-node .line-icon { width: 1.65rem; height: 1.65rem; }
+.ob-scene + .ob-demo-animated li { animation-delay: calc(320ms + var(--step) * 135ms); }
+.ob-scene + .ob-demo-animated li:last-child { border-inline-start: 3px solid var(--ios-blue); }
+
+@keyframes ob-scene-connect {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes ob-scene-node {
+  from { opacity: 0; transform: translateY(.6rem) scale(.78); }
+  70% { transform: translateY(-.12rem) scale(1.05); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-scene::before, .ob-scene-node { animation: none; }
+}

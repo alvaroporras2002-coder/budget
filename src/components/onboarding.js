@@ -14,6 +14,14 @@ const guide = [
   { title: 'Personaliza tu app', icon: 'settings', copy: 'En Ajustes puedes cambiar cuándo cobras, editar categorías y deudas, elegir un tema o descargar un respaldo.', rows: [['Calendario de cobros', 'Frecuencia y fechas'], ['Apariencia', 'Claro u oscuro'], ['Datos', 'Descargar respaldo']] }
 ];
 
+const sceneIcons = [
+  ['wallet', 'layers', 'budget'],
+  ['coins', 'layers', 'flag'],
+  ['flag', 'savings', 'car'],
+  ['check', 'clock', 'calendar'],
+  ['settings', 'appearance', 'data']
+];
+
 const moneyValue = value => Math.max(0, Number(value) || 0);
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -182,7 +190,12 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     next.textContent = step === totalSteps - 1 ? (inGuide ? (replay ? 'Listo' : 'Configurar mi presupuesto') : 'Empezar a usar la app') : 'Siguiente';
     const scene = guide[step];
     const [title, copy, body] = inGuide ? [
-      scene.title, scene.copy, `<ul class="ob-demo ob-demo-animated">${scene.rows.map(([label, value], idx) =>
+      scene.title, scene.copy, `
+      <div class="ob-scene" aria-hidden="true">
+        ${sceneIcons[step].map((name, index) =>
+          `<span class="ob-scene-node" style="--step:${index}">${icon(name)}</span>`).join('')}
+      </div>
+      <ul class="ob-demo ob-demo-animated" ${step === 2 ? 'aria-live="polite"' : ''}>${scene.rows.map(([label, value], idx) =>
         `<li style="--step:${idx}"><span>${label}</span><strong>${value}</strong></li>`).join('')}</ul>`
     ] : setupPage();
     content.innerHTML = `
@@ -239,6 +252,12 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       rows[1].textContent = changed ? '₡45.000' : '₡30.000';
       rows[2].textContent = changed ? '12 meses' : '18 meses';
       demo.setAttribute('aria-pressed', String(!changed));
+      if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        [rows[1], rows[2]].forEach((row, index) => row.animate?.(
+          [{ transform: 'translateY(.35rem)', opacity: .45 }, { transform: 'translateY(0)', opacity: 1 }],
+          { duration: 320, delay: index * 90, easing: 'ease-out' }
+        ));
+      }
       return;
     }
     if (!event.target.closest('[data-add-commitment]')) return;
