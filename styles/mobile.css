@@ -605,11 +605,15 @@ html.dark .product-dialog::backdrop { background: #000b; }
 .period-trigger:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 .ob-bugy-video {
-  aspect-ratio: 1;
-  width: min(100%, 38dvh);
+  aspect-ratio: 16 / 9;
+  width: min(100%, 67dvh);
+  height: auto;
   margin-inline: auto;
-  object-fit: cover;
+  object-fit: contain;
 }
+
+.ob-bugy-sound { display: block; margin: .65rem auto 0; }
+.ob-bugy-sound[hidden] { display: none; }
 
 @media (max-width: 640px) {
   .ob-intro h2:focus { outline: none; }
