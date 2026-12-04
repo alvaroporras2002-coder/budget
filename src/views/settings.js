@@ -74,6 +74,17 @@ export const markup = `
   </div>
 
   <div class="settings-section" data-settings-panel="appearance" hidden>
+    <fieldset class="glass-card theme-picker">
+      <legend>Paleta de colores</legend>
+      <div class="theme-options">
+        ${Object.entries({ forest: 'Bosque', burgundy: 'Burgundy', terracotta: 'Terracota', navy: 'Navy' }).map(([id, name]) => `
+          <label class="theme-option">
+            <input type="radio" name="colorTheme" value="${id}" />
+            <span class="theme-swatch swatch-${id}" aria-hidden="true"></span>
+            <span>${name}</span>
+          </label>`).join('')}
+      </div>
+    </fieldset>
     <section class="glass-card p-16">
       <div class="flex flex-col gap-10">
       <!-- Tamaño de letra adaptable (0.95 a 1.25) -->

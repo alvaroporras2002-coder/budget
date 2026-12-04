@@ -186,9 +186,12 @@ function applyFontScale() {
 }
 
 function applyTheme() {
-  document.documentElement.classList.toggle('dark', state.darkMode);
+  const root = document.documentElement;
+  root.classList.toggle('dark', state.darkMode);
+  root.dataset.theme = state.colorTheme;
+  document.querySelectorAll('[name=colorTheme]').forEach(input => { input.checked = input.value === state.colorTheme; });
   document.getElementById('darkModeToggle').checked = state.darkMode;
-  document.getElementById('theme-color-meta').setAttribute('content', state.darkMode ? '#101a16' : '#f4f4ec');
+  document.getElementById('theme-color-meta').setAttribute('content', getComputedStyle(root).getPropertyValue('--bg-base').trim());
 }
 
 function syncCurrencyUI() {
@@ -506,6 +509,14 @@ function initEvents() {
   document.getElementById('settingsBackBtn').addEventListener('click', () => setSettingsSection(''));
   document.getElementById('openNewGoalBtn').addEventListener('click', () => openGoalSheet(null));
 
+  document.querySelectorAll('[name=colorTheme]').forEach(input => {
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      state.colorTheme = input.value;
+      applyTheme();
+      saveState();
+    });
+  });
   document.getElementById('darkModeToggle').addEventListener('change', e => {
     state.darkMode = e.target.checked;
     applyTheme();

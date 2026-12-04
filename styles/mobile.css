@@ -23,11 +23,147 @@
 }
 
 html.dark {
-  --bg-base: #101a16;
-  --balance-bg: #15503e;
-  --progress-track: #354f40;
-  --progress-fill: #8bd4af;
+  --bg-base: #101613;
+  --glass-bg: #19221e;
+  --glass-bg-strong: #222e28;
+  --glass-border: #46594e;
+  --text-primary: #f0f6f1;
+  --text-secondary: #c4d3c9;
+  --text-tertiary: #aabdb1;
+  --fill-soft: #26352d;
+  --fill-med: #314b3c;
+  --theme-accent: #91dab1;
+  --action-bg: #9adbb6;
+  --action-text: #183126;
+  --balance-bg: #193d2d;
 }
+
+html[data-theme="burgundy"] {
+  --bg-base: #f7eef2;
+  --glass-bg: #fbf4f7;
+  --glass-bg-strong: #fffafd;
+  --glass-border: #d7bfc9;
+  --text-primary: #311622;
+  --text-secondary: #614552;
+  --text-tertiary: #6d5460;
+  --fill-soft: #f0e0e7;
+  --fill-med: #ebd2dd;
+  --theme-accent: #7a2547;
+  --action-bg: #772240;
+  --action-text: #ffffff;
+  --balance-bg: #68203b;
+}
+
+html[data-theme="terracotta"] {
+  --bg-base: #faf0e7;
+  --glass-bg: #fff7ef;
+  --glass-bg-strong: #fffaf5;
+  --glass-border: #dac0ad;
+  --text-primary: #352018;
+  --text-secondary: #654a3b;
+  --text-tertiary: #705747;
+  --fill-soft: #f4e4d7;
+  --fill-med: #f0d4c2;
+  --theme-accent: #8d4029;
+  --action-bg: #90412a;
+  --action-text: #ffffff;
+  --balance-bg: #7f3b28;
+}
+
+html[data-theme="navy"] {
+  --bg-base: #eef2f8;
+  --glass-bg: #f4f7fd;
+  --glass-bg-strong: #fafdff;
+  --glass-border: #c1ccdd;
+  --text-primary: #172640;
+  --text-secondary: #44556f;
+  --text-tertiary: #4d6080;
+  --fill-soft: #e4ebf4;
+  --fill-med: #d2e1f3;
+  --theme-accent: #274b79;
+  --action-bg: #234674;
+  --action-text: #ffffff;
+  --balance-bg: #213b66;
+}
+
+html.dark[data-theme="burgundy"] {
+  --bg-base: #1b1117;
+  --glass-bg: #271a23;
+  --glass-bg-strong: #32232e;
+  --glass-border: #5b4553;
+  --text-primary: #fff2f7;
+  --text-secondary: #dec7d3;
+  --text-tertiary: #c2a8b8;
+  --fill-soft: #372630;
+  --fill-med: #553347;
+  --theme-accent: #f6aecb;
+  --action-bg: #f3b4cf;
+  --action-text: #3a1528;
+  --balance-bg: #4f2439;
+}
+
+html.dark[data-theme="terracotta"] {
+  --bg-base: #1b140f;
+  --glass-bg: #2a201a;
+  --glass-bg-strong: #362a21;
+  --glass-border: #5e4d40;
+  --text-primary: #fff4e9;
+  --text-secondary: #e3cfc0;
+  --text-tertiary: #c5ad9b;
+  --fill-soft: #392c23;
+  --fill-med: #553e30;
+  --theme-accent: #ffc09d;
+  --action-bg: #f7b593;
+  --action-text: #3d2319;
+  --balance-bg: #523020;
+}
+
+html.dark[data-theme="navy"] {
+  --bg-base: #101722;
+  --glass-bg: #192333;
+  --glass-bg-strong: #222f43;
+  --glass-border: #475873;
+  --text-primary: #f1f6ff;
+  --text-secondary: #c8d6ec;
+  --text-tertiary: #a8bad5;
+  --fill-soft: #26344b;
+  --fill-med: #32496a;
+  --theme-accent: #adcfff;
+  --action-bg: #b3d2ff;
+  --action-text: #172b47;
+  --balance-bg: #223b60;
+}
+
+html.dark,
+html[data-theme="burgundy"],
+html[data-theme="terracotta"],
+html[data-theme="navy"] {
+  --glass-border-soft: var(--glass-border);
+  --separator: var(--glass-border);
+  --ios-blue: var(--theme-accent);
+  --ios-green: var(--theme-accent);
+  --ios-teal: var(--theme-accent);
+  --focus-ring: var(--theme-accent);
+  --progress-track: var(--fill-med);
+  --progress-fill: var(--theme-accent);
+}
+
+html.dark { color-scheme: dark; }
+
+.theme-picker { margin: 0; min-inline-size: 0; padding: .65rem .8rem .8rem; }
+.theme-picker legend { padding-inline: .3rem; font-weight: 750; }
+.theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+.theme-option { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; min-height: 44px; padding: .45rem; border: 1px solid var(--glass-border); border-radius: .6rem; cursor: pointer; }
+.theme-option:has(input:checked) { border-color: var(--ios-blue); background: var(--fill-med); font-weight: 700; }
+.theme-option input { accent-color: var(--ios-blue); margin: 0; }
+.theme-swatch { width: .9rem; height: .9rem; border-radius: 50%; border: 1px solid #ffffff80; }
+.swatch-forest { background: #14543f; }
+.swatch-burgundy { background: #772240; }
+.swatch-terracotta { background: #a95437; }
+.swatch-navy { background: #234674; }
+
+html .income-card, html.dark .income-card { background: var(--balance-bg); }
+html.dark .product-dialog::backdrop { background: #000b; }
 
 .ambient-bg { display: none; }
 .app-shell {
