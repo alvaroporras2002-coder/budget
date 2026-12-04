@@ -13,7 +13,7 @@ import { computeDistribution as distribute } from './domain/budget.js';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { computeMarketProjection as marketProjection, getTotalSavedInHistory as savedInHistory } from './domain/insights.js';
-import { esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js';
+import { editColones, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js';
 import * as split from './views/split.js';
 import * as extras from './views/extras.js';
 import * as goals from './views/goals.js';
@@ -26,6 +26,12 @@ const fmtInput = amount => inputMoney(amount, state.currency);
 const parseNum = value => {
   const amount = parseMoney(value, state.currency);
   if (amount === 0 && /[1-9-]/.test(String(value ?? ''))) showToast('Formato de monto no válido');
+  return amount;
+};
+const editMoney = field => {
+  if (state.currency === 'USD') return parseNum(field.value);
+  const amount = editColones(field);
+  field.setCustomValidity(amount === null ? 'Ingresa un monto válido.' : '');
   return amount;
 };
 const getSym = () => currencySymbol(state.currency);
@@ -724,9 +730,9 @@ function initEvents() {
     closeIncomeEditor();
   });
   salIn.addEventListener('input', e => {
-    const v = parseNum(e.target.value);
+    const v = editMoney(e.target);
+    if (v === null) return;
     setSalary(v);
-    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
     saveState();
     renderSplitView();
   });
@@ -803,9 +809,9 @@ function initEvents() {
 
   // EXTRAS
   document.getElementById('extraAmountInput').addEventListener('input', e => {
-    const v = parseNum(e.target.value);
+    const v = editMoney(e.target);
+    if (v === null) return;
     state.extraDraft.amount = v;
-    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
     saveState();
     renderExtrasView();
   });
@@ -866,8 +872,7 @@ function initEvents() {
     document.getElementById('inlineCustomWeightValue').textContent = `${event.target.value}%`;
   });
   document.getElementById('inlineCustomAmount').addEventListener('input', e => {
-    const v = parseNum(e.target.value);
-    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
+    editMoney(e.target);
   });
   document.getElementById('inlineAddCustomBtn').addEventListener('click', () => {
     const title = document.getElementById('inlineCustomTitle').value.trim();
@@ -1022,13 +1027,11 @@ function initEvents() {
 
   // Sheet Deuda Detallada
   document.getElementById('debtAmountInput').addEventListener('input', e => {
-    const v = parseNum(e.target.value);
-    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
+    editMoney(e.target);
     updateDebtSheetPreview();
   });
   document.getElementById('debtBalanceInput').addEventListener('input', e => {
-    const v = parseNum(e.target.value);
-    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
+    editMoney(e.target);
     updateDebtSheetPreview();
   });
   document.getElementById('debtPaymentCadence').addEventListener('change', updateDebtSheetPreview);
@@ -1073,12 +1076,10 @@ function initEvents() {
 
   // Sheet Metas
   document.getElementById('goalTargetInput').addEventListener('input', e => {
-    const v = parseNum(e.target.value);
-    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
+    editMoney(e.target);
   });
   document.getElementById('goalSavedInput').addEventListener('input', e => {
-    const v = parseNum(e.target.value);
-    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
+    editMoney(e.target);
   });
   document.getElementById('saveGoalBtn').addEventListener('click', () => {
     const name = document.getElementById('goalNameInput').value.trim() || 'Meta';
@@ -1256,8 +1257,14 @@ function initAccess() {
     try {
       const result = await accountAccess.google();
       finishAccess(result.isNewUser, result.user);
-    } catch {
-      status.textContent = 'No pudimos completar el acceso con Google.';
+    } catch (error) {
+      const messages = {
+        'auth/popup-blocked': 'El navegador bloqueó la ventana de Google. Abre MONI directamente en Safari o Chrome e inténtalo de nuevo.',
+        'auth/popup-closed-by-user': 'Se cerró la ventana de Google. Vuelve a pulsar el botón para iniciar sesión.',
+        'auth/unauthorized-domain': 'Firebase aún no autoriza el dominio desde el que abriste MONI.',
+        'auth/network-request-failed': 'No pudimos conectar con Google. Revisa tu conexión e inténtalo de nuevo.'
+      };
+      status.textContent = messages[error.code] || 'No pudimos completar el acceso con Google.';
     } finally { busy = false; }
   });
   face.addEventListener('click', async () => {
