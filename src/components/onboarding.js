@@ -199,7 +199,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     const [title, copy, body] = isBugy ? [
       scene.title, '', `<video class="ob-bugy-video" autoplay loop muted playsinline preload="auto"
         disablepictureinpicture disableremoteplayback aria-label="Bugy, la mascota de Mi Salario">
-        <source src="./assets/bugy-intro.mp4" type="video/mp4" />
+        <source src="./assets/bugy-intro.mp4?v=2" type="video/mp4" />
       </video><p class="ob-bugy-mission txt-sec">${scene.copy}</p>`
     ] : inGuide ? [
       scene.title, scene.copy, `
