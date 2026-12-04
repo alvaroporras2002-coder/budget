@@ -60,7 +60,7 @@ export function computeDistribution(state, period) {
     const recommendedMonthly = Math.ceil((goal.target - goal.saved) * scale / Math.max(1, goal.months || 1)) / scale;
     allItems.push({
       recommendedMonthly,
-      recommendedPercent: monthlyIncome > 0 ? 100 * recommendedMonthly / monthlyIncome : null,
+      goalRemaining: goal.target - goal.saved,
       id: 'goal:' + goal.id, goalId: goal.id, type: 'goal', name: goal.name,
       desc: 'Meta de ahorro', emoji: goal.emoji, color: goal.color || '#0EA5E9',
       mode: 'variable', weight: 15
@@ -99,7 +99,9 @@ export function computeDistribution(state, period) {
 
   const goalTargets = goalItems.map(item => monthlyShare(item.recommendedMonthly, period, state.currency));
   const totalGoalTargets = goalTargets.reduce((sum, value) => sum + value, 0);
-  const goalBudget = Math.min(availableVariable, totalGoalTargets);
+  const discretionaryGoalLimit = Math.floor(availableVariable * 0.15 * scale) / scale;
+  const goalBudget = Math.min(totalGoalTargets,
+    otherVariableItems.length ? discretionaryGoalLimit : availableVariable);
   let cumulativeTarget = 0;
   let allocatedGoals = 0;
   goalItems.forEach((item, idx) => {
@@ -108,6 +110,10 @@ export function computeDistribution(state, period) {
       ? Math.round(goalBudget * cumulativeTarget / totalGoalTargets * scale) / scale : 0;
     amounts[item.id] = Math.round((cumulativeAmount - allocatedGoals) * scale) / scale;
     allocatedGoals = cumulativeAmount;
+    item.projectedMonthly = Math.min(item.recommendedMonthly, amounts[item.id] * div);
+    item.projectedMonths = item.projectedMonthly > 0
+      ? Math.ceil(item.goalRemaining / item.projectedMonthly) : null;
+    item.recommendedPercent = monthlyIncome > 0 ? 100 * item.projectedMonthly / monthlyIncome : null;
   });
   const ordinaryBudget = Math.max(0, Math.round((availableVariable - allocatedGoals) * scale) / scale);
 

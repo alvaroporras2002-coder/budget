@@ -253,11 +253,14 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
                 <span class="envelope-numbers">${fmtMoney(amt)}</span>
                 ${isGoal ? `<small class="txt-sec">${it.recommendedPercent === null
                   ? 'Ingresa tu salario para ver el porcentaje recomendado'
-                  : ` Recomendado: ${it.recommendedPercent.toLocaleString('es-CR', { maximumFractionDigits: 1 })} % del ingreso mensual`}</small>` : ''}
+                  : ` Recomendado: ${it.recommendedPercent.toLocaleString('es-CR', { maximumFractionDigits: 1 })} % del ingreso mensual`}</small>
+                  <small class="txt-sec">${it.projectedMonths
+                    ? `Meta en aproximadamente ${it.projectedMonths} ${it.projectedMonths === 1 ? 'mes' : 'meses'}`
+                    : 'Sin proyección con el aporte actual'}</small>` : ''}
               </span>
             </summary>
             <div class="envelope-actions">
-              <p class="txt-sec">${isGoal ? `Aporte recomendado: ${fmtMoney(it.recommendedMonthly)} al mes` : esc(it.desc)}</p>
+              <p class="txt-sec">${isGoal ? `Aporte mensual estimado: ${fmtMoney(it.projectedMonthly)} · Para tu plazo original: ${fmtMoney(it.recommendedMonthly)} al mes` : esc(it.desc)}</p>
               <div class="flex items-center gap-8 flex-wrap">
                 <button type="button" class="check-circle ${isDone ? 'checked' : ''}" data-check="${esc(it.id)}" aria-pressed="${isDone}" aria-label="Marcar ${esc(it.name)}">
                   ${isDone ? icon('check') : ''}
