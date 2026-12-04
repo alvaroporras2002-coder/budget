@@ -52,9 +52,15 @@ export function computeDistribution(state, period) {
     });
   });
 
+  const monthlyIncome = state.period === 'monthly' ? baseSalary
+    : (state.incomeByFrequency?.monthly || baseSalary * div);
+  const scale = state.currency === 'USD' ? 100 : 1;
   state.goals.forEach(goal => {
     if (goal.saved >= goal.target) return;
+    const recommendedMonthly = Math.ceil((goal.target - goal.saved) * scale / Math.max(1, goal.months || 1)) / scale;
     allItems.push({
+      recommendedMonthly,
+      recommendedPercent: monthlyIncome > 0 ? 100 * recommendedMonthly / monthlyIncome : null,
       id: 'goal:' + goal.id, goalId: goal.id, type: 'goal', name: goal.name,
       desc: 'Meta de ahorro', emoji: goal.emoji, color: goal.color || '#0EA5E9',
       mode: 'variable', weight: 15
@@ -63,6 +69,8 @@ export function computeDistribution(state, period) {
 
   const fixedItems = allItems.filter(it => it.mode === 'fixed');
   const variableItems = allItems.filter(it => it.mode === 'variable');
+  const otherVariableItems = variableItems.filter(it => it.type !== 'goal');
+  const goalItems = variableItems.filter(it => it.type === 'goal');
   const unusedItems = allItems.filter(it => it.mode === 'unused');
 
   const amounts = { debts: totalDebtsPeriod };
@@ -89,10 +97,24 @@ export function computeDistribution(state, period) {
 
   const availableVariable = Math.max(0, baseIncome - totalFixedRequired);
 
-  if (variableItems.length > 0 && availableVariable > 0) {
+  const goalTargets = goalItems.map(item => monthlyShare(item.recommendedMonthly, period, state.currency));
+  const totalGoalTargets = goalTargets.reduce((sum, value) => sum + value, 0);
+  const goalBudget = Math.min(availableVariable, totalGoalTargets);
+  let cumulativeTarget = 0;
+  let allocatedGoals = 0;
+  goalItems.forEach((item, idx) => {
+    cumulativeTarget += goalTargets[idx];
+    const cumulativeAmount = totalGoalTargets > 0
+      ? Math.round(goalBudget * cumulativeTarget / totalGoalTargets * scale) / scale : 0;
+    amounts[item.id] = Math.round((cumulativeAmount - allocatedGoals) * scale) / scale;
+    allocatedGoals = cumulativeAmount;
+  });
+  const ordinaryBudget = Math.max(0, Math.round((availableVariable - allocatedGoals) * scale) / scale);
+
+  if (otherVariableItems.length > 0 && ordinaryBudget > 0) {
     const effW = {};
     let wSum = 0;
-    variableItems.forEach(it => {
+    otherVariableItems.forEach(it => {
       let w = Math.max(1, Number(it.weight) || 1);
       if (effectiveLowMode && it.id === 'couple') w = Math.max(1, w * 0.3);
       if (state.profile.goal === 'emergency' || state.profile.goal === 'invest') {
@@ -105,20 +127,20 @@ export function computeDistribution(state, period) {
     });
 
     let alloc = 0;
-    variableItems.forEach((it, idx) => {
-      const ratio = wSum > 0 ? effW[it.id] / wSum : (1 / variableItems.length);
+    otherVariableItems.forEach((it, idx) => {
+      const ratio = wSum > 0 ? effW[it.id] / wSum : (1 / otherVariableItems.length);
       normalizedShare[it.id] = ratio * 100;
-      if (idx === variableItems.length - 1) {
-        amounts[it.id] = Math.max(0, availableVariable - alloc);
+      if (idx === otherVariableItems.length - 1) {
+        amounts[it.id] = Math.max(0, ordinaryBudget - alloc);
       } else {
-        const v = Math.min(availableVariable - alloc, (state.currency === 'USD' ? Math.round(availableVariable * ratio * 100) / 100 : Math.round(availableVariable * ratio)));
+        const v = Math.min(ordinaryBudget - alloc, (state.currency === 'USD' ? Math.round(ordinaryBudget * ratio * 100) / 100 : Math.round(ordinaryBudget * ratio)));
         amounts[it.id] = v;
         alloc += v;
       }
     });
   } else {
-    const rawSum = variableItems.reduce((s, it) => s + Math.max(1, Number(it.weight) || 1), 0);
-    variableItems.forEach(it => {
+    const rawSum = otherVariableItems.reduce((s, it) => s + Math.max(1, Number(it.weight) || 1), 0);
+    otherVariableItems.forEach(it => {
       amounts[it.id] = 0;
       normalizedShare[it.id] = rawSum > 0 ? (Math.max(1, Number(it.weight) || 1) / rawSum) * 100 : 0;
     });
@@ -151,7 +173,7 @@ export function computeDistribution(state, period) {
   const fixedSpending = totalFixedRequired - (savingsIsFixed ? reservedSavings : 0);
   const variableSpending = variableItems.reduce((sum, item) =>
     sum + (item.id === 'savings' || item.type === 'goal' ? 0 : amounts[item.id] || 0), 0);
-  const unassignedSurplus = unassignedExtras + (variableItems.length === 0 ? availableVariable : 0);
+  const unassignedSurplus = unassignedExtras + (otherVariableItems.length === 0 ? ordinaryBudget : 0);
 
   const denom = Math.max(totalIncome, totalFixedRequired, 1);
   const segments = [];
