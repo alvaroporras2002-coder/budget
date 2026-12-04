@@ -98,15 +98,12 @@ html {
   --radius-card: 1.0625rem;
 }
 
-.ambient-bg { display: none; }
-
-html body {
-  background: transparent;
-}
-
-html {
-  min-height: 100%;
-  background: var(--theme-wallpaper) center / cover no-repeat fixed, var(--bg-base);
+img.ambient-bg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--bg-base);
 }
 
 .app-shell { background: transparent; }
@@ -173,16 +170,8 @@ html {
 #authStatus:empty { display: none; }
 
 @media (forced-colors: active) {
+  img.ambient-bg { display: none; }
   html { background: Canvas; }
   .app-shell, .moni-access { background: Canvas; }
 }
 
-:root { --theme-wallpaper: url("../assets/iridiscencia/forest-01-claro.webp"); }
-html[data-theme="forest"] { --theme-wallpaper: url("../assets/iridiscencia/forest-01-claro.webp"); }
-html.dark[data-theme="forest"] { --theme-wallpaper: url("../assets/iridiscencia/forest-01-oscuro.webp"); }
-html[data-theme="burgundy"] { --theme-wallpaper: url("../assets/iridiscencia/burgundy-01-claro.webp"); }
-html.dark[data-theme="burgundy"] { --theme-wallpaper: url("../assets/iridiscencia/burgundy-01-oscuro.webp"); }
-html[data-theme="terracotta"] { --theme-wallpaper: url("../assets/iridiscencia/terracotta-01-claro.webp"); }
-html.dark[data-theme="terracotta"] { --theme-wallpaper: url("../assets/iridiscencia/terracotta-01-oscuro.webp"); }
-html[data-theme="navy"] { --theme-wallpaper: url("../assets/iridiscencia/navy-01-claro.webp"); }
-html.dark[data-theme="navy"] { --theme-wallpaper: url("../assets/iridiscencia/navy-01-oscuro.webp"); }

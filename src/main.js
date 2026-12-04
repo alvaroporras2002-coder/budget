@@ -220,10 +220,24 @@ function applyFontScale() {
   }
 }
 
+let pendingWallpaper;
+
 function applyTheme() {
   const root = document.documentElement;
   root.classList.toggle('dark', state.darkMode);
   root.dataset.theme = state.colorTheme;
+  const wallpaper = document.getElementById('themeWallpaper');
+  const mode = state.darkMode ? 'oscuro' : 'claro';
+  const source = new URL(`./assets/iridiscencia/${state.colorTheme}-01-${mode}.webp`, document.baseURI).href;
+  pendingWallpaper = null;
+  if (wallpaper.src !== source) {
+    const image = new Image();
+    pendingWallpaper = image;
+    image.onload = () => {
+      if (image === pendingWallpaper) wallpaper.src = source;
+    };
+    image.src = source;
+  }
 
   document.querySelectorAll('[name=colorTheme]').forEach(input => { input.checked = input.value === state.colorTheme; });
   document.getElementById('darkModeToggle').checked = state.darkMode;
