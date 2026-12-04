@@ -56,3 +56,60 @@ export function computeExtraPlan(state, dist) {
   buckets.push({ key: 'save', name: '100% Ahorro e Inversión', desc: 'Sin deudas activas, todo crece para ti', emoji: '🏆', color: '#28C76F', amount: amt, isSavings: true });
   return { buckets, title: 'Libre de Deudas', subtitle: '100% hacia tu patrimonio', savingsPortion: amt };
 }
+
+export function extraTargets(dist) {
+  return [
+    ...dist.activeItems.map(item => ({
+      key: item.id, name: item.name, mode: item.mode,
+      weight: item.weight || 1, isSavings: item.id === 'savings' || item.type === 'goal'
+    })),
+    ...(dist.activeDebts.length ? [{ key: 'debts', name: 'Deudas', mode: 'fixed', weight: 1 }] : [])
+  ];
+}
+
+export function allocateExtra(state, dist) {
+  const plan = computeExtraPlan(state, dist);
+  const targets = extraTargets(dist);
+  const scale = state.currency === 'USD' ? 100 : 1;
+  const units = value => Math.round(value * scale);
+  const total = units(state.extraDraft.amount);
+  const allocations = [];
+  const add = (target, value, coversFixed = false) => {
+    if (value > 0) allocations.push({ ...target, amount: value / scale, coversFixed });
+  };
+  if (state.extraDraft.strategy === 'manual') {
+    let shortfall = units(dist.fixedShortfall);
+    for (const target of targets) {
+      const requested = units(state.extraDraft.manual?.[target.key] || 0);
+      const alreadyCovered = dist.periodExtras.flatMap(entry => entry.allocations)
+        .filter(row => row.key === target.key && row.coversFixed)
+        .reduce((sum, row) => sum + units(row.amount), 0);
+      const funding = target.mode === 'fixed'
+        ? Math.min(requested, shortfall, Math.max(0, units(dist.amounts[target.key] || 0) - alreadyCovered)) : 0;
+      add(target, funding, true);
+      add(target, requested - funding);
+      shortfall -= funding;
+    }
+    return { allocations, remaining: (total - allocations.reduce((sum, row) => sum + units(row.amount), 0)) / scale };
+  }
+  const unassigned = { key: 'unassigned', name: 'Sin asignar', weight: 1 };
+  for (const bucket of plan.buckets) {
+    const choices = bucket.key === 'save' ? targets.filter(target => target.isSavings)
+      : bucket.key === 'debt' ? targets.filter(target => target.key === 'debts')
+      : bucket.key === 'deficit' ? targets.filter(target => target.mode === 'fixed').map(target => ({
+        ...target, weight: dist.amounts[target.key] || 0
+      })).filter(target => target.weight > 0)
+      : targets.filter(target => target.mode === 'variable' && !target.isSavings);
+    const destinations = choices.length ? choices : [unassigned];
+    const totalWeight = destinations.reduce((sum, target) => sum + target.weight, 0);
+    let weight = 0;
+    let distributed = 0;
+    for (const target of destinations) {
+      weight += target.weight;
+      const next = Math.round(units(bucket.amount) * weight / totalWeight);
+      add(target, next - distributed, bucket.key === 'deficit');
+      distributed = next;
+    }
+  }
+  return { allocations, remaining: 0 };
+}

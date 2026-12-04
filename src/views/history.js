@@ -67,9 +67,10 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
 
   function historyEntry(entry, kind) {
     const isSalary = kind === 'salary';
+    const isPayment = entry.kind === 'envelopePayment';
     const isGoal = kind === 'goal';
     const frequency = { weekly: 'semanal', biweekly: 'quincenal', monthly: 'mensual' }[entry.period];
-    const title = isSalary ? ['Pago', frequency].filter(Boolean).join(' ')
+    const title = isPayment ? `Pago · ${entry.concept}` : isSalary ? ['Pago', frequency].filter(Boolean).join(' ')
       : isGoal ? (entry.buckets?.[0]?.name || entry.concept || 'Aporte a meta')
       : (entry.concept || 'Ingreso extra');
     const saved = isSalary ? entry.amounts?.savings : isGoal ? entry.income : entry.savingsAmount;
@@ -84,21 +85,21 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
       <details>
         <summary class="ledger-row">
           ${icon(typeIcon[kind])}<span>${esc(title)}</span>
-          <strong class="${isGoal ? '' : 'txt-green'}">${isGoal ? '' : '+'}${fmtMoney(entry.income)}</strong>
+          <strong class="${isGoal || isPayment ? '' : 'txt-green'}">${isPayment ? '−' : isGoal ? '' : '+'}${fmtMoney(entry.income)}</strong>
         </summary>
         <div class="row-detail">
           ${spending !== null ? `<p class="txt-sec">${formatDate(entry.periodStart)} – ${formatDate(entry.periodEnd)}</p>` : ''}
           ${rows.map(row => `<div class="history-detail-row"><span>${esc(row.name?.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, ''))}</span><strong>${fmtMoney(row.amount)}</strong></div>`).join('')}
-          ${entry.connected ? '<p>Reparto propuesto como referencia</p>' : `<p>Ahorro o meta <strong>${fmtMoney(saved || 0)}</strong></p>`}
+          ${isPayment ? '<p>Sobre marcado como listo</p>' : entry.allocations ? '<p>Aplicado al presupuesto del período</p>' : entry.connected ? '<p>Reparto propuesto como referencia</p>' : `<p>Ahorro o meta <strong>${fmtMoney(saved || 0)}</strong></p>`}
           ${spending !== null ? `<p>Gastos registrados <strong>${fmtMoney(spending)}</strong></p>` : ''}
-          ${entry.connected ? '<p>Para retirar este extra, desconéctalo desde Presupuesto.</p>' : `<button type="button" class="btn-secondary txt-red" data-del="${esc(entry.id)}">Eliminar</button>`}
+          ${isPayment ? '<p>Desmarca el sobre para retirar este pago.</p>' : entry.connected ? '<p>Para retirar este extra, desconéctalo desde Presupuesto.</p>' : `<button type="button" class="btn-secondary txt-red" data-del="${esc(entry.id)}">Eliminar</button>`}
         </div>
       </details>`;
   }
 
   function renderHistoryView() {
     document.getElementById('totalSavedHero').textContent = fmtMoney(getTotalSavedInHistory());
-    const total = state.history.reduce((sum, entry) => sum + (entry.income || 0), 0);
+    const total = state.history.reduce((sum, entry) => sum + (entry.kind === 'envelopePayment' ? 0 : (entry.income || 0)), 0);
     document.getElementById('totalIncomeHero').textContent = `Total de registros: ${fmtMoney(total)}`;
     document.getElementById('historyCountText').textContent =
       `${state.history.length} ${state.history.length === 1 ? 'registro' : 'registros'}`;

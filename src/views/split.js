@@ -1,3 +1,4 @@
+import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon, savedIconName } from '../components/icons.js';
 import { monthlyShare } from '../domain/calendar.js';
 import { calendarMarkup } from '../components/pay-calendar.js';
@@ -126,7 +127,7 @@ export const markup = `
     <div class="flex items-center justify-between gap-10">
       <div>
         <p class="txt-green" style="font-size:0.84375rem;font-weight:800;margin:0;">Sobrante libre sin asignar</p>
-        <p class="txt-sec" style="font-size:0.75rem;margin:0.125rem 0 0;">Todos tus rubros activos son fijos; este monto queda libre.</p>
+        <p class="txt-sec" style="font-size:0.75rem;margin:0.125rem 0 0;">Este monto queda disponible sin asignar a un sobre.</p>
       </div>
       <p id="unassignedAmount" class="txt-green" style="font-size:1.125rem;font-weight:900;margin:0;">₡0</p>
     </div>
@@ -143,12 +144,12 @@ export const markup = `
 `;
 
 export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI,
-  renderCalendar, renderExpenseLog }) {
+  renderCalendar, toggleEnvelopePayment }) {
   function renderSplitView() {
     const dist = computeDistribution();
     syncCurrencyUI();
     renderCalendar(dist.period);
-    const expenses = renderExpenseLog(dist);
+    const expenses = expensesForPeriod(state.expenses, dist.period);
 
     // A fixed expense already recorded belongs to spending instead of the outstanding reserve.
     const remainingFixed = dist.fixedItems.filter(item => item.id !== 'savings')
@@ -160,8 +161,6 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     document.getElementById('committedBudgetAmount').textContent = fmtMoney(committed);
     document.getElementById('spentBudgetAmount').textContent = fmtMoney(expenses.total);
     document.getElementById('availableBudgetAmount').textContent = fmtMoney(available);
-    document.getElementById('expenseBalance').textContent = `Disponible hasta el próximo cobro: ${fmtMoney(available)}`;
-    document.getElementById('expenseBalance').classList.toggle('txt-red', available < 0);
 
 
     const pIdx = state.period === 'monthly' ? 0 : (state.period === 'biweekly' ? 1 : 2);
@@ -239,7 +238,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
         const isDone = Boolean(state.checkedKeys[it.id]);
         const fixedTag = 'Fijo';
 
-        const pillHtml = isFixed
+        const pillHtml = it.type === 'goal' ? '<span class="badge-pill">Automático · Meta</span>' : isFixed
           ? `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(217,119,6,0.15);color:var(--ios-orange);">${fixedTag}</button>`
           : `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(0,122,255,0.14);color:var(--ios-blue);">${icon('bolt')} ${(dist.normalizedShare[it.id] || 0).toFixed(0)}% Auto</button>`;
 
@@ -299,14 +298,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     listEl.querySelectorAll('.check-circle').forEach(btn => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.check;
-        const nextState = !state.checkedKeys[key];
-        state.checkedKeys[key] = nextState;
-        saveState();
-        renderSplitView();
-        if (nextState) {
-          const card = listEl.querySelector(`[data-card-key="${key}"]`);
-          if (card) card.classList.add('just-checked');
-        }
+        toggleEnvelopePayment(dist, key);
       });
     });
 
@@ -411,7 +403,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
           </div>
 
           <div class="text-right shrink-0">
-            <p class="amount-text" style="font-size:1.03125rem;font-weight:900;margin:0;">${fmtMoney(dist.totalDebtsPeriod)}</p>
+            <p class="amount-text" style="font-size:1.03125rem;font-weight:900;margin:0;">${fmtMoney(dist.amounts.debts)}</p>
             ${activeCount === 0 ? `<button type="button" id="splitAddDebtQuick" class="mini-pill-btn mt-4" style="color:var(--ios-red);">+ Agregar</button>` : ''}
           </div>
         </div>
@@ -422,9 +414,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     const chk = document.getElementById('checkDebtsBtn');
     if (chk) {
       chk.addEventListener('click', () => {
-        state.checkedKeys.debts = !state.checkedKeys.debts;
-        saveState();
-        renderSplitView();
+        toggleEnvelopePayment(dist, 'debts');
       });
     }
     document.getElementById('toggleDebtsBtn').addEventListener('click', () => {
