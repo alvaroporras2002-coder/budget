@@ -113,7 +113,9 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     const preview = { ...state, ...makeSetup(), connectedExtra: null, history: [], incomeByFrequency: {} };
     preview.incomeSource = { frequency: preview.period, amount: preview.salary };
     syncIncome(preview);
-    return computeDistribution(preview, getPayPeriod(preview.period, preview.paySchedule));
+    preview.period = 'monthly';
+    preview.salary = preview.incomeByFrequency.monthly;
+    return computeDistribution(preview, getPayPeriod('monthly', preview.paySchedule));
   }
 
   function autoItems() {
@@ -150,7 +152,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     }
     if (step === 1) {
       const fixed = (key, item) =>
-        money('Monto fijo', key + '.paymentAmount', item.paymentAmount ?? item.fixedAmount ?? '') +
+        money('Monto fijo por pago', key + '.paymentAmount', item.paymentAmount ?? item.fixedAmount ?? '') +
         options('Frecuencia de pago', key + '.paymentCadence', item.paymentCadence || 'monthly', paymentCadences) +
         field('Fecha de pago (opcional)', key + '.paymentDate', commitmentDate(item), 'date', 'min="1900-02-01" max="9998-11-30"');
       const envelope = (name, key, item, id) => {
@@ -194,14 +196,14 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       field('Plazo deseado en meses', 'goalMonths', draft.goalMonths, 'number', 'min="1" max="240" required')
     ];
     const dist = previewDistribution();
-    const preview = draft;
-    const cash = value => fmtMoney(value, preview.currency);
-    const rows = [['Ingreso previsto', cash(dist.totalIncome)], ['Fijos por cobro', cash(dist.totalFixedRequired)],
+    const cash = value => fmtMoney(value, draft.currency);
+    const rows = [['Ingreso mensual previsto', cash(dist.totalIncome)], ['Total de fijos al mes', cash(dist.totalFixedMonthly)],
+      ...dist.activeDebts.map(debt => [debt.name, cash(debt.amount)]),
       ...dist.activeItems.map(item => [
         item.type === 'goal' ? `${item.name} · ${item.projectedMonths ? `meta en aprox. ${item.projectedMonths} meses` : 'sin proyección con este aporte'}` : item.name,
         cash(dist.amounts[item.id] || 0)
       ])];
-    return ['Revisa tu primer presupuesto', 'Puedes volver atrás para ajustar los montos antes de empezar.',
+    return ['Revisa tu presupuesto mensual', 'Todos los montos son totales del mes. Puedes volver atrás para ajustarlos.',
       `${dist.fixedShortfall > 0 ? `<p class="txt-red">Faltan ${cash(dist.fixedShortfall)} para cubrir los fijos previstos.</p>` : ''}
        <ul class="ob-demo">${rows.map(([name, value]) => `<li><span>${esc(name)}</span><strong>${value}</strong></li>`).join('')}</ul>`];
   }
