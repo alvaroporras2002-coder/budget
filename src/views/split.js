@@ -65,14 +65,6 @@ export const markup = `
 
   <section id="variableAlert" class="hidden glass-card p-14"></section>
 
-  <div class="section-row">
-    <h2>Tus sobres</h2>
-    <button id="quickAddCustomBtn" type="button" class="text-control">+ Categoría</button>
-  </div>
-  <section id="envelopesList" class="flex flex-col gap-10"></section>
-
-  ${expenseMarkup}
-
   <details class="glass-card p-16 compact-section">
     <summary>Detalle del reparto</summary>
 
@@ -109,8 +101,14 @@ export const markup = `
     </div>
   </details>
 
+  <div class="section-row">
+    <h2>Tus sobres</h2>
+    <button id="quickAddCustomBtn" type="button" class="text-control">+ Categoría</button>
+  </div>
+  <section id="envelopesList" class="flex flex-col gap-10"></section>
+
   <!-- Tarjeta Consolidada de Deudas con interés, plazo y simulación -->
-  <section id="debtsCardContainer"></section>
+  <section id="debtsCardContainer" hidden></section>
 
   <!-- Acordeón de rubros en "No uso" -->
   <section id="unusedSection" class="hidden glass-card p-14">
@@ -140,6 +138,8 @@ export const markup = `
     </svg>
     <span id="saveHistoryBtnText">Guardar este mes en Historial</span>
   </button>
+
+  ${expenseMarkup}
 </main>
 `;
 
@@ -221,6 +221,13 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     dist.activeItems.forEach(it => trackKeys.push(it.id));
 
     const doneCount = trackKeys.filter(k => state.checkedKeys[k]).length;
+    const allDone = trackKeys.length > 0 && doneCount === trackKeys.length;
+    document.getElementById('addExpenseBtn').disabled = !allDone;
+    const expenseHint = document.getElementById('addExpenseHint');
+    expenseHint.hidden = allDone;
+    expenseHint.textContent = trackKeys.length
+      ? `Marca todos los sobres activos para registrar un gasto (${doneCount} de ${trackKeys.length}).`
+      : 'Activa al menos un sobre para registrar un gasto.';
     document.getElementById('doneCounterText').textContent = `${doneCount} de ${trackKeys.length} sobres listos`;
     document.getElementById('doneProgressBar').style.width = `${trackKeys.length ? (doneCount / trackKeys.length) * 100 : 0}%`;
     document.getElementById('resetChecksBtn').classList.toggle('hidden', doneCount === 0);
@@ -316,6 +323,11 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
 
   function renderDebtsCard(dist) {
     const container = document.getElementById('debtsCardContainer');
+    container.hidden = state.debts.length === 0;
+    if (container.hidden) {
+      container.replaceChildren();
+      return;
+    }
     const activeCount = dist.activeDebts.length;
     const isDone = Boolean(state.checkedKeys.debts);
     const fixedTag = 'Fijo';
