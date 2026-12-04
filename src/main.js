@@ -3,8 +3,8 @@ import { monthlyShare } from './domain/calendar.js';
 import { activatePeriod, rememberPeriod } from './state/pay-periods.js';
 import { createCalendarControls } from './components/pay-calendar.js';
 import { createExpenseLog } from './components/expense-log.js';
-import { icon } from './components/icons.js';
-import { createFreshZeroState, CORE_CATEGORIES, EMOJI_CHOICES } from './state/defaults.js';
+import { icon, iconChoices, savedIconName } from './components/icons.js';
+import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js';
 import { loadState, persistState } from './state/storage.js';
 import { computeDistribution as distribute } from './domain/budget.js';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
@@ -57,8 +57,8 @@ const renderAdviceView = advice.createView({
 const renderHistoryView = history.createView({
   esc, fmtMoney, getTotalSavedInHistory, openConfirm, openExpenseFromHistory, saveState, showToast, state
 });
-const { renderSettingsView, renderInlineEmojiPicker } = settings.createView({
-  CORE_CATEGORIES, EMOJI_CHOICES, analyzeDebt, applyFontScale, computeDistribution, esc, fmtMoney, openDebtSheet, openItemSheet, saveState, setSegmentedIndex, state, syncCurrencyUI
+const { renderSettingsView } = settings.createView({
+  CORE_CATEGORIES, analyzeDebt, applyFontScale, computeDistribution, esc, fmtMoney, openDebtSheet, openItemSheet, saveState, setSegmentedIndex, state, syncCurrencyUI
 });
 
 let activePayPeriod;
@@ -315,7 +315,8 @@ function openGoalSheet(goalId) {
   const ex = goalId ? state.goals.find(g => g.id === goalId) : null;
   document.getElementById('goalSheetTitle').textContent = ex ? 'Editar meta' : 'Nueva meta de ahorro';
   document.getElementById('goalNameInput').value = ex ? ex.name : '';
-  document.getElementById('goalEmojiInput').value = ex ? ex.emoji : '🎯';
+  const iconPicker = document.getElementById('goalEmojiInput');
+  iconPicker.value = ex ? savedIconName(ex.emoji) : 'target';
   document.getElementById('goalMonthsInput').value = ex ? ex.months : 12;
   document.getElementById('goalTargetInput').value = ex && ex.target > 0 ? fmtInput(ex.target) : '';
   document.getElementById('goalSavedInput').value = ex && ex.saved > 0 ? fmtInput(ex.saved) : '';
@@ -640,8 +641,8 @@ function initEvents() {
       showToast('Ingresa un monto mayor a 0 para guardar');
       return;
     }
-    const labels = { debts: '💳 Deudas' };
-    dist.allItems.forEach(it => { labels[it.id] = `${it.emoji} ${it.name}`; });
+    const labels = { debts: ' Deudas' };
+    dist.allItems.forEach(it => { labels[it.id] = `${it.name}`; });
 
     const { period } = dist;
     const previous = state.history.findIndex(entry => entry.periodKey === period.key);
@@ -735,7 +736,8 @@ function initEvents() {
   });
 
   // Ajustes: Añadir Otro Gasto
-  document.getElementById('inlineCustomEmojiInput').addEventListener('input', renderInlineEmojiPicker);
+  const goalIconOptions = document.getElementById('goalEmojiInput');
+  Object.entries(iconChoices).forEach(([id, label]) => goalIconOptions.appendChild(new Option(label, id)));
   document.querySelectorAll('#inlineCustomModeCtrl .segmented-btn').forEach((b, idx) => {
     b.addEventListener('click', () => {
       inlineCustomMode = b.dataset.mode;
@@ -751,7 +753,7 @@ function initEvents() {
   document.getElementById('inlineAddCustomBtn').addEventListener('click', () => {
     const title = document.getElementById('inlineCustomTitle').value.trim();
     if (!title) { showToast('Escribe un título para el gasto'); return; }
-    const emoji = document.getElementById('inlineCustomEmojiInput').value.trim() || '🎯';
+    const emoji = document.getElementById('inlineCustomEmojiInput').value.trim() || 'target';
     const fixedAmt = parseNum(document.getElementById('inlineCustomAmount').value);
     const weight = Math.max(1, parseInt(document.getElementById('inlineCustomWeight').value, 10) || 5);
 
@@ -903,7 +905,7 @@ function initEvents() {
   });
   document.getElementById('saveGoalBtn').addEventListener('click', () => {
     const name = document.getElementById('goalNameInput').value.trim() || 'Meta';
-    const emoji = document.getElementById('goalEmojiInput').value.trim() || '🎯';
+    const emoji = document.getElementById('goalEmojiInput').value.trim() || 'target';
     const months = Math.max(1, Math.min(240, parseInt(document.getElementById('goalMonthsInput').value, 10) || 12));
     const target = parseNum(document.getElementById('goalTargetInput').value);
     const saved = parseNum(document.getElementById('goalSavedInput').value);

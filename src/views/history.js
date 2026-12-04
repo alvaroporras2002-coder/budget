@@ -88,7 +88,7 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
         </summary>
         <div class="row-detail">
           ${spending !== null ? `<p class="txt-sec">${formatDate(entry.periodStart)} – ${formatDate(entry.periodEnd)}</p>` : ''}
-          ${rows.map(row => `<div class="history-detail-row"><span>${esc(row.name)}</span><strong>${fmtMoney(row.amount)}</strong></div>`).join('')}
+          ${rows.map(row => `<div class="history-detail-row"><span>${esc(row.name?.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, ''))}</span><strong>${fmtMoney(row.amount)}</strong></div>`).join('')}
           ${entry.connected ? '<p>Reparto propuesto como referencia</p>' : `<p>Ahorro o meta <strong>${fmtMoney(saved || 0)}</strong></p>`}
           ${spending !== null ? `<p>Gastos registrados <strong>${fmtMoney(spending)}</strong></p>` : ''}
           ${entry.connected ? '<p>Para retirar este extra, desconéctalo desde Presupuesto.</p>' : `<button type="button" class="btn-secondary txt-red" data-del="${esc(entry.id)}">Eliminar</button>`}
