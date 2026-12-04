@@ -652,3 +652,23 @@ html.dark .product-dialog::backdrop { background: #000b; }
 .moni-auth-form label { font-weight: 650; }
 .moni-auth-form input { margin-bottom: .3rem; }
 #authStatus { font-size: .85rem; }
+
+.moni-provider { display: flex; align-items: center; justify-content: center; gap: .65rem; }
+.moni-provider svg { width: 1.25rem; height: 1.25rem; flex: none; }
+.moni-auth-divider { display: flex; align-items: center; gap: .65rem; color: var(--text-secondary); font-size: .85rem; }
+.moni-auth-divider::before, .moni-auth-divider::after { content: ''; height: 1px; flex: 1; background: var(--glass-border); }
+#authNameWrap { display: grid; gap: .45rem; }
+.moni-access[data-mode="signup"] .moni-brand {
+  background: var(--fill-soft);
+  border: 1px solid var(--glass-border);
+  border-radius: .95rem;
+  padding: .85rem;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: .25rem .65rem;
+  text-align: start;
+}
+.moni-access[data-mode="signup"] .moni-brand img { width: 48px; height: 48px; border-radius: .75rem; grid-row: span 2; }
+.moni-access[data-mode="signup"] .moni-brand h1 { font-size: 1.55rem; margin: 0; }
+.moni-access[data-mode="signup"] .moni-brand p { font-size: .85rem; }
