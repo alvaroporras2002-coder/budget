@@ -76,7 +76,8 @@ export function loadState(state, backup) {
             mode: ['fixed', 'variable', 'unused'].includes(sc.mode) ? sc.mode : def[c.key].mode,
             fixedAmount: Math.max(0, Number(sc.fixedAmount) || 0),
             ...savedPayment(sc, Math.max(0, Number(sc.fixedAmount) || 0)),
-            weight: Math.max(1, Number(sc.weight) || def[c.key].weight)
+            weight: Math.max(1, Number(sc.weight) || def[c.key].weight),
+            lockedPercent: Math.max(0, Math.min(100, Number(sc.lockedPercent) || 0))
           };
         }
       });
@@ -118,6 +119,7 @@ export function loadState(state, backup) {
         fixedAmount: Math.max(0, Number(s.fixedAmount) || 0),
         ...savedPayment(s, Math.max(0, Number(s.fixedAmount) || 0)),
         weight: Math.max(1, Number(s.weight) || 4),
+        lockedPercent: Math.max(0, Math.min(100, Number(s.lockedPercent) || 0)),
         isEssential: Boolean(s.isEssential),
         custom: Boolean(s.custom)
       }));

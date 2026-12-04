@@ -291,9 +291,10 @@ function syncItemSheet() {
   const slider = document.getElementById('sheetWeightSlider');
   const percent = Math.round(dist.normalizedShare[editingItemRef.id] || 0);
   slider.value = percent;
-  slider.disabled = Object.keys(dist.autoWeights).length < 2;
+  slider.disabled = Boolean(obj.data.lockedPercent) ||
+    dist.variableItems.filter(item => item.type !== 'goal' && !item.lockedPercent).length < 2;
   slider.setAttribute('aria-valuetext', `${percent}% del remanente`);
-  document.getElementById('sheetWeightBadge').textContent = `${percent}% del remanente`;
+  document.getElementById('sheetWeightBadge').textContent = `${percent}% del remanente${obj.data.lockedPercent ? ' · Fijado' : ''}`;
   document.getElementById('sheetLivePreview').textContent = fmtMoney(dist.amounts[editingItemRef.id] || 0);
 }
 
@@ -958,6 +959,7 @@ function initEvents() {
       const obj = getItemObj(editingItemRef.type, editingItemRef.id);
       if (!obj) return;
       obj.data.mode = b.dataset.mode;
+      if (obj.data.mode !== 'variable') obj.data.lockedPercent = null;
       saveState();
       syncItemSheet();
       renderActiveTab();
@@ -980,7 +982,13 @@ function initEvents() {
     if (!editingItemRef) return;
     const obj = getItemObj(editingItemRef.type, editingItemRef.id);
     if (!obj) return;
-    const weight = weightForShare(computeDistribution().autoWeights, editingItemRef.id, e.target.value);
+    if (obj.data.lockedPercent) return;
+    const dist = computeDistribution();
+    const locked = dist.variableItems.filter(item => item.lockedPercent);
+    const free = Math.max(0, 100 - locked.reduce((sum, item) => sum + item.lockedPercent, 0));
+    if (!free) return;
+    const weights = Object.fromEntries(Object.entries(dist.autoWeights).filter(([key]) => !locked.some(item => item.id === key)));
+    const weight = weightForShare(weights, editingItemRef.id, Number(e.target.value) * 100 / free);
     if (weight === null) return;
     obj.data.weight = weight;
     saveState();

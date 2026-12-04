@@ -116,6 +116,14 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     return computeDistribution(preview, getPayPeriod(preview.period, preview.paySchedule));
   }
 
+  function autoItems() {
+    return [...Object.values(draft.core), ...draft.commitments].filter(item => item.mode === 'variable');
+  }
+
+  function lockedTotal() {
+    return autoItems().reduce((sum, item) => sum + (item.lockedPercent || 0), 0);
+  }
+
   function setupPage() {
     const field = (label, id, value, type = 'number', constraints = '') =>
       `<label>${label}<input class="input-box" name="${id}" type="${type}" value="${esc(String(value ?? ''))}" ${constraints} /></label>`;
@@ -146,19 +154,25 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
         options('Frecuencia de pago', key + '.paymentCadence', item.paymentCadence || 'monthly', paymentCadences) +
         field('Fecha de pago (opcional)', key + '.paymentDate', commitmentDate(item), 'date', 'min="1900-02-01" max="9998-11-30"');
       const envelope = (name, key, item, id) => {
-        const percent = item.weight;
+        const locked = item.lockedPercent > 0;
+        const exhausted = !locked && lockedTotal() === 100;
+        const percent = item.lockedPercent || item.weight;
         return `<fieldset class="ob-category"><legend>${name}</legend>
           ${options('Tipo de sobre', key + '.mode', item.mode, modes)}
           ${item.mode === 'fixed' ? fixed(key, item) : item.mode === 'variable'
             ? `<label>Porcentaje deseado <output data-share-for="${esc(id)}">${percent}%</output>
                 <input class="ios-range" type="range" min="1" max="100" step="1"
-                  data-share="${esc(id)}" name="${key}.weight" value="${percent}" />
-              </label>` : ''}
+                  data-share="${esc(id)}" name="${key}.weight" value="${percent}" ${locked || exhausted ? 'disabled' : ''} />
+              </label>
+              <button type="button" class="btn-secondary" name="${key}.lock" data-lock-share="${key}"
+                aria-pressed="${locked}" ${exhausted ? 'disabled' : ''}>${locked ? 'Liberar %' : 'Fijar %'}</button>
+              ${exhausted ? '<p class="txt-red">Libera % para poder continuar.</p>' : ''}` : ''}
         </fieldset>`;
       };
       return [
         'Configura tus sobres',
-        'Los fijos se apartan primero. Si el mes es más corto, la fecha mensual se ajusta al último día. En Automático, mueve la barra para elegir qué porcentaje del remanente recibe el sobre. Cada barra se ajusta por separado. Si los porcentajes no suman 100 %, se usan como proporciones al calcular el reparto. No uso desactiva el sobre.',
+        'Los fijos se apartan primero. Si el mes es más corto, la fecha mensual se ajusta al último día. En Automático, mueve la barra para elegir qué porcentaje del remanente recibe el sobre. Usa Fijar % para reservar ese porcentaje. Los sobres sin fijar comparten lo que quede. No uso desactiva el sobre.',
+        `<p class="txt-sec">Fijado: ${lockedTotal()}% · Disponible para otros sobres: ${100 - lockedTotal()}%</p>` +
         CORE_CATEGORIES.map(category => envelope(esc(category.name), 'core.' + category.key, draft.core[category.key], category.key)).join('') +
         draft.commitments.map((item, index) => {
           const key = 'commitments.' + index;
@@ -283,6 +297,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       return;
     }
     target[key] = name === 'hasDebt' ? checked : name === 'schedule.monthlyDay' ? Number(value) : value;
+    if (key === 'mode' && value !== 'variable') target.lockedPercent = null;
     if (name === 'period' && state.onboardingDone) draft.salary = state.incomeByFrequency[draft.period] ?? '';
     if (name === 'period' || name === 'hasDebt' || name === 'schedule.fortnightMode' || key === 'mode') render(name);
   }
@@ -290,6 +305,21 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   content.addEventListener('change', updateField);
 
   content.addEventListener('click', event => {
+    const lock = event.target.closest('[data-lock-share]');
+    if (lock) {
+      const item = lock.dataset.lockShare.split('.').reduce((value, part) => value[part], draft);
+      if (item.lockedPercent) item.lockedPercent = null;
+      else if (lockedTotal() + item.weight > 100) {
+        const hint = lock.parentElement.querySelector('[role="alert"]') || document.createElement('p');
+        hint.setAttribute('role', 'alert');
+        hint.className = 'txt-red';
+        hint.textContent = `Solo queda ${100 - lockedTotal()}%. Baja este porcentaje o libera % en otro sobre.`;
+        lock.after(hint);
+        return;
+      } else item.lockedPercent = item.weight;
+      render(lock.name);
+      return;
+    }
     const demo = event.target.closest('[data-try-goal]');
     if (demo) {
       const changed = demo.getAttribute('aria-pressed') === 'true';
@@ -317,6 +347,13 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       const form = document.getElementById('obSetupForm');
       if (form.reportValidity && !form.reportValidity()) return;
       if (step === 1) {
+        if (lockedTotal() === 100 && autoItems().some(item => !item.lockedPercent)) {
+          const error = document.getElementById('obError');
+          error.textContent = 'Libera % para poder continuar o cambia a No uso los sobres automáticos que no necesitan asignación.';
+          error.hidden = false;
+          error.scrollIntoView?.({ block: 'nearest' });
+          return;
+        }
         const names = [...CORE_CATEGORIES.map(item => item.name), ...draft.commitments.filter(item => !item.custom).map(item => item.name)];
         const normalize = name => name.trim().toLocaleLowerCase('es-CR');
         const used = new Set(names.map(normalize));

@@ -39,7 +39,7 @@ export function computeDistribution(state, period) {
       id: c.key, type: 'core', name: c.name, desc: c.desc,
       color: c.color, bgSoft: c.bgSoft, emoji: c.emoji,
       hasSplitDetail: Boolean(c.hasSplitDetail), isEssential: c.isEssential,
-      mode: cfg.mode, fixedAmount: cfg.fixedAmount, dueDay: cfg.dueDay, paymentDate: cfg.paymentDate, paymentCadence: cfg.paymentCadence, weight: cfg.weight
+      mode: cfg.mode, fixedAmount: cfg.fixedAmount, dueDay: cfg.dueDay, paymentDate: cfg.paymentDate, paymentCadence: cfg.paymentCadence, weight: cfg.weight, lockedPercent: cfg.lockedPercent
     });
   });
 
@@ -49,7 +49,7 @@ export function computeDistribution(state, period) {
       desc: s.custom ? 'Gasto personalizado' : 'Servicio / suscripción',
       color: s.color || '#5856D6', bgSoft: 'rgba(88,86,214,0.14)', emoji: s.emoji || '🎯',
       hasSplitDetail: false, isEssential: Boolean(s.isEssential),
-      mode: s.mode, fixedAmount: s.fixedAmount, dueDay: s.dueDay, paymentDate: s.paymentDate, paymentCadence: s.paymentCadence, weight: s.weight
+      mode: s.mode, fixedAmount: s.fixedAmount, dueDay: s.dueDay, paymentDate: s.paymentDate, paymentCadence: s.paymentCadence, weight: s.weight, lockedPercent: s.lockedPercent
     });
   });
 
@@ -128,25 +128,22 @@ export function computeDistribution(state, period) {
       effective: Math.max(1, Math.max(1, Number(it.weight) || 1) * lowFactor) * profileFactor
     }];
   }));
-  const wSum = Object.values(autoWeights).reduce((sum, entry) => sum + entry.effective, 0);
-  if (otherVariableItems.length > 0 && ordinaryBudget > 0) {
-    let alloc = 0;
-    otherVariableItems.forEach((it, idx) => {
-      const ratio = wSum > 0 ? autoWeights[it.id].effective / wSum : (1 / otherVariableItems.length);
-      normalizedShare[it.id] = ratio * 100;
-      if (idx === otherVariableItems.length - 1) {
-        amounts[it.id] = Math.max(0, ordinaryBudget - alloc);
-      } else {
-        const v = Math.min(ordinaryBudget - alloc, (state.currency === 'USD' ? Math.round(ordinaryBudget * ratio * 100) / 100 : Math.round(ordinaryBudget * ratio)));
-        amounts[it.id] = v;
-        alloc += v;
-      }
-    });
-  } else {
-    otherVariableItems.forEach(it => {
-      amounts[it.id] = 0;
-      normalizedShare[it.id] = wSum > 0 ? autoWeights[it.id].effective / wSum * 100 : 0;
-    });
+  const fixedShare = item => Math.max(0, Math.min(100, Number(item.lockedPercent) || 0));
+  const lockedTotal = otherVariableItems.reduce((sum, item) => sum + fixedShare(item), 0);
+  const freePercent = Math.max(0, 100 - lockedTotal);
+  const freeItems = otherVariableItems.filter(item => !fixedShare(item));
+  const wSum = freeItems.reduce((sum, item) => sum + autoWeights[item.id].effective, 0);
+  let cumulative = 0;
+  let allocated = 0;
+  for (const item of otherVariableItems) {
+    const share = fixedShare(item);
+    const percent = share ? share * 100 / Math.max(100, lockedTotal)
+      : wSum > 0 ? freePercent * autoWeights[item.id].effective / wSum : 0;
+    normalizedShare[item.id] = percent;
+    cumulative += percent;
+    const position = Math.round(ordinaryBudget * Math.min(100, cumulative) / 100 * scale) / scale;
+    amounts[item.id] = Math.round((position - allocated) * scale) / scale;
+    allocated = position;
   }
 
   const reservedSavings = amounts.savings || 0;
@@ -176,7 +173,7 @@ export function computeDistribution(state, period) {
   const fixedSpending = totalFixedRequired - (savingsIsFixed ? reservedSavings : 0);
   const variableSpending = variableItems.reduce((sum, item) =>
     sum + (item.id === 'savings' || item.type === 'goal' ? 0 : amounts[item.id] || 0), 0);
-  const unassignedSurplus = unassignedExtras + (otherVariableItems.length === 0 ? ordinaryBudget : 0);
+  const unassignedSurplus = unassignedExtras + Math.max(0, ordinaryBudget - allocated);
 
   const denom = Math.max(totalIncome, totalFixedRequired, 1);
   const segments = [];
