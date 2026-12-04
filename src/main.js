@@ -1,3 +1,4 @@
+import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
 import { createOnboarding } from './components/onboarding.js';
@@ -7,7 +8,7 @@ import { createCalendarControls } from './components/pay-calendar.js';
 import { createExpenseLog } from './components/expense-log.js';
 import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
 import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js';
-import { eraseLocalData, loadState, persistState, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js';
+import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js';
 import { computeDistribution as distribute } from './domain/budget.js';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
@@ -129,11 +130,21 @@ let currencyDraft = 'CRC';
 let inlineCustomMode = 'fixed';
 let pendingConfirmFn = null;
 
-function wipeEverythingToZero() {
+let accountAccess;
+let activeAccountUid;
+
+async function wipeEverythingToZero() {
   try {
-    eraseLocalData();
+    const storageKey = STORAGE_KEY;
+    if (activeAccountUid) {
+      const uid = activeAccountUid;
+      activeAccountUid = undefined;
+      try { await accountAccess.signOut(); }
+      catch (error) { activeAccountUid = uid; throw error; }
+    }
+    eraseLocalData(storageKey);
   } catch {
-    showToast('No se pudieron borrar los datos locales');
+    showToast('No se pudo completar el borrado. Inténtalo de nuevo.');
     return;
   }
   window.location.reload();
@@ -945,7 +956,7 @@ function initEvents() {
   document.getElementById('clearAllToZeroBtn').addEventListener('click', () => {
     openConfirm(
       '¿Borrar todos los datos de MONI?',
-      'Esto elimina de este navegador ingresos, sobres, deudas, metas, historial, gastos, preferencias y el progreso de la guía. Volverás a la pantalla inicial.',
+      'Esto elimina de este navegador ingresos, sobres, deudas, metas, historial, gastos, preferencias y el progreso de la guía. Si tienes una sesión abierta, se cerrará y podrás volver a entrar con la misma cuenta.',
       'Borrar todo',
       wipeEverythingToZero
     );
@@ -1142,7 +1153,7 @@ function showLocalApp() {
   if (!state.onboardingDone) openOnboarding();
 }
 
-function initAccess(accountAccess = null) {
+function initAccess() {
   const form = document.getElementById('authForm');
   const password = document.getElementById('authPassword');
   const status = document.getElementById('authStatus');
@@ -1166,7 +1177,16 @@ function initAccess(accountAccess = null) {
     return !signup || (valid && confirmation.value === value);
   }
 
-  function finishAccess(newAccount) {
+  function finishAccess(newAccount, user, displayName = user.displayName) {
+    activeAccountUid = user.uid;
+    selectAccountStorage(user.uid);
+    Object.assign(state, createFreshZeroState());
+    loadState(state);
+    if (newAccount && displayName) state.profile.name = displayName;
+    activePayPeriod = activatePeriod(state);
+    applyFontScale();
+    applyTheme();
+    renderSplitView();
     form.reset();
     if (!newAccount) { showLocalApp(); return; }
     screen.querySelector('.moni-access-card').hidden = true;
@@ -1214,26 +1234,28 @@ function initAccess(accountAccess = null) {
       status.textContent = 'Revisa las reglas y la confirmación de tu contraseña.';
       return;
     }
-    if (!accountAccess) { pending(); return; }
     if (busy) return;
+    if (!accountAccess) { pending(); return; }
     busy = true;
     const signup = screen.dataset.mode === 'signup';
     const email = document.getElementById('authEmail').value.trim();
     try {
-      if (signup) await accountAccess.register(email, password.value, name.value.trim());
-      else await accountAccess.signIn(email, password.value);
-      finishAccess(signup);
+      const displayName = name.value.trim();
+      const user = signup
+        ? await accountAccess.register(email, password.value, displayName)
+        : await accountAccess.signIn(email, password.value);
+      finishAccess(signup, user, signup ? displayName : user.displayName);
     } catch {
       status.textContent = 'No pudimos completar el acceso. Revisa tus datos e inténtalo de nuevo.';
     } finally { busy = false; }
   });
   document.getElementById('authGoogle').addEventListener('click', async () => {
-    if (!accountAccess) { pending(); return; }
     if (busy) return;
+    if (!accountAccess) { pending(); return; }
     busy = true;
     try {
       const result = await accountAccess.google();
-      finishAccess(result.isNewUser === true);
+      finishAccess(result.isNewUser, result.user);
     } catch {
       status.textContent = 'No pudimos completar el acceso con Google.';
     } finally { busy = false; }
@@ -1244,7 +1266,7 @@ function initAccess(accountAccess = null) {
       status.textContent = 'Face ID todavía no está habilitado.';
       return;
     }
-    try { await accountAccess.signInWithFaceId(); finishAccess(false); }
+    try { const user = await accountAccess.signInWithFaceId(); finishAccess(false, user); }
     catch { status.textContent = 'No pudimos iniciar sesión con Face ID.'; }
   });
   document.getElementById('faceIdSkip').addEventListener('click', showLocalApp);
@@ -1255,6 +1277,7 @@ function initAccess(accountAccess = null) {
     catch { message.textContent = 'No se pudo activar Face ID. Puedes intentarlo de nuevo u omitirlo.'; }
   });
   document.getElementById('authLocal').addEventListener('click', () => {
+    if (busy) return;
     form.reset();
     try { sessionStorage.setItem(LOCAL_ACCESS_KEY, '1'); } catch { /* Se puede entrar sin persistir la sesión. */ }
     showLocalApp();
@@ -1265,7 +1288,22 @@ function initAccess(accountAccess = null) {
       window.location.reload();
     }
   });
-  try { if (sessionStorage.getItem(LOCAL_ACCESS_KEY) === '1') showLocalApp(); } catch { /* Mostrar acceso inicial. */ }
+  busy = true;
+  connectFirebaseAccess().then(access => {
+    accountAccess = access;
+    const user = access.currentUser();
+    if (user) finishAccess(false, user);
+    access.watchSession(currentUser => {
+      if (!busy && activeAccountUid && currentUser?.uid !== activeAccountUid) window.location.reload();
+    });
+  }).catch(() => {
+    status.textContent = 'No se pudo conectar con Firebase. Recarga para volver a intentar.';
+  }).finally(() => {
+    busy = false;
+    try {
+      if (!activeAccountUid && sessionStorage.getItem(LOCAL_ACCESS_KEY) === '1') showLocalApp();
+    } catch { /* Mostrar acceso inicial. */ }
+  });
 }
 
 initAccess();

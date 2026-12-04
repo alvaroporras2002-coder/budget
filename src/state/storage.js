@@ -4,7 +4,12 @@ import { normalizeExpense } from '../domain/expenses.js';
 import { normalizePeriodData } from './pay-periods.js';
 import { CORE_CATEGORIES, zeroCore } from './defaults.js';
 
-export const STORAGE_KEY = 'mi_salario_zero_v1';
+const GUEST_STORAGE_KEY = 'mi_salario_zero_v1';
+export let STORAGE_KEY = GUEST_STORAGE_KEY;
+
+export function selectAccountStorage(uid) {
+  STORAGE_KEY = uid ? `moni_account_v1:${uid}` : GUEST_STORAGE_KEY;
+}
 export const LOCAL_ACCESS_KEY = 'moni_local_access';
 
 function savedPayment(item, fallbackAmount) {
@@ -187,7 +192,7 @@ export function persistState(state) {
   }
 }
 
-export function eraseLocalData() {
-  localStorage.removeItem(STORAGE_KEY);
+export function eraseLocalData(key = STORAGE_KEY) {
+  localStorage.removeItem(key);
   try { sessionStorage.removeItem(LOCAL_ACCESS_KEY); } catch { /* No hay una sesión accesible. */ }
 }
