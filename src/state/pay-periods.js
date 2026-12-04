@@ -19,6 +19,9 @@ export function normalizePeriodData(raw) {
   }
   return {
     periodDrafts,
+    incomeSource: frequencies.includes(raw.incomeSource?.frequency)
+      ? { frequency: raw.incomeSource.frequency, amount: amount(raw.incomeSource.amount) }
+      : null,
     incomeByFrequency: Object.fromEntries(frequencies
       .filter(frequency => Number.isFinite(raw.incomeByFrequency?.[frequency]))
       .map(frequency => [frequency, amount(raw.incomeByFrequency[frequency])])),
@@ -36,13 +39,40 @@ export function rememberPeriod(state) {
   };
 }
 
+export function syncIncome(state) {
+  const source = state.incomeSource;
+  if (!source) return;
+  const annualPayments = {
+    monthly: 12,
+    biweekly: state.paySchedule.fortnightMode === 'semimonthly' ? 24
+      : 365 / (state.paySchedule.fortnightMode === 'every14' ? 14 : 15),
+    weekly: 52
+  };
+  const precision = state.currency === 'USD' ? 100 : 1;
+  for (const frequency of frequencies) {
+    state.incomeByFrequency[frequency] = frequency === source.frequency ? source.amount
+      : Math.round(source.amount * annualPayments[source.frequency] / annualPayments[frequency] * precision) / precision;
+  }
+}
+
 export function activatePeriod(state, date = state.selectedPeriodDate || todayDate()) {
   const period = getPayPeriod(state.period, state.paySchedule, date);
+  if (!state.incomeSource) {
+    const known = state.incomeByFrequency[state.period] ?? state.salary;
+    if (known > 0) state.incomeSource = { frequency: state.period, amount: known };
+  }
+  syncIncome(state);
   const draft = state.periodDrafts[period.key];
   if (state.activePeriodKey && state.activePeriodKey !== period.key) {
-    state.salary = draft?.salary ?? state.incomeByFrequency[state.period] ?? 0;
+    const recorded = state.history.find(entry => entry.periodKey === period.key);
+    const preserveDraft = state.selectedPeriodDate || recorded;
+    state.salary = (preserveDraft ? draft?.salary ?? recorded?.income : undefined)
+      ?? state.incomeByFrequency[state.period] ?? 0;
     state.checkedKeys = draft ? { ...draft.checkedKeys } : {};
     state.connectedExtra = draft?.connectedExtra ? { ...draft.connectedExtra } : null;
+  }
+  if (!state.selectedPeriodDate && state.incomeSource && !state.history.some(entry => entry.periodKey === period.key)) {
+    state.salary = state.incomeByFrequency[state.period];
   }
   if (state.incomeByFrequency[state.period] == null) state.incomeByFrequency[state.period] = state.salary;
   state.activePeriodKey = period.key;
