@@ -10,7 +10,7 @@ import { computeDistribution as distribute } from './domain/budget.js';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra } from './domain/extras.js';
 import { computeMarketProjection as marketProjection, getTotalSavedInHistory as savedInHistory } from './domain/insights.js';
-import { esc, fmtInput, fmtMoney as money, getSym as currencySymbol, parseNum } from './domain/format.js';
+import { esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js';
 import * as split from './views/split.js';
 import * as extras from './views/extras.js';
 import * as goals from './views/goals.js';
@@ -19,6 +19,8 @@ import * as history from './views/history.js';
 import * as settings from './views/settings.js';
 
 const state = createFreshZeroState();
+const fmtInput = amount => inputMoney(amount, state.currency);
+const parseNum = value => parseMoney(value, state.currency);
 const getSym = () => currencySymbol(state.currency);
 const fmtMoney = amount => money(amount, state.currency);
 const computeDistribution = () => distribute(state, activePayPeriod);
@@ -63,7 +65,9 @@ let activePayPeriod;
 
 function saveState() {
   rememberPeriod(state);
-  persistState(state);
+  const saved = persistState(state);
+  if (!saved) showToast('No se pudo guardar. Libera espacio o reintenta.');
+  return saved;
 }
 
 function changePeriod({ date = '', frequency = state.period, schedule } = {}) {
@@ -250,7 +254,7 @@ function syncItemSheet() {
   const fIn = document.getElementById('sheetFixedInput');
   if (document.activeElement !== fIn) fIn.value = obj.data.fixedAmount > 0 ? fmtInput(obj.data.fixedAmount) : '';
 
-  const reserve = monthlyShare(obj.data.fixedAmount, activePayPeriod);
+  const reserve = monthlyShare(obj.data.fixedAmount, activePayPeriod, state.currency);
   document.getElementById('sheetFixedHint').textContent =
     `Se apartarán ${fmtMoney(reserve)} de este cobro según tu calendario.`;
 
@@ -341,7 +345,7 @@ function applyCurrencyChange(convertAmounts) {
 
   if (currencyDraft !== state.currency && convertAmounts) {
     const factor = currencyDraft === 'USD' ? (1 / rate) : rate;
-    const conv = (v) => Math.max(0, Math.round((Number(v) || 0) * factor));
+    const conv = (v) => Math.max(0, (currencyDraft === 'USD' ? Math.round((Number(v) || 0) * factor * 100) / 100 : Math.round((Number(v) || 0) * factor)));
 
     state.salary = conv(state.salary);
     Object.keys(state.incomeByFrequency).forEach(key => {
@@ -354,7 +358,10 @@ function applyCurrencyChange(convertAmounts) {
     const convertExpense = value => currencyDraft === 'USD'
       ? Math.max(0.01, Math.round(value * factor * 100) / 100)
       : Math.max(1, Math.round(value * factor));
-    state.expenses.forEach(expense => { expense.amount = convertExpense(expense.amount); });
+    state.expenses.forEach(expense => {
+      expense.amount = convertExpense(expense.amount);
+      expense.principal = conv(expense.principal);
+    });
     Object.keys(state.core).forEach(k => { state.core[k].fixedAmount = conv(state.core[k].fixedAmount); });
     state.debts.forEach(d => {
       d.amount = conv(d.amount);
@@ -379,7 +386,7 @@ function applyCurrencyChange(convertAmounts) {
   }
 
   state.currency = currencyDraft;
-  saveState();
+  if (!saveState()) return;
   closeCurrencySheet();
   renderActiveTab();
   showToast(`Moneda cambiada a ${state.currency === 'USD' ? 'Dólares ($)' : 'Colones (₡)'}`);
@@ -552,9 +559,11 @@ function initEvents() {
     document.getElementById('editIncomeBtn')
   ];
   let incomeOpener = null;
+  let originalSalary = state.salary;
   incomeTriggers.forEach(button => {
     button.addEventListener('click', () => {
       incomeOpener = button;
+      if (!incomeEditor.open) originalSalary = state.salary;
       incomeEditor.open = true;
       salIn.focus();
       salIn.select();
@@ -564,9 +573,11 @@ function initEvents() {
     incomeTriggers.forEach(button => {
       button.setAttribute('aria-expanded', String(incomeEditor.open));
     });
+    if (incomeEditor.open && !incomeOpener) originalSalary = state.salary;
     if (!incomeEditor.open) incomeOpener = null;
   });
   const closeIncomeEditor = () => {
+    if (state.salary !== originalSalary && state.history.some(entry => entry.periodKey === activePayPeriod.key)) saveBudgetRecord();
     incomeEditor.open = false;
     (incomeOpener || document.getElementById('incomeEditorLabel')).focus();
   };
@@ -579,7 +590,7 @@ function initEvents() {
   salIn.addEventListener('input', e => {
     const v = parseNum(e.target.value);
     setSalary(v);
-    e.target.value = v > 0 ? fmtInput(v) : '';
+    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
     saveState();
     renderSplitView();
   });
@@ -593,8 +604,11 @@ function initEvents() {
   });
 
   document.getElementById('disconnectExtraBtn').addEventListener('click', () => {
+    const prior = state.connectedExtra;
+    const oldHistory = state.history;
     state.connectedExtra = null;
-    saveState();
+    state.history = oldHistory.filter(entry => !entry.connected || entry.extraPeriodKey !== activePayPeriod.key);
+    if (!saveState()) { state.connectedExtra = prior; state.history = oldHistory; return; }
     renderSplitView();
     showToast('Extra desconectado');
   });
@@ -618,9 +632,11 @@ function initEvents() {
   });
 
   // Guardar en Historial
-  document.getElementById('saveHistoryBtn').addEventListener('click', () => {
+  document.getElementById('saveHistoryBtn').addEventListener('click', saveBudgetRecord);
+
+  function saveBudgetRecord() {
     const dist = computeDistribution();
-    if (dist.totalIncome <= 0) {
+    if (dist.baseSalary <= 0 && !state.history.some(entry => entry.periodKey === dist.period.key)) {
       showToast('Ingresa un monto mayor a 0 para guardar');
       return;
     }
@@ -632,27 +648,28 @@ function initEvents() {
     const record = {
       id: previous < 0 ? 'pay_' + Date.now() : state.history[previous].id,
       kind: 'salary',
-      date: new Date().toISOString(),
+      date: new Date(dist.period.start + 'T12:00:00').toISOString(),
       period: state.period,
       periodKey: period.key,
       periodStart: period.start,
       periodEnd: period.end,
-      income: dist.totalIncome,
+      income: dist.baseSalary,
       amounts: { ...dist.amounts },
       labels
     };
+    const oldHistory = [...state.history];
     if (previous < 0) state.history.unshift(record);
     else state.history[previous] = record;
-    saveState();
+    if (!saveState()) { state.history = oldHistory; return; }
     renderSplitView();
     showToast(previous < 0 ? 'Período guardado en Historial' : 'Período actualizado en Historial');
-  });
+  }
 
   // EXTRAS
   document.getElementById('extraAmountInput').addEventListener('input', e => {
     const v = parseNum(e.target.value);
     state.extraDraft.amount = v;
-    e.target.value = v > 0 ? fmtInput(v) : '';
+    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
     saveState();
     renderExtrasView();
   });
@@ -677,14 +694,22 @@ function initEvents() {
   });
   document.getElementById('connectExtraToSplitBtn').addEventListener('click', () => {
     if (state.extraDraft.amount <= 0) { showToast('Ingresa un monto extra mayor a 0'); return; }
+    const plan = computeExtraPlan(computeDistribution());
     const prior = state.connectedExtra;
     const concept = (state.extraDraft.concept || 'Ingreso extra').trim();
     state.connectedExtra = {
       amount: (prior?.amount || 0) + state.extraDraft.amount,
       concept: prior ? 'Ingresos extra del período' : concept
     };
+    state.history.unshift({
+      id: 'ext_' + Date.now(), kind: 'extra', date: new Date().toISOString(),
+      income: state.extraDraft.amount, concept, buckets: plan.buckets,
+      savingsAmount: 0, connected: true, extraPeriodKey: activePayPeriod.key
+    });
+    const draft = { ...state.extraDraft };
+    Object.assign(state.extraDraft, { amount: 0, concept: '', checkedBuckets: {} });
+    if (!saveState()) { state.connectedExtra = prior; state.history.shift(); Object.assign(state.extraDraft, draft); return; }
     clearExtraDraft();
-    saveState();
     showToast('Extra conectado al presupuesto ✓');
     switchTab('split');
   });
@@ -701,8 +726,10 @@ function initEvents() {
       savingsAmount: plan.savingsPortion,
       buckets: plan.buckets
     });
+    const draft = { ...state.extraDraft };
+    Object.assign(state.extraDraft, { amount: 0, concept: '', checkedBuckets: {} });
+    if (!saveState()) { state.history.shift(); Object.assign(state.extraDraft, draft); return; }
     clearExtraDraft();
-    saveState();
     renderExtrasView();
     showToast('Extra guardado en Historial ✓');
   });
@@ -719,7 +746,7 @@ function initEvents() {
   });
   document.getElementById('inlineCustomAmount').addEventListener('input', e => {
     const v = parseNum(e.target.value);
-    e.target.value = v > 0 ? fmtInput(v) : '';
+    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
   });
   document.getElementById('inlineAddCustomBtn').addEventListener('click', () => {
     const title = document.getElementById('inlineCustomTitle').value.trim();
@@ -750,6 +777,16 @@ function initEvents() {
   document.getElementById('settingsAddDebtBtn').addEventListener('click', () => openDebtSheet(null));
   document.getElementById('restartOnboardingBtn').addEventListener('click', openOnboarding);
 
+  document.getElementById('exportBackupBtn').addEventListener('click', () => {
+    if (!saveState()) return;
+    const file = new Blob([localStorage.getItem('mi_salario_zero_v1')], { type: 'application/json' });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'mi-salario-respaldo.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
   document.getElementById('clearAllToZeroBtn').addEventListener('click', () => {
     openConfirm(
       '¿Vaciar todo a cero (0)?',
@@ -777,7 +814,7 @@ function initEvents() {
     if (!obj) return;
     const v = parseNum(e.target.value);
     obj.data.fixedAmount = v;
-    e.target.value = v > 0 ? fmtInput(v) : '';
+    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
     saveState();
     syncItemSheet();
     renderActiveTab();
@@ -809,12 +846,12 @@ function initEvents() {
   // Sheet Deuda Detallada
   document.getElementById('debtAmountInput').addEventListener('input', e => {
     const v = parseNum(e.target.value);
-    e.target.value = v > 0 ? fmtInput(v) : '';
+    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
     updateDebtSheetPreview();
   });
   document.getElementById('debtBalanceInput').addEventListener('input', e => {
     const v = parseNum(e.target.value);
-    e.target.value = v > 0 ? fmtInput(v) : '';
+    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
     updateDebtSheetPreview();
   });
   document.getElementById('debtAprInput').addEventListener('input', updateDebtSheetPreview);
@@ -837,7 +874,7 @@ function initEvents() {
       state.debts.push({ id: 'debt_' + Date.now(), name, amount, balance, apr, termMonths, active });
       state.debtsExpanded = true;
     }
-    saveState();
+    if (!saveState()) return;
     closeDebtSheet();
     renderActiveTab();
     showToast('Deuda guardada ✓');
@@ -858,11 +895,11 @@ function initEvents() {
   // Sheet Metas
   document.getElementById('goalTargetInput').addEventListener('input', e => {
     const v = parseNum(e.target.value);
-    e.target.value = v > 0 ? fmtInput(v) : '';
+    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
   });
   document.getElementById('goalSavedInput').addEventListener('input', e => {
     const v = parseNum(e.target.value);
-    e.target.value = v > 0 ? fmtInput(v) : '';
+    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
   });
   document.getElementById('saveGoalBtn').addEventListener('click', () => {
     const name = document.getElementById('goalNameInput').value.trim() || 'Meta';
@@ -883,7 +920,7 @@ function initEvents() {
         color: colors[state.goals.length % colors.length]
       });
     }
-    saveState();
+    if (!saveState()) return;
     closeGoalSheet();
     renderGoalsView();
     showToast('Meta guardada ✓');

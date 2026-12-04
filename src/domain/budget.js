@@ -23,7 +23,7 @@ export function computeDistribution(state, period) {
   activeDebts.forEach(d => {
     const info = analyzeDebt(d);
     totalDebtsMonthly += d.amount;
-    totalDebtsPeriod += monthlyShare(d.amount, period);
+    totalDebtsPeriod += monthlyShare(d.amount, period, state.currency);
     totalDebtBalance += info.bal;
     totalDebtInterestMonth += info.estInterestMonth;
   });
@@ -59,7 +59,7 @@ export function computeDistribution(state, period) {
   let fixedNonDebtMonthly = 0;
 
   fixedItems.forEach(it => {
-    const pAmt = monthlyShare(it.fixedAmount, period);
+    const pAmt = monthlyShare(it.fixedAmount, period, state.currency);
     amounts[it.id] = pAmt;
     normalizedShare[it.id] = 0;
     fixedNonDebtPeriod += pAmt;
@@ -99,7 +99,7 @@ export function computeDistribution(state, period) {
       if (idx === variableItems.length - 1) {
         amounts[it.id] = Math.max(0, availableVariable - alloc);
       } else {
-        const v = Math.min(availableVariable - alloc, Math.round(availableVariable * ratio));
+        const v = Math.min(availableVariable - alloc, (state.currency === 'USD' ? Math.round(availableVariable * ratio * 100) / 100 : Math.round(availableVariable * ratio)));
         amounts[it.id] = v;
         alloc += v;
       }

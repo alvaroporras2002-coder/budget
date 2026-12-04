@@ -16,7 +16,7 @@ export const markup = `
 
   <section class="budget-totals" aria-label="Movimientos del período">
     <button type="button" id="editIncomeBtn" aria-controls="incomeEditor" aria-expanded="false" aria-label="Editar ingreso recibido">
-      <span>Recibido</span><strong id="receivedBudgetAmount">₡0</strong>
+      <span id="budgetIncomeLabel">Ingreso previsto</span><strong id="receivedBudgetAmount">₡0</strong>
     </button>
     <div><span>Comprometido</span><strong id="committedBudgetAmount">₡0</strong></div>
     <div><span>Gastado</span><strong id="spentBudgetAmount">₡0</strong></div>
@@ -160,12 +160,15 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
     document.getElementById('committedBudgetAmount').textContent = fmtMoney(committed);
     document.getElementById('spentBudgetAmount').textContent = fmtMoney(expenses.total);
     document.getElementById('availableBudgetAmount').textContent = fmtMoney(available);
+    document.getElementById('expenseBalance').textContent = `Disponible hasta el próximo cobro: ${fmtMoney(available)}`;
+    document.getElementById('expenseBalance').classList.toggle('txt-red', available < 0);
 
 
     const pIdx = state.period === 'monthly' ? 0 : (state.period === 'biweekly' ? 1 : 2);
     setSegmentedIndex(document.getElementById('periodControl'), pIdx);
 
     const saved = state.history.some(entry => entry.periodKey === dist.period.key);
+    document.getElementById('budgetIncomeLabel').textContent = saved ? 'Recibido' : 'Ingreso previsto';
     document.getElementById('saveHistoryBtnText').textContent = saved
       ? 'Actualizar Historial' : 'Guardar período en Historial';
 
@@ -357,7 +360,7 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
         ${state.debts.length === 0
           ? `<p class="txt-sec" style="font-size:0.78125rem;margin:0;">Sin deudas registradas (0). Agrega una cuando la necesites con cuota, saldo y tasa.</p>`
           : state.debts.map(d => {
-              const pAmt = monthlyShare(d.amount, dist.period);
+              const pAmt = monthlyShare(d.amount, dist.period, state.currency);
               const info = analyzeDebt(d);
               return `
                 <div style="padding:0.625rem 0.75rem;border-radius:0.875rem;background:var(--fill-soft);">

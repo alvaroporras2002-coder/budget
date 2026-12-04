@@ -11,7 +11,9 @@ export function normalizeExpense(value) {
     category: value.category,
     categoryName: String(value.categoryName || 'Otro gasto'),
     amount: roundMoney(value.amount),
-    note: String(value.note || '').slice(0, 90)
+    note: String(value.note || '').slice(0, 90),
+    debtId: typeof value.debtId === 'string' ? value.debtId : '',
+    principal: Number.isFinite(value.principal) ? Math.max(0, Math.min(roundMoney(value.principal), value.amount)) : 0
   };
 }
 

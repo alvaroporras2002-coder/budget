@@ -37,6 +37,7 @@ export const markup = `
   <button id="connectExtraToSplitBtn" type="button" class="btn-secondary">
     <span id="connectExtraBtnLabel">Conectar al presupuesto</span>
   </button>
+  <small class="txt-sec">Al conectar el extra, se suma al ingreso del período y se vuelve a repartir según tus sobres. El reparto propuesto queda como referencia en Historial.</small>
   <details class="glass-card p-16 compact-section">
     <summary>Detalle de la estrategia</summary>
     <h3 id="extraStrategyTitle"></h3>
