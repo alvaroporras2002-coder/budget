@@ -1,9 +1,18 @@
+import { normalizeDueDay, paymentCadences } from '../domain/commitments.js';
 import { normalizeSchedule } from '../domain/calendar.js';
 import { normalizeExpense } from '../domain/expenses.js';
 import { normalizePeriodData } from './pay-periods.js';
 import { CORE_CATEGORIES, zeroCore } from './defaults.js';
 
 const STORAGE_KEY = 'mi_salario_zero_v1';
+
+function savedPayment(item, fallbackAmount) {
+  return {
+    paymentAmount: Number.isFinite(item.paymentAmount) ? Math.max(0, item.paymentAmount) : fallbackAmount,
+    paymentCadence: Object.hasOwn(paymentCadences, item.paymentCadence) ? item.paymentCadence : 'monthly',
+    dueDay: normalizeDueDay(item.dueDay)
+  };
+}
 
 export function loadState(state) {
   try {
@@ -65,6 +74,7 @@ export function loadState(state) {
           def[c.key] = {
             mode: ['fixed', 'variable', 'unused'].includes(sc.mode) ? sc.mode : def[c.key].mode,
             fixedAmount: Math.max(0, Number(sc.fixedAmount) || 0),
+            ...savedPayment(sc, Math.max(0, Number(sc.fixedAmount) || 0)),
             weight: Math.max(1, Number(sc.weight) || def[c.key].weight)
           };
         }
@@ -77,6 +87,7 @@ export function loadState(state) {
         id: String(d.id || 'debt_' + Math.random().toString(36).slice(2, 7)),
         name: String(d.name || 'Deuda'),
         amount: Math.max(0, Number(d.amount) || 0),
+        ...savedPayment(d, Math.max(0, Number(d.amount) || 0)),
         balance: Math.max(0, Number(d.balance) || 0),
         apr: d.apr == null ? null : Math.max(0, Math.min(120, Number(d.apr) || 0)),
         termMonths: Math.max(1, Math.min(360, parseInt(d.termMonths, 10) || 12)),
@@ -104,6 +115,7 @@ export function loadState(state) {
         color: String(s.color || '#5856D6'),
         mode: ['fixed', 'variable', 'unused'].includes(s.mode) ? s.mode : 'unused',
         fixedAmount: Math.max(0, Number(s.fixedAmount) || 0),
+        ...savedPayment(s, Math.max(0, Number(s.fixedAmount) || 0)),
         weight: Math.max(1, Number(s.weight) || 4),
         isEssential: Boolean(s.isEssential),
         custom: Boolean(s.custom)
