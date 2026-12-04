@@ -64,11 +64,11 @@ export function createView({ computeDistribution, computeExtraPlan, copyAmount, 
 
     const ctx = document.getElementById('extraContextBox');
     if (dist.hasShortfall) {
-      ctx.innerHTML = `<p class="txt-red" style="font-size:0.8125rem;font-weight:800;margin:0;">⚠️ Déficit de ${fmtMoney(dist.fixedShortfall)} en Presupuesto</p><p class="txt-sec" style="font-size:0.75rem;margin:0.1875rem 0 0;">Conecta este extra para cubrir tus fijos sin estrés.</p>`;
+      ctx.innerHTML = `<p class="txt-red" style="font-size:0.8125rem;font-weight:800;margin:0;">${icon('alert')} Déficit de ${fmtMoney(dist.fixedShortfall)} en Presupuesto</p><p class="txt-sec" style="font-size:0.75rem;margin:0.1875rem 0 0;">Conecta este extra para cubrir tus fijos sin estrés.</p>`;
     } else if (dist.activeDebts.length > 0) {
-      ctx.innerHTML = `<p class="txt-blue" style="font-size:0.8125rem;font-weight:800;margin:0;">💡 Tienes ${dist.activeDebts.length} ${dist.activeDebts.length === 1 ? 'deuda activa' : 'deudas activas'}</p><p class="txt-sec" style="font-size:0.75rem;margin:0.1875rem 0 0;">Elige cómo repartir cualquier ingreso extra que recibas.</p>`;
+      ctx.innerHTML = `<p class="txt-blue" style="font-size:0.8125rem;font-weight:800;margin:0;">${icon('bolt')} Tienes ${dist.activeDebts.length} ${dist.activeDebts.length === 1 ? 'deuda activa' : 'deudas activas'}</p><p class="txt-sec" style="font-size:0.75rem;margin:0.1875rem 0 0;">Elige cómo repartir cualquier ingreso extra que recibas.</p>`;
     } else {
-      ctx.innerHTML = `<p class="txt-green" style="font-size:0.8125rem;font-weight:800;margin:0;">✨ Listo para repartir tus extras</p><p class="txt-sec" style="font-size:0.75rem;margin:0.1875rem 0 0;">Escribe un monto arriba para calcular el desglose o conectarlo a Presupuesto.</p>`;
+      ctx.innerHTML = `<p class="txt-green" style="font-size:0.8125rem;font-weight:800;margin:0;">${icon('check')} Listo para repartir tus extras</p><p class="txt-sec" style="font-size:0.75rem;margin:0.1875rem 0 0;">Escribe un monto arriba para calcular el desglose o conectarlo a Presupuesto.</p>`;
     }
 
     document.getElementById('extraStrategyTitle').textContent = plan.title;

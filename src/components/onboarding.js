@@ -1,3 +1,4 @@
+import { icon, savedIconName } from './icons.js';
 export function createOnboarding({
   state, setBodyLocked, parseNum, fmtInput, esc, setSegmentedIndex, configureIncome, saveState, renderActiveTab
 }) {
@@ -43,7 +44,7 @@ export function createOnboarding({
     if (obStep === 0) {
       box.innerHTML = `
         <div class="text-center mb-10">
-          <div style="font-size:2.35rem;margin-bottom:0.35rem;">💱</div>
+          <div style="font-size:2.35rem;margin-bottom:0.35rem;">${icon('coins')}</div>
           <h2 style="font-size:1.25rem;font-weight:900;margin:0;">Moneda y Frecuencia</h2>
           <p class="txt-sec" style="font-size:0.8125rem;margin:0.35rem 0 0;">¿En qué moneda manejas tu dinero y cada cuánto recibes pagos?</p>
         </div>
@@ -82,7 +83,7 @@ export function createOnboarding({
     } else if (obStep === 1) {
       box.innerHTML = `
         <div class="text-center mb-10">
-          <div style="font-size:2.35rem;margin-bottom:0.35rem;">💵</div>
+          <div style="font-size:2.35rem;margin-bottom:0.35rem;">${icon('wallet')}</div>
           <h2 style="font-size:1.25rem;font-weight:900;margin:0;">Ingreso Inicial (Opcional)</h2>
           <p class="txt-sec" style="font-size:0.8125rem;margin:0.35rem 0 0;">Déjalo en 0 o escribe el monto que quieras probar hoy.</p>
         </div>
@@ -100,17 +101,17 @@ export function createOnboarding({
     } else {
       box.innerHTML = `
         <div class="text-center mb-10">
-          <div style="font-size:2.1rem;margin-bottom:0.25rem;">🧾</div>
+          <div style="font-size:2.1rem;margin-bottom:0.25rem;">${icon('layers')}</div>
           <h2 style="font-size:1.1875rem;font-weight:900;margin:0;">Fijos y Servicios (Opcional)</h2>
           <p class="txt-sec" style="font-size:0.78125rem;margin:0.25rem 0 0;">Todo inicia en 0. Escribe un monto solo si ya tienes uno fijo.</p>
         </div>
         <div class="flex flex-col gap-10">
           <div>
-            <label class="txt-sec" style="font-size:0.75rem;font-weight:700;display:block;margin-bottom:0.25rem;">🏠 Vivienda fija mensual (0 si es variable)</label>
+            <label class="txt-sec" style="font-size:0.75rem;font-weight:700;display:block;margin-bottom:0.25rem;"> Vivienda fija mensual (0 si es variable)</label>
             <input id="obHouse" type="text" inputmode="numeric" value="${obDraft.housingFixed ? fmtInput(obDraft.housingFixed) : ''}" placeholder="0" class="input-box" />
           </div>
           <div>
-            <label class="txt-sec" style="font-size:0.75rem;font-weight:700;display:block;margin-bottom:0.25rem;">💳 Cuota mensual de deuda (0 si no tienes)</label>
+            <label class="txt-sec" style="font-size:0.75rem;font-weight:700;display:block;margin-bottom:0.25rem;"> Cuota mensual de deuda (0 si no tienes)</label>
             <input id="obDebt" type="text" inputmode="numeric" value="${obDraft.debtFixed ? fmtInput(obDraft.debtFixed) : ''}" placeholder="0" class="input-box" />
           </div>
           <div>
@@ -118,7 +119,7 @@ export function createOnboarding({
             <div class="flex flex-wrap gap-6" id="obSrvChips">
               ${state.services.slice(0, 5).map(s => `
                 <button type="button" class="chip-btn ${obDraft.selectedServices.includes(s.id) ? 'selected' : ''}" data-sid="${s.id}">
-                  ${s.emoji} ${esc(s.name)}
+                  ${icon(savedIconName(s.emoji))} ${esc(s.name)}
                 </button>
               `).join('')}
             </div>

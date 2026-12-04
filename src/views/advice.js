@@ -43,7 +43,7 @@ export function createView({ computeDistribution, computeMarketProjection, fmtIn
         <div class="flex items-center justify-between gap-8 mb-6">
           <div>
             <p class="section-heading">Simulador de Mercado (Educativo)</p>
-            <h2 style="font-size:1.0625rem;font-weight:900;margin:0.15rem 0 0;">📊 ¿Qué pasa si invierto en Bolsa?</h2>
+            <h2 style="font-size:1.0625rem;font-weight:900;margin:0.15rem 0 0;"> ¿Qué pasa si invierto en Bolsa?</h2>
           </div>
           <button type="button" id="useMySavingsSimBtn" class="mini-pill-btn">Usar mi ahorro</button>
         </div>

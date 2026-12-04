@@ -1,4 +1,4 @@
-import { icon } from '../components/icons.js';
+import { icon, savedIconName } from '../components/icons.js';
 
 export const markup = `
 <main id="view-goals" class="tab-view">
@@ -16,9 +16,9 @@ export function createView({ esc, fmtInput, fmtMoney, openGoalSheet, parseNum, s
       const pct = g.target > 0 ? Math.min(100, Math.round((g.saved / g.target) * 100)) : 0;
       const remaining = Math.max(0, g.target - g.saved);
       const suggestedMonthly = g.months > 0 ? Math.ceil(remaining / g.months) : remaining;
-      const goalIcon = /emergencia/i.test(g.name) ? icon('shield')
-        : /viaje|vacaciones/i.test(g.name) ? icon('travel')
-        : g.emoji && g.emoji !== '🎯' ? esc(g.emoji) : icon('flag');
+      const selectedIcon = savedIconName(g.emoji);
+      const goalIcon = icon(selectedIcon === 'target' && /emergencia/i.test(g.name) ? 'shield'
+        : selectedIcon === 'target' && /viaje|vacaciones/i.test(g.name) ? 'travel' : selectedIcon);
 
       return `
         <article class="glass-card goal-card">
@@ -98,7 +98,7 @@ export function createView({ esc, fmtInput, fmtMoney, openGoalSheet, parseNum, s
           goalId: g.id,
           date: new Date().toISOString(),
           income: addAmt,
-          concept: `${g.emoji} Meta: ${g.name}`,
+          concept: `Meta: ${g.name}`,
           savingsAmount: addAmt,
           buckets: [{ emoji: g.emoji, name: `Aporte a ${g.name}`, amount: addAmt }]
         });

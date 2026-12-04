@@ -1,4 +1,4 @@
-import { envelopeIcons, icon } from '../components/icons.js';
+import { envelopeIcons, icon, savedIconName } from '../components/icons.js';
 import { monthlyShare } from '../domain/calendar.js';
 import { calendarMarkup } from '../components/pay-calendar.js';
 import { expenseMarkup } from '../components/expense-log.js';
@@ -115,7 +115,7 @@ export const markup = `
   <section id="unusedSection" class="hidden glass-card p-14">
     <button id="toggleUnusedBtn" type="button" class="w-full flex items-center justify-between gap-8"
       style="border:none;background:transparent;color:var(--text-primary);cursor:pointer;padding:0.125rem 0;">
-      <span id="unusedCountLabel" style="font-size:0.8125rem;font-weight:700;color:var(--text-secondary);">🚫 En "No uso" (0)</span>
+      <span id="unusedCountLabel" style="font-size:0.8125rem;font-weight:700;color:var(--text-secondary);"> En "No uso" (0)</span>
       <span id="unusedChevron" class="txt-blue" style="font-size:0.75rem;font-weight:800;">Ver / Activar</span>
     </button>
     <div id="unusedList" class="hidden flex flex-wrap gap-8 mt-12" style="padding-top:0.625rem;border-top:1px solid var(--separator);"></div>
@@ -200,7 +200,7 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
       alertEl.style.background = 'rgba(220,38,38,0.10)';
       alertEl.innerHTML = `
         <div class="flex items-start gap-10">
-          <span style="font-size:1.25rem;">⚠️</span>
+          <span style="font-size:1.25rem;">${icon('alert')}</span>
           <div>
             <p class="txt-red" style="font-size:0.84375rem;font-weight:800;margin:0;">Tus fijos superan este pago por ${fmtMoney(dist.fixedShortfall)}</p>
             <p class="txt-sec" style="font-size:0.75rem;margin:0.2rem 0 0;">Revisa tus compromisos o conecta un ingreso extra.</p>
@@ -243,7 +243,7 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
 
         const pillHtml = isFixed
           ? `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(217,119,6,0.15);color:var(--ios-orange);">${fixedTag}</button>`
-          : `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(0,122,255,0.14);color:var(--ios-blue);">⚡ ${(dist.normalizedShare[it.id] || 0).toFixed(0)}% Auto</button>`;
+          : `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(0,122,255,0.14);color:var(--ios-blue);">${icon('bolt')} ${(dist.normalizedShare[it.id] || 0).toFixed(0)}% Auto</button>`;
 
         let splitSub = '';
         if (it.hasSplitDetail && amt > 0) {
@@ -266,7 +266,7 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
         const pct = amt ? Math.round(spent / amt * 100) : 0;
         const progressValue = Math.min(100, Math.max(0, pct));
         const isSavings = it.id === 'savings';
-        const categoryIcon = it.type === 'core' ? icon(envelopeIcons[it.id]) : esc(it.emoji);
+        const categoryIcon = it.type === 'core' ? icon(envelopeIcons[it.id]) : icon(savedIconName(it.emoji));
         return `
           <details class="glass-card envelope-card ${isDone ? 'is-done' : ''}" data-card-key="${esc(it.id)}" ${expanded.has(it.id) ? 'open' : ''}>
             <summary class="envelope-summary">
@@ -300,13 +300,13 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
     const unusedList = document.getElementById('unusedList');
     if (dist.unusedItems.length > 0) {
       unusedSec.classList.remove('hidden');
-      document.getElementById('unusedCountLabel').textContent = `🚫 En "No uso" (${dist.unusedItems.length})`;
+      document.getElementById('unusedCountLabel').textContent = ` En "No uso" (${dist.unusedItems.length})`;
       document.getElementById('unusedChevron').textContent = state.unusedExpanded ? 'Ocultar' : 'Ver / Activar';
       unusedList.classList.toggle('hidden', !state.unusedExpanded);
 
       unusedList.innerHTML = dist.unusedItems.map(it => `
         <button type="button" class="chip-btn reactivate-btn" data-type="${it.type}" data-id="${it.id}">
-          ${it.emoji} ${esc(it.name)} <span class="txt-blue">+</span>
+          ${icon(savedIconName(it.emoji))} ${esc(it.name)} <span class="txt-blue">+</span>
         </button>
       `).join('');
 
@@ -380,7 +380,7 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
                       <span>Saldo: <strong>${fmtMoney(info.bal)}</strong> · Tasa: <strong>${info.apr === null ? 'Por completar' : info.apr + '%'}</strong></span>
                       ${info.payoffLabel ? `<span>Fin estimado: <strong>${info.payoffLabel}</strong></span>` : ''}
                     </div>
-                    ${info.negativeAmort ? `<p class="txt-red" style="font-size:0.6875rem;font-weight:700;margin:0.25rem 0 0;">⚠️ Cuota baja frente al interés mensual: sube la cuota o haz adelantos.</p>` : ''}
+                    ${info.negativeAmort ? `<p class="txt-red" style="font-size:0.6875rem;font-weight:700;margin:0.25rem 0 0;">${icon('alert')} Cuota baja frente al interés mensual: sube la cuota o haz adelantos.</p>` : ''}
                   ` : ''}
                 </div>
               `;
@@ -432,7 +432,7 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
             </button>
           ` : ''}
 
-          <div class="icon-box" style="background:rgba(220,38,38,0.14);">💳</div>
+          <div class="icon-box" style="background:rgba(220,38,38,0.14);">${icon('coins')}</div>
 
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-6 flex-wrap">
