@@ -100,12 +100,18 @@
         </div>
 
         <div id="sheetFixedPanel" class="flex flex-col gap-8">
-          <label for="sheetFixedInput" class="txt-sec" style="font-size:0.78125rem;font-weight:700;">Monto fijo mensual</label>
+          <label for="sheetFixedInput" class="txt-sec" style="font-size:0.78125rem;font-weight:700;">Monto fijo</label>
           <div class="flex items-center gap-8 input-box" style="padding:0.625rem 0.875rem;">
             <span id="sheetCurrSym" class="txt-blue" style="font-size:1.25rem;font-weight:900;">₡</span>
             <input id="sheetFixedInput" type="text" inputmode="numeric" autocomplete="off" placeholder="0"
               style="width:100%;background:transparent;border:none;outline:none;font-size:1.375rem;font-weight:800;color:var(--text-primary);" />
           </div>
+          <label for="sheetFixedCadence">Frecuencia de pago</label>
+          <select id="sheetFixedCadence" class="input-box">
+            <option value="monthly">Mensual</option><option value="biweekly">Quincenal (dos veces al mes)</option><option value="weekly">Semanal</option>
+          </select>
+          <label for="sheetFixedDueDay">Día de pago del mes (opcional)</label>
+          <input id="sheetFixedDueDay" class="input-box" type="number" min="1" max="31" placeholder="Día del 1 al 31" />
           <p id="sheetFixedHint" class="txt-sec" style="font-size:0.75rem;margin:0;"></p>
         </div>
 
@@ -154,7 +160,7 @@
 
         <div class="grid-2">
           <div>
-            <label for="debtAmountInput" class="txt-sec" style="font-size:0.75rem;font-weight:700;display:block;margin-bottom:0.35rem;">Cuota mensual</label>
+            <label for="debtAmountInput" class="txt-sec" style="font-size:0.75rem;font-weight:700;display:block;margin-bottom:0.35rem;">Monto de la cuota</label>
             <div class="flex items-center gap-6 input-box" style="padding:0.55rem 0.75rem;">
               <span id="debtCurrSym" class="txt-red" style="font-size:1.125rem;font-weight:900;">₡</span>
               <input id="debtAmountInput" type="text" inputmode="numeric" placeholder="0"
@@ -178,6 +184,13 @@
             <input id="debtTermInput" type="number" min="1" max="360" step="1" placeholder="12" class="input-box" />
           </div>
         </div>
+
+        <label for="debtPaymentCadence">Frecuencia de pago</label>
+          <select id="debtPaymentCadence" class="input-box">
+            <option value="monthly">Mensual</option><option value="biweekly">Quincenal (dos veces al mes)</option><option value="weekly">Semanal</option>
+          </select>
+          <label for="debtPaymentDueDay">Día de pago del mes (opcional)</label>
+          <input id="debtPaymentDueDay" class="input-box" type="number" min="1" max="31" placeholder="Día del 1 al 31" />
 
         <div id="debtCalcPreviewBox" style="padding:0.7rem 0.8rem;border-radius:0.875rem;background:var(--fill-soft);font-size:0.75rem;line-height:1.45;" class="txt-sec"></div>
 

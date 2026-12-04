@@ -1,3 +1,4 @@
+import { paymentReminder } from '../domain/commitments.js';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon, savedIconName, goalIconName } from '../components/icons.js';
 import { monthlyShare } from '../domain/calendar.js';
@@ -243,6 +244,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
         const isFixed = it.mode === 'fixed';
         const amt = dist.amounts[it.id] || 0;
         const isDone = Boolean(state.checkedKeys[it.id]);
+        const reminder = isFixed ? paymentReminder(it.dueDay, dist.period) : '';
         const fixedTag = 'Fijo';
 
         const isGoal = it.type === 'goal';
@@ -258,6 +260,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
               <span class="envelope-label">
                 <strong class="envelope-name">${esc(it.name)} ${isDone ? icon('check') : ''}</strong>
                 <span class="envelope-numbers">${fmtMoney(amt)}</span>
+                ${reminder ? `<small class="txt-sec">${reminder}</small>` : ''}
                 ${isGoal ? `<small class="txt-sec">${it.recommendedPercent === null
                   ? 'Ingresa tu salario para ver el porcentaje recomendado'
                   : ` Recomendado: ${it.recommendedPercent.toLocaleString('es-CR', { maximumFractionDigits: 1 })} % del ingreso mensual`}</small>
@@ -354,6 +357,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
                   </div>
                   ${d.active ? `
                     <div class="flex items-center justify-between flex-wrap gap-6 mt-6 txt-sec" style="font-size:0.6875rem;">
+                      ${d.dueDay ? `<span>${paymentReminder(d.dueDay, dist.period)}</span>` : ''}
                       <span>Saldo: <strong>${fmtMoney(info.bal)}</strong> · Tasa: <strong>${info.apr === null ? 'Por completar' : info.apr + '%'}</strong></span>
                       ${info.payoffLabel ? `<span>Fin estimado: <strong>${info.payoffLabel}</strong></span>` : ''}
                     </div>

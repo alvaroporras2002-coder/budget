@@ -1,3 +1,4 @@
+import { paymentReminder } from '../domain/commitments.js';
 import { icon, iconChoices, savedIconName } from '../components/icons.js';
 
 export const sections = {
@@ -148,10 +149,18 @@ export const markup = `
       </div>
 
       <div id="inlineCustomFixedWrap">
-        <input id="inlineCustomAmount" type="text" inputmode="numeric" placeholder="Monto mensual fijo (ej. 0)" class="input-box" />
+        <input id="inlineCustomAmount" type="text" inputmode="numeric" aria-label="Monto fijo" placeholder="Monto fijo" class="input-box" />
+        <label for="inlineCustomPaymentCadence">Frecuencia de pago</label>
+          <select id="inlineCustomPaymentCadence" class="input-box">
+            <option value="monthly">Mensual</option><option value="biweekly">Quincenal (dos veces al mes)</option><option value="weekly">Semanal</option>
+          </select>
+          <label for="inlineCustomPaymentDueDay">Día de pago del mes (opcional)</label>
+          <input id="inlineCustomPaymentDueDay" class="input-box" type="number" min="1" max="31" placeholder="Día del 1 al 31" />
       </div>
       <div id="inlineCustomWeightWrap" class="hidden">
-        <input id="inlineCustomWeight" type="number" min="1" max="50" value="5" placeholder="Peso proporcional (%)" class="input-box" />
+        <label for="inlineCustomWeight">Porcentaje del remanente <output id="inlineCustomWeightValue">5%</output></label>
+        <input id="inlineCustomWeight" type="range" min="0" max="100" value="5" class="ios-range" />
+        <p class="txt-sec">Los demás sobres automáticos se ajustan para repartir el resto.</p>
       </div>
 
       <button id="inlineAddCustomBtn" type="button" class="btn-primary" style="padding:0.75rem 1rem;font-size:0.90625rem;">
@@ -255,6 +264,7 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
               <div class="min-w-0">
                 <p class="truncate" style="font-size:0.875rem;font-weight:800;margin:0;${d.active ? '' : 'text-decoration:line-through;opacity:.55;'}">${esc(d.name)}</p>
                 <p class="txt-sec" style="font-size:0.71875rem;margin:0.125rem 0 0;">Cuota ${fmtMoney(d.amount)}/mes · Saldo ${fmtMoney(info.bal)} · ${info.apr === null ? 'Tasa pendiente' : info.apr + '%'}</p>
+                ${d.active && d.dueDay ? `<small class="txt-sec">${paymentReminder(d.dueDay, dist.period)}</small>` : ''}
               </div>
               <button type="button" class="mini-pill-btn set-edit-debt shrink-0" data-id="${d.id}">Editar</button>
             </div>
@@ -276,6 +286,7 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
             </div>
             <button type="button" class="mini-pill-btn set-open-item shrink-0" data-type="${type}" data-id="${id}">${rightTxt}</button>
           </div>
+          ${cfg.mode === 'fixed' && cfg.dueDay ? `<small class="txt-sec">${paymentReminder(cfg.dueDay, dist.period)}</small>` : ''}
           <div class="segmented cols-3 compact" data-index="${idx}">
             <div class="segmented-thumb"></div>
             <button type="button" class="segmented-btn set-mode-btn ${idx === 0 ? 'is-active' : ''}" data-type="${type}" data-id="${id}" data-mode="fixed">${icon('lock')} Fijo</button>

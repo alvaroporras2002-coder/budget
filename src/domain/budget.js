@@ -38,7 +38,7 @@ export function computeDistribution(state, period) {
       id: c.key, type: 'core', name: c.name, desc: c.desc,
       color: c.color, bgSoft: c.bgSoft, emoji: c.emoji,
       hasSplitDetail: Boolean(c.hasSplitDetail), isEssential: c.isEssential,
-      mode: cfg.mode, fixedAmount: cfg.fixedAmount, weight: cfg.weight
+      mode: cfg.mode, fixedAmount: cfg.fixedAmount, dueDay: cfg.dueDay, weight: cfg.weight
     });
   });
 
@@ -48,7 +48,7 @@ export function computeDistribution(state, period) {
       desc: s.custom ? 'Gasto personalizado' : 'Servicio / suscripción',
       color: s.color || '#5856D6', bgSoft: 'rgba(88,86,214,0.14)', emoji: s.emoji || '🎯',
       hasSplitDetail: false, isEssential: Boolean(s.isEssential),
-      mode: s.mode, fixedAmount: s.fixedAmount, weight: s.weight
+      mode: s.mode, fixedAmount: s.fixedAmount, dueDay: s.dueDay, weight: s.weight
     });
   });
 

@@ -1,3 +1,4 @@
+import { paymentCadences, paymentDetails, weightForShare } from '../domain/commitments.js';
 import { icon, savedIconName } from './icons.js';
 import { getPayPeriod, normalizeSchedule } from '../domain/calendar.js';
 import { computeDistribution } from '../domain/budget.js';
@@ -35,7 +36,9 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       schedule: { ...state.paySchedule },
       core: Object.fromEntries(Object.entries(state.core).map(([id, value]) => [id, { ...value }])),
       commitments: state.services.map(item => ({ ...item })),
-      hasDebt: state.debts.some(item => item.active), debtAmount: state.debts.find(item => item.active)?.amount || 0,
+      hasDebt: state.debts.some(item => item.active), debtAmount: state.debts.find(item => item.active)?.paymentAmount ?? state.debts.find(item => item.active)?.amount ?? '',
+      debtCadence: state.debts.find(item => item.active)?.paymentCadence || 'monthly',
+      debtDueDay: state.debts.find(item => item.active)?.dueDay || '',
       goalName: '', goalTarget: '', goalSaved: '', goalMonths: 12
     };
     stage = stageName;
@@ -58,10 +61,10 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   function makeSetup() {
     const debts = state.debts.map(item => ({ ...item }));
     const active = debts.find(item => item.active);
-    const debtAmount = moneyValue(draft.debtAmount);
+    const { fixedAmount: debtAmount, ...debtDetails } = paymentDetails(draft.debtAmount, draft.debtCadence, draft.debtDueDay, draft.currency);
     if (draft.hasDebt && debtAmount > 0) {
-      if (active) active.amount = debtAmount;
-      else debts.push({ id: 'debt_' + uid(), name: 'Deuda principal', amount: debtAmount, balance: 0, apr: null, termMonths: 12, active: true });
+      if (active) Object.assign(active, debtDetails, { amount: debtAmount });
+      else debts.push({ id: 'debt_' + uid(), name: 'Deuda principal', amount: debtAmount, ...debtDetails, balance: 0, apr: null, termMonths: 12, active: true });
     } else if (active && !draft.hasDebt) {
       debts.forEach(item => { item.active = false; });
     }
@@ -77,14 +80,20 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       currency: draft.currency, period: draft.period, salary: moneyValue(draft.salary),
       paySchedule: normalizeSchedule(draft.schedule),
       core: Object.fromEntries(Object.entries(draft.core).map(([key, item]) => [key, {
-        ...item, fixedAmount: moneyValue(item.fixedAmount), weight: Math.max(1, Number(item.weight) || 1)
+        ...item, ...paymentDetails(item.paymentAmount ?? item.fixedAmount, item.paymentCadence, item.dueDay, draft.currency), weight: Math.max(1, Number(item.weight) || 1)
       }])),
-      services: draft.commitments.filter(item => item.name.trim()).map(({ cadence, ...item }) => {
-        const multiplier = cadence === 'weekly' ? 52 / 12 : cadence === 'biweekly' ? 2 : 1;
-        const scale = draft.currency === 'USD' ? 100 : 1;
-        return { ...item, name: item.name.trim(), fixedAmount: Math.round(moneyValue(item.fixedAmount) * multiplier * scale) / scale };
-      }), debts, goals
+      services: draft.commitments.filter(item => item.name.trim()).map(item => ({
+        ...item, name: item.name.trim(),
+        ...paymentDetails(item.paymentAmount ?? item.fixedAmount, item.paymentCadence, item.dueDay, draft.currency)
+      })), debts, goals
     };
+  }
+
+  function previewDistribution() {
+    const preview = { ...state, ...makeSetup(), connectedExtra: null, history: [], incomeByFrequency: {} };
+    preview.incomeSource = { frequency: preview.period, amount: preview.salary };
+    syncIncome(preview);
+    return computeDistribution(preview, getPayPeriod(preview.period, preview.paySchedule));
   }
 
   function setupPage() {
@@ -109,41 +118,48 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
         money('Ingreso neto por cobro (opcional)', 'salary', draft.salary || '')
       ];
     }
-    if (step === 1) return [
-      '¿Qué tienes que pagar sí o sí?', 'La app convertirá tus compromisos a montos mensuales y apartará la parte que corresponde a cada cobro.',
-      money('Vivienda fija al mes', 'housing', draft.core.housing.mode === 'fixed' ? draft.core.housing.fixedAmount : '') +
-      `<label class="ob-inline"><input type="checkbox" name="hasDebt" ${draft.hasDebt ? 'checked' : ''} /> Tengo cuotas de deuda</label>` +
-      (draft.hasDebt ? money('Cuota mensual de la deuda principal', 'debtAmount', draft.debtAmount || '') : '') +
-      draft.commitments.map((item, index) => item.custom
-        ? field('Nombre del compromiso', `commitments.${index}.name`, item.name, 'text', 'maxlength="32"') +
-          money('Monto del compromiso', `commitments.${index}.fixedAmount`, item.fixedAmount || '') +
-          options('Frecuencia del compromiso', `commitments.${index}.cadence`, item.cadence || 'monthly', { monthly: 'Mensual', biweekly: 'Dos veces al mes', weekly: 'Semanal' })
-        : money(`${icon(savedIconName(item.emoji))} ${esc(item.name)} al mes`, `commitments.${index}.fixedAmount`, item.mode === 'fixed' ? item.fixedAmount : '')
-      ).join('') + '<button type="button" class="btn-secondary" data-add-commitment>Añadir otro compromiso</button>'
-    ];
-    if (step === 2) return [
-      '¿Cómo repartimos lo que quede?', 'Fijo reserva un monto al mes. Automático reparte el remanente según la prioridad de cada sobre. No uso lo desactiva.',
-      CORE_CATEGORIES.map(category => {
-        const item = draft.core[category.key];
-        const key = 'core.' + category.key;
-        return `<fieldset class="ob-category"><legend>${esc(category.name)}</legend>
+    if (step === 1) {
+      const dist = previewDistribution();
+      const fixed = (key, item) =>
+        money('Monto fijo', key + '.paymentAmount', item.paymentAmount ?? item.fixedAmount ?? '') +
+        options('Frecuencia de pago', key + '.paymentCadence', item.paymentCadence || 'monthly', paymentCadences) +
+        field('Día de pago del mes (opcional)', key + '.dueDay', item.dueDay || '', 'number', 'min="1" max="31"');
+      const envelope = (name, key, item, id) => {
+        const percent = Math.round(dist.normalizedShare[id] || 0);
+        return `<fieldset class="ob-category"><legend>${name}</legend>
           ${options('Tipo de sobre', key + '.mode', item.mode, modes)}
-          ${item.mode === 'fixed' ? money('Monto mensual', key + '.fixedAmount', item.fixedAmount || '')
-            : item.mode === 'variable' ? field('Prioridad de reparto', key + '.weight', item.weight, 'number', 'min="1" required') : ''}
+          ${item.mode === 'fixed' ? fixed(key, item) : item.mode === 'variable'
+            ? `<label>Porcentaje del remanente <output data-share-for="${esc(id)}">${percent}%</output>
+                <input class="ios-range" type="range" min="0" max="100" step="1"
+                  data-share="${esc(id)}" name="${key}.weight" value="${percent}" ${Object.keys(dist.autoWeights).length < 2 ? 'disabled' : ''} />
+              </label>` : ''}
         </fieldset>`;
-      }).join('')
-    ];
-    if (step === 3) return [
+      };
+      return [
+        'Configura tus sobres',
+        'Los fijos se apartan primero. En Automático, mueve la barra para elegir qué porcentaje del remanente recibe el sobre. Los demás se ajustan para repartir el resto. No uso desactiva el sobre.',
+        CORE_CATEGORIES.map(category => envelope(esc(category.name), 'core.' + category.key, draft.core[category.key], category.key)).join('') +
+        draft.commitments.map((item, index) => {
+          const key = 'commitments.' + index;
+          return (item.custom ? field('Nombre del compromiso', key + '.name', item.name, 'text', 'maxlength="32" required') : '') +
+            envelope(`${icon(savedIconName(item.emoji))} ${item.custom ? 'Compromiso adicional' : esc(item.name)}`, key, item, item.id);
+        }).join('') +
+        '<button type="button" class="btn-secondary" data-add-commitment>Añadir otro compromiso</button>' +
+        `<label class="ob-inline"><input type="checkbox" name="hasDebt" ${draft.hasDebt ? 'checked' : ''} /> Tengo cuotas de deuda</label>` +
+        (draft.hasDebt ? money('Cuota de la deuda principal', 'debtAmount', draft.debtAmount || '') +
+          options('Frecuencia de la cuota', 'debtCadence', draft.debtCadence, paymentCadences) +
+          field('Día de pago de la deuda (opcional)', 'debtDueDay', draft.debtDueDay, 'number', 'min="1" max="31"') : '')
+      ];
+    }
+    if (step === 2) return [
       '¿Tienes una meta?', 'Puedes seguir con estos campos vacíos y añadir una meta más adelante.',
       field('Nombre de la meta', 'goalName', draft.goalName, 'text', 'maxlength="34"') +
       money('Monto objetivo', 'goalTarget', draft.goalTarget) +
       money('Ya ahorrado', 'goalSaved', draft.goalSaved) +
       field('Plazo deseado en meses', 'goalMonths', draft.goalMonths, 'number', 'min="1" max="240" required')
     ];
-    const preview = { ...state, ...makeSetup(), connectedExtra: null, history: [], incomeByFrequency: {} };
-    preview.incomeSource = { frequency: preview.period, amount: preview.salary };
-    syncIncome(preview);
-    const dist = computeDistribution(preview, getPayPeriod(preview.period, preview.paySchedule));
+    const dist = previewDistribution();
+    const preview = draft;
     const cash = value => fmtMoney(value, preview.currency);
     const rows = [['Ingreso previsto', cash(dist.totalIncome)], ['Fijos por cobro', cash(dist.totalFixedRequired)],
       ...dist.activeItems.map(item => [
@@ -157,12 +173,13 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
 
   function render() {
     const inGuide = stage === 'guide';
-    document.getElementById('obStepCounter').textContent = `${inGuide ? 'Guía' : 'Configuración'} · ${step + 1} de 5`;
-    document.getElementById('obProgressFill').style.width = `${(step + 1) * 20}%`;
+    const totalSteps = inGuide ? guide.length : 4;
+    document.getElementById('obStepCounter').textContent = `${inGuide ? 'Guía' : 'Configuración'} · ${step + 1} de ${totalSteps}`;
+    document.getElementById('obProgressFill').style.width = `${(step + 1) * 100 / totalSteps}%`;
     back.classList.toggle('hidden', step === 0);
     skip.hidden = !inGuide && !state.onboardingDone;
     skip.textContent = inGuide ? (replay ? 'Cerrar' : 'Ir a configurar') : 'Cancelar';
-    next.textContent = step === 4 ? (inGuide ? (replay ? 'Listo' : 'Configurar mi presupuesto') : 'Empezar a usar la app') : 'Siguiente';
+    next.textContent = step === totalSteps - 1 ? (inGuide ? (replay ? 'Listo' : 'Configurar mi presupuesto') : 'Empezar a usar la app') : 'Siguiente';
     const scene = guide[step];
     const [title, copy, body] = inGuide ? [
       scene.title, scene.copy, `<ul class="ob-demo ob-demo-animated">${scene.rows.map(([label, value], idx) =>
@@ -185,20 +202,26 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   content.addEventListener('input', event => {
     const { name, value, checked } = event.target;
     if (!name) return;
-    if (name === 'housing') {
-      if (moneyValue(value) > 0) draft.core.housing.mode = 'fixed';
-      else if (draft.core.housing.mode === 'fixed') draft.core.housing.mode = 'variable';
-      draft.core.housing.fixedAmount = value;
-      return;
-    }
     const parts = name.split('.');
     const key = parts.pop();
     const target = parts.reduce((item, part) => item[part], draft);
-    target[key] = name === 'hasDebt' ? checked : name === 'schedule.monthlyDay' ? Number(value) : value;
-    if (parts[0] === 'commitments' && key === 'fixedAmount') {
-      if (moneyValue(value) > 0) target.mode = 'fixed';
-      else if (target.mode === 'fixed') target.mode = 'unused';
+    const id = event.target.dataset.share;
+    if (id) {
+      const weight = weightForShare(previewDistribution().autoWeights, id, value);
+      if (weight === null) return;
+      target.weight = weight;
+      const { normalizedShare } = previewDistribution();
+      content.querySelectorAll('[data-share]').forEach(input => {
+        const percent = Math.round(normalizedShare[input.dataset.share] || 0);
+        input.value = percent;
+        input.setAttribute('aria-valuetext', percent + '%');
+      });
+      content.querySelectorAll('[data-share-for]').forEach(output => {
+        output.textContent = Math.round(normalizedShare[output.dataset.shareFor] || 0) + '%';
+      });
+      return;
     }
+    target[key] = name === 'hasDebt' ? checked : name === 'schedule.monthlyDay' ? Number(value) : value;
     if (name === 'period' && draft.period !== state.period && state.onboardingDone) {
       draft.salary = state.incomeByFrequency[draft.period] ?? '';
     }
@@ -219,7 +242,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       return;
     }
     if (!event.target.closest('[data-add-commitment]')) return;
-    draft.commitments.push({ id: 'srv_' + uid(), name: '', emoji: 'wallet', color: '#5856D6', mode: 'unused', fixedAmount: 0, weight: 4, custom: true });
+    draft.commitments.push({ id: 'srv_' + uid(), name: '', emoji: 'wallet', color: '#5856D6', mode: 'fixed', fixedAmount: 0, weight: 4, custom: true });
     render();
     content.querySelector(`[name="commitments.${draft.commitments.length - 1}.name"]`)?.focus();
   });
@@ -229,16 +252,37 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     if (stage === 'setup') {
       const form = document.getElementById('obSetupForm');
       if (form.reportValidity && !form.reportValidity()) return;
+      if (step === 1) {
+        const names = [...CORE_CATEGORIES.map(item => item.name), ...draft.commitments.filter(item => !item.custom).map(item => item.name)];
+        const normalize = name => name.trim().toLocaleLowerCase('es-CR');
+        const used = new Set(names.map(normalize));
+        const existing = new Set(state.services.map(item => item.id));
+        for (const item of draft.commitments.filter(item => item.custom)) {
+          const name = normalize(item.name);
+          if (used.has(name) && !existing.has(item.id)) {
+            const error = document.getElementById('obError');
+            error.textContent = `Ya tienes un sobre llamado «${item.name.trim()}». Ajusta ese sobre o elige otro nombre.`;
+            error.hidden = false;
+            return;
+          }
+          used.add(name);
+        }
+      }
       const goalStarted = draft.goalName.trim() || moneyValue(draft.goalTarget) || moneyValue(draft.goalSaved);
-      if (step === 3 && goalStarted && (!draft.goalName.trim() || moneyValue(draft.goalTarget) <= 0 ||
+      if (step === 2 && goalStarted && (!draft.goalName.trim() || moneyValue(draft.goalTarget) <= 0 ||
           moneyValue(draft.goalSaved) > moneyValue(draft.goalTarget))) {
         const error = document.getElementById('obError');
         error.textContent = 'Completa el nombre y el monto objetivo. El ahorro inicial debe ser igual o menor que el objetivo.';
         error.hidden = false;
         return;
       }
-      if (step === 4) {
+      if (step === 3) {
         if (applySetup(makeSetup())) close();
+        else {
+          const error = document.getElementById('obError');
+          error.textContent = 'No se pudo guardar la configuración. Vuelve a intentar.';
+          error.hidden = false;
+        }
         return;
       }
     } else if (step === 4) {

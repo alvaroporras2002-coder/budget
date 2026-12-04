@@ -1,3 +1,4 @@
+import { paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
 import { createOnboarding } from './components/onboarding.js';
 import { getPayPeriod, monthlyShare } from './domain/calendar.js';
 import { activatePeriod, rememberPeriod, syncIncome } from './state/pay-periods.js';
@@ -271,11 +272,15 @@ function syncItemSheet() {
   document.getElementById('sheetUnusedPanel').classList.toggle('hidden', m !== 'unused');
 
   const fIn = document.getElementById('sheetFixedInput');
-  if (document.activeElement !== fIn) fIn.value = obj.data.fixedAmount > 0 ? fmtInput(obj.data.fixedAmount) : '';
-
+  const amount = obj.data.paymentAmount ?? obj.data.fixedAmount;
+  if (document.activeElement !== fIn) fIn.value = amount > 0 ? fmtInput(amount) : '';
+  document.getElementById('sheetFixedCadence').value = obj.data.paymentCadence || 'monthly';
+  const dueField = document.getElementById('sheetFixedDueDay');
+  if (document.activeElement !== dueField) dueField.value = obj.data.dueDay || '';
   const reserve = monthlyShare(obj.data.fixedAmount, activePayPeriod, state.currency);
+  const reminder = paymentReminder(obj.data.dueDay, activePayPeriod);
   document.getElementById('sheetFixedHint').textContent =
-    `Se apartarán ${fmtMoney(reserve)} de este cobro según tu calendario.`;
+    `Se apartarán ${fmtMoney(reserve)} de este cobro. ${reminder}`;
 
   const dist = computeDistribution();
   const slider = document.getElementById('sheetWeightSlider');
@@ -292,9 +297,15 @@ function closeItemSheet() {
   editingItemRef = null;
 }
 
+function readPayment(amountId, prefix) {
+  return paymentDetails(parseNum(document.getElementById(amountId).value),
+    document.getElementById(prefix + 'Cadence').value,
+    document.getElementById(prefix + 'DueDay').value, state.currency);
+}
+
 function updateDebtSheetPreview() {
   const draft = {
-    amount: parseNum(document.getElementById('debtAmountInput').value),
+    amount: readPayment('debtAmountInput', 'debtPayment').fixedAmount,
     balance: parseNum(document.getElementById('debtBalanceInput').value),
     apr: document.getElementById('debtAprInput').value === '' ? null
       : Math.max(0, document.getElementById('debtAprInput').valueAsNumber || 0),
@@ -317,7 +328,10 @@ function openDebtSheet(debtId) {
   const ex = debtId ? state.debts.find(d => d.id === debtId) : null;
   document.getElementById('debtSheetTitle').textContent = ex ? 'Editar deuda' : 'Agregar deuda';
   document.getElementById('debtNameInput').value = ex ? ex.name : '';
-  document.getElementById('debtAmountInput').value = ex && ex.amount > 0 ? fmtInput(ex.amount) : '';
+  const amount = ex?.paymentAmount ?? ex?.amount;
+  document.getElementById('debtAmountInput').value = amount > 0 ? fmtInput(amount) : '';
+  document.getElementById('debtPaymentCadence').value = ex?.paymentCadence || 'monthly';
+  document.getElementById('debtPaymentDueDay').value = ex?.dueDay || '';
   document.getElementById('debtBalanceInput').value = ex && ex.balance > 0 ? fmtInput(ex.balance) : '';
   document.getElementById('debtAprInput').value = ex?.apr ?? '';
   document.getElementById('debtTermInput').value = ex ? ex.termMonths : '12';
@@ -386,16 +400,22 @@ function applyCurrencyChange(convertAmounts) {
       expense.amount = convertExpense(expense.amount);
       expense.principal = conv(expense.principal);
     });
-    Object.keys(state.core).forEach(k => { state.core[k].fixedAmount = conv(state.core[k].fixedAmount); });
+    [...Object.values(state.core), ...state.services].forEach(item => {
+      if (item.paymentAmount == null) item.fixedAmount = conv(item.fixedAmount);
+      else Object.assign(item, paymentDetails(conv(item.paymentAmount), item.paymentCadence, item.dueDay, currencyDraft));
+    });
     state.debts.forEach(d => {
-      d.amount = conv(d.amount);
+      if (d.paymentAmount == null) d.amount = conv(d.amount);
+      else {
+        const { fixedAmount: amount, ...payment } = paymentDetails(conv(d.paymentAmount), d.paymentCadence, d.dueDay, currencyDraft);
+        Object.assign(d, payment, { amount });
+      }
       d.balance = conv(d.balance);
     });
     state.goals.forEach(g => {
       g.target = conv(g.target);
       g.saved = conv(g.saved);
     });
-    state.services.forEach(s => { s.fixedAmount = conv(s.fixedAmount); });
     state.extraDraft.amount = conv(state.extraDraft.amount);
     if (state.extraDraft.manual) Object.keys(state.extraDraft.manual).forEach(key => { state.extraDraft.manual[key] = conv(state.extraDraft.manual[key]); });
     state.debtSim.extraMonthly = conv(state.debtSim.extraMonthly);
@@ -810,6 +830,9 @@ function initEvents() {
       document.getElementById('inlineCustomWeightWrap').classList.toggle('hidden', inlineCustomMode !== 'variable');
     });
   });
+  document.getElementById('inlineCustomWeight').addEventListener('input', event => {
+    document.getElementById('inlineCustomWeightValue').textContent = `${event.target.value}%`;
+  });
   document.getElementById('inlineCustomAmount').addEventListener('input', e => {
     const v = parseNum(e.target.value);
     if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
@@ -818,7 +841,8 @@ function initEvents() {
     const title = document.getElementById('inlineCustomTitle').value.trim();
     if (!title) { showToast('Escribe un título para el gasto'); return; }
     const emoji = document.getElementById('inlineCustomEmojiInput').value.trim() || 'target';
-    const fixedAmt = parseNum(document.getElementById('inlineCustomAmount').value);
+    if (inlineCustomMode === 'fixed' && document.getElementById('inlineCustomPaymentDueDay').reportValidity?.() === false) return;
+    const payment = readPayment('inlineCustomAmount', 'inlineCustomPayment');
     const weight = Math.max(1, parseInt(document.getElementById('inlineCustomWeight').value, 10) || 5);
 
     state.services.push({
@@ -827,12 +851,17 @@ function initEvents() {
       emoji,
       color: '#5856D6',
       mode: inlineCustomMode,
-      fixedAmount: fixedAmt,
+      ...payment,
       weight,
       isEssential: false,
       custom: true
     });
 
+    const added = state.services.at(-1);
+    if (added.mode === 'variable') {
+      added.weight = weightForShare(computeDistribution().autoWeights, added.id, weight) ?? weight;
+    }
+    document.getElementById('inlineCustomPaymentDueDay').value = '';
     document.getElementById('inlineCustomTitle').value = '';
     document.getElementById('inlineCustomAmount').value = '';
     saveState();
@@ -875,29 +904,26 @@ function initEvents() {
       renderActiveTab();
     });
   });
-  document.getElementById('sheetFixedInput').addEventListener('input', e => {
+  function updateFixedPayment() {
     if (!editingItemRef) return;
     const obj = getItemObj(editingItemRef.type, editingItemRef.id);
     if (!obj) return;
-    const v = parseNum(e.target.value);
-    obj.data.fixedAmount = v;
-    if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
+    if (document.getElementById('sheetFixedDueDay').validity?.valid === false) return;
+    Object.assign(obj.data, readPayment('sheetFixedInput', 'sheetFixed'));
     saveState();
     syncItemSheet();
     renderActiveTab();
-  });
+  }
+  document.getElementById('sheetFixedInput').addEventListener('input', updateFixedPayment);
+  document.getElementById('sheetFixedCadence').addEventListener('change', updateFixedPayment);
+  document.getElementById('sheetFixedDueDay').addEventListener('input', updateFixedPayment);
   document.getElementById('sheetWeightSlider').addEventListener('input', e => {
     if (!editingItemRef) return;
     const obj = getItemObj(editingItemRef.type, editingItemRef.id);
     if (!obj) return;
-    const { autoWeights } = computeDistribution();
-    const current = autoWeights[editingItemRef.id];
-    if (!current || Object.keys(autoWeights).length < 2) return;
-    const otherWeight = Object.entries(autoWeights).reduce((sum, [id, allocation]) =>
-      sum + (id === editingItemRef.id ? 0 : allocation.effective), 0);
-    const percent = Math.max(0, Math.min(99.99, Number(e.target.value)));
-    const effective = otherWeight * percent / (100 - percent);
-    obj.data.weight = Math.max(1, effective / current.profileFactor / current.lowFactor);
+    const weight = weightForShare(computeDistribution().autoWeights, editingItemRef.id, e.target.value);
+    if (weight === null) return;
+    obj.data.weight = weight;
     saveState();
     syncItemSheet();
     renderActiveTab();
@@ -928,24 +954,26 @@ function initEvents() {
     if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
     updateDebtSheetPreview();
   });
+  document.getElementById('debtPaymentCadence').addEventListener('change', updateDebtSheetPreview);
   document.getElementById('debtAprInput').addEventListener('input', updateDebtSheetPreview);
   document.getElementById('debtTermInput').addEventListener('input', updateDebtSheetPreview);
 
   document.getElementById('saveDebtBtn').addEventListener('click', () => {
     const name = document.getElementById('debtNameInput').value.trim() || 'Deuda';
-    const amount = parseNum(document.getElementById('debtAmountInput').value);
+    const { fixedAmount: amount, ...payment } = readPayment('debtAmountInput', 'debtPayment');
     const balance = parseNum(document.getElementById('debtBalanceInput').value);
     const rate = document.getElementById('debtAprInput');
     const apr = rate.value === '' ? null : Math.max(0, Math.min(120, rate.valueAsNumber || 0));
     const termMonths = Math.max(1, Math.min(360, parseInt(document.getElementById('debtTermInput').value, 10) || 12));
     const active = document.getElementById('debtActiveToggle').checked;
-    if (amount <= 0) { showToast('Ingresa una cuota mensual mayor a 0'); return; }
+    if (document.getElementById('debtPaymentDueDay').reportValidity?.() === false) return;
+    if (amount <= 0) { showToast('Ingresa una cuota mayor a 0'); return; }
 
     if (editingDebtId) {
       const d = state.debts.find(x => x.id === editingDebtId);
-      if (d) { d.name = name; d.amount = amount; d.balance = balance; d.apr = apr; d.termMonths = termMonths; d.active = active; }
+      if (d) { d.name = name; d.amount = amount; Object.assign(d, payment); d.balance = balance; d.apr = apr; d.termMonths = termMonths; d.active = active; }
     } else {
-      state.debts.push({ id: 'debt_' + Date.now(), name, amount, balance, apr, termMonths, active });
+      state.debts.push({ id: 'debt_' + Date.now(), name, amount, ...payment, balance, apr, termMonths, active });
       state.debtsExpanded = true;
     }
     if (!saveState()) return;
