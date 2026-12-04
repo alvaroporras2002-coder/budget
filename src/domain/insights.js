@@ -1,9 +1,7 @@
 export function getTotalSavedInHistory(state) {
-  return state.history.reduce((sum, item) => {
-    if (item.kind === 'extra') return sum + (item.savingsAmount || 0);
-    if (item.kind === 'goal') return sum + (item.income || 0);
-    return sum + ((item.amounts && item.amounts.savings) || 0);
-  }, 0);
+  return state.history.reduce((sum, item) =>
+    sum + (item.kind === 'goal' || (item.kind === 'envelopePayment' &&
+      (item.envelopeId === 'savings' || item.envelopeId?.startsWith('goal:'))) ? item.income || 0 : 0), 0);
 }
 
 export function computeMarketProjection(state) {

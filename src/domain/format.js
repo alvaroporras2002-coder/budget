@@ -15,14 +15,23 @@ export function fmtInput(num, currency) {
 }
 
 export function parseNum(str, currency) {
-  if (currency === 'USD') {
-    const raw = String(str ?? '').trim();
-    const normalized = raw.includes('.') ? raw.replaceAll(',', '') : raw.replace(',', '.');
-    if (!/^\d*(?:\.\d{0,2})?$/.test(normalized)) return 0;
-    return Number(normalized) || 0;
+  const raw = String(str ?? '').trim().replace(/^[₡$]\s*/, '').replace(/[ \u00a0\u202f]/g, '');
+  if (!raw || !/^[\d.,]+$/.test(raw)) return 0;
+  if (currency !== 'USD') {
+    if (!/^\d+$/.test(raw) && !/^\d{1,3}([.,]\d{3})+$/.test(raw)) return 0;
+    return Number(raw.replace(/[.,]/g, '')) || 0;
   }
-  const d = String(str || '').replace(/[^\d]/g, '');
-  return d ? parseInt(d, 10) : 0;
+  const comma = raw.lastIndexOf(',');
+  const dot = raw.lastIndexOf('.');
+  let normalized = raw;
+  if (comma >= 0 && dot >= 0) {
+    const local = comma > dot;
+    if (!(local ? /^\d{1,3}(\.\d{3})+,\d{0,2}$/ : /^\d{1,3}(,\d{3})+\.\d{0,2}$/).test(raw)) return 0;
+    normalized = local ? raw.replaceAll('.', '').replace(',', '.') : raw.replaceAll(',', '');
+  } else if (/^\d{1,3}([.,]\d{3})+$/.test(raw)) {
+    normalized = raw.replace(/[.,]/g, '');
+  } else normalized = raw.replace(',', '.');
+  return /^\d*(?:\.\d{0,2})?$/.test(normalized) ? Number(normalized) || 0 : 0;
 }
 
 export function esc(str) {

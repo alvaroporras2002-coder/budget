@@ -1,0 +1,12 @@
+{
+  "id": "./",
+  "name": "Mi Salario",
+  "short_name": "Mi Salario",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f4ec",
+  "theme_color": "#17332a",
+  "lang": "es",
+  "icons": [{ "src": "./assets/app-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

@@ -598,3 +598,8 @@ html.dark .product-dialog::backdrop { background: #000b; }
 }
 
 .ob-bugy-mission { margin: .85rem 0 .2rem; text-align: center; }
+
+.period-trigger:has(#budgetDatePicker) { position: relative; cursor: pointer; }
+#budgetDatePicker { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#budgetDatePicker::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.period-trigger:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

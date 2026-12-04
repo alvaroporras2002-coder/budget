@@ -108,7 +108,7 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
     for (const entry of state.history) {
       const kind = entry.kind === 'extra' || entry.kind === 'goal' ? entry.kind : 'salary';
       if (filter !== 'all' && filter !== kind) continue;
-      const recorded = new Date(entry.date);
+      const recorded = new Date(entry.budgetDate ? entry.budgetDate + 'T12:00:00' : entry.date);
       movements.push({
         date: Number.isNaN(recorded.getTime()) ? '' : todayDate(recorded),
         html: historyEntry(entry, kind)

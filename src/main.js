@@ -1,4 +1,5 @@
-import { paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
+import { movementDate } from './domain/movements.js';
+import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
 import { createOnboarding } from './components/onboarding.js';
 import { getPayPeriod, monthlyShare } from './domain/calendar.js';
 import { activatePeriod, rememberPeriod, syncIncome } from './state/pay-periods.js';
@@ -21,7 +22,11 @@ import * as settings from './views/settings.js';
 
 const state = createFreshZeroState();
 const fmtInput = amount => inputMoney(amount, state.currency);
-const parseNum = value => parseMoney(value, state.currency);
+const parseNum = value => {
+  const amount = parseMoney(value, state.currency);
+  if (amount === 0 && /[1-9-]/.test(String(value ?? ''))) showToast('Formato de monto no válido');
+  return amount;
+};
 const getSym = () => currencySymbol(state.currency);
 const fmtMoney = amount => money(amount, state.currency);
 const computeDistribution = () => distribute(state, activePayPeriod);
@@ -276,9 +281,9 @@ function syncItemSheet() {
   if (document.activeElement !== fIn) fIn.value = amount > 0 ? fmtInput(amount) : '';
   document.getElementById('sheetFixedCadence').value = obj.data.paymentCadence || 'monthly';
   const dueField = document.getElementById('sheetFixedDueDay');
-  if (document.activeElement !== dueField) dueField.value = obj.data.dueDay || '';
+  if (document.activeElement !== dueField) dueField.value = commitmentDate(obj.data, activePayPeriod.start);
   const reserve = monthlyShare(obj.data.fixedAmount, activePayPeriod, state.currency);
-  const reminder = paymentReminder(obj.data.dueDay, activePayPeriod);
+  const reminder = paymentReminder(obj.data, activePayPeriod);
   document.getElementById('sheetFixedHint').textContent =
     `Se apartarán ${fmtMoney(reserve)} de este cobro. ${reminder}`;
 
@@ -331,7 +336,7 @@ function openDebtSheet(debtId) {
   const amount = ex?.paymentAmount ?? ex?.amount;
   document.getElementById('debtAmountInput').value = amount > 0 ? fmtInput(amount) : '';
   document.getElementById('debtPaymentCadence').value = ex?.paymentCadence || 'monthly';
-  document.getElementById('debtPaymentDueDay').value = ex?.dueDay || '';
+  document.getElementById('debtPaymentDueDay').value = ex ? commitmentDate(ex, activePayPeriod.start) : '';
   document.getElementById('debtBalanceInput').value = ex && ex.balance > 0 ? fmtInput(ex.balance) : '';
   document.getElementById('debtAprInput').value = ex?.apr ?? '';
   document.getElementById('debtTermInput').value = ex ? ex.termMonths : '12';
@@ -402,12 +407,12 @@ function applyCurrencyChange(convertAmounts) {
     });
     [...Object.values(state.core), ...state.services].forEach(item => {
       if (item.paymentAmount == null) item.fixedAmount = conv(item.fixedAmount);
-      else Object.assign(item, paymentDetails(conv(item.paymentAmount), item.paymentCadence, item.dueDay, currencyDraft));
+      else Object.assign(item, paymentDetails(conv(item.paymentAmount), item.paymentCadence, item.paymentDate || item.dueDay, currencyDraft));
     });
     state.debts.forEach(d => {
       if (d.paymentAmount == null) d.amount = conv(d.amount);
       else {
-        const { fixedAmount: amount, ...payment } = paymentDetails(conv(d.paymentAmount), d.paymentCadence, d.dueDay, currencyDraft);
+        const { fixedAmount: amount, ...payment } = paymentDetails(conv(d.paymentAmount), d.paymentCadence, d.paymentDate || d.dueDay, currencyDraft);
         Object.assign(d, payment, { amount });
       }
       d.balance = conv(d.balance);
@@ -526,29 +531,44 @@ function openExpenseFromHistory(expense) {
 /* ----------------------------------------------------------------------
    16. INICIALIZACIÓN DE EVENTOS REACTIVOS
    ---------------------------------------------------------------------- */
+function changeEnvelopePayments(history, checks, goalChanges) {
+  const previous = { history: state.history, checkedKeys: state.checkedKeys, goals: state.goals };
+  state.history = history;
+  state.checkedKeys = checks;
+  state.goals = state.goals.map(goal => goalChanges[goal.id]
+    ? { ...goal, saved: Math.max(0, Math.round((goal.saved + goalChanges[goal.id]) * 100) / 100) }
+    : goal);
+  if (saveState()) return true;
+  Object.assign(state, previous);
+  rememberPeriod(state);
+  return false;
+}
+
+function reversedGoalCredits(entries) {
+  const changes = Object.create(null);
+  for (const entry of entries) {
+    if (entry.creditedGoalId) changes[entry.creditedGoalId] = (changes[entry.creditedGoalId] || 0) - entry.income;
+  }
+  return changes;
+}
+
 function toggleEnvelopePayment(dist, key) {
-  const checked = Boolean(state.checkedKeys[key]);
-  const periodKey = dist.period.key;
-  const oldHistory = state.history;
-  const oldChecks = state.checkedKeys;
-  const history = oldHistory.filter(entry =>
-    entry.kind !== 'envelopePayment' || entry.paymentPeriodKey !== periodKey || entry.envelopeId !== key);
-  const amount = dist.amounts[key] || 0;
+  const checked = dist.isEnvelopeDone(key);
+  const matched = dist.payments.filter(entry => entry.envelopeId === key);
+  const history = checked ? state.history.filter(entry => !matched.includes(entry)) : [...state.history];
+  const goalChanges = checked ? reversedGoalCredits(matched) : Object.create(null);
+  const amount = Math.round(((dist.amounts[key] || 0) - (dist.paidByEnvelope[key] || 0)) * 100) / 100;
   if (!checked && amount > 0) {
     const envelope = dist.allItems.find(item => item.id === key);
+    const creditedGoalId = envelope?.goalId;
+    if (creditedGoalId) goalChanges[creditedGoalId] = amount;
     history.unshift({
-      id: 'envelope_' + periodKey + '_' + key, kind: 'envelopePayment',
-      date: new Date().toISOString(), paymentPeriodKey: periodKey, envelopeId: key,
-      income: amount, concept: envelope?.name || 'Deudas'
+      id: 'envelope_' + (globalThis.crypto?.randomUUID?.() || Date.now()), kind: 'envelopePayment',
+      date: new Date().toISOString(), budgetDate: movementDate(dist.period), paymentPeriodKey: dist.period.key,
+      envelopeId: key, creditedGoalId, income: amount, concept: envelope?.name || 'Deudas'
     });
   }
-  state.checkedKeys = { ...oldChecks, [key]: !checked };
-  state.history = history;
-  if (!saveState()) {
-    state.history = oldHistory;
-    state.checkedKeys = oldChecks;
-    return;
-  }
+  if (!changeEnvelopePayments(history, { ...state.checkedKeys, [key]: !checked }, goalChanges)) return;
   renderSplitView();
   if (!checked) celebrateEnvelope();
 }
@@ -578,6 +598,11 @@ function clearExtraDraft() {
 }
 
 function initEvents() {
+  document.addEventListener('click', event => {
+    const dateField = event.target.closest('input[type="date"]');
+    if (!dateField?.showPicker) return;
+    try { dateField.showPicker(); } catch { /* El selector nativo sigue disponible. */ }
+  });
   document.getElementById('budgetOverviewBtn').addEventListener('click', () => switchTab('advice', true));
   document.getElementById('backToBudgetBtn').addEventListener('click', () => switchTab('split', true));
   document.querySelectorAll('.tab-btn').forEach(b => {
@@ -714,12 +739,8 @@ function initEvents() {
   });
 
   document.getElementById('resetChecksBtn').addEventListener('click', () => {
-    const previous = state.history;
-    const checks = state.checkedKeys;
-    state.checkedKeys = {};
-    state.history = previous.filter(entry =>
-      entry.kind !== 'envelopePayment' || entry.paymentPeriodKey !== activePayPeriod.key);
-    if (!saveState()) { state.history = previous; state.checkedKeys = checks; return; }
+    const { payments } = computeDistribution();
+    if (!changeEnvelopePayments(state.history.filter(entry => !payments.includes(entry)), {}, reversedGoalCredits(payments))) return;
     renderSplitView();
     showToast('Transferencias desmarcadas');
   });
@@ -809,7 +830,7 @@ function initEvents() {
       id: 'ext_' + (globalThis.crypto?.randomUUID?.() || Date.now()), kind: 'extra',
       date: new Date().toISOString(), income: state.extraDraft.amount,
       concept: state.extraDraft.concept.trim() || 'Ingreso extra',
-      extraPeriodKey: activePayPeriod.key, allocations, buckets: allocations, savingsAmount: 0
+      budgetDate: movementDate(activePayPeriod), extraPeriodKey: activePayPeriod.key, allocations, buckets: allocations, savingsAmount: 0
     });
     const draft = { ...state.extraDraft };
     Object.assign(state.extraDraft, { amount: 0, concept: '', checkedBuckets: {}, manual: {} });
@@ -873,15 +894,53 @@ function initEvents() {
   document.getElementById('openAppGuideBtn').addEventListener('click', openGuide);
   document.getElementById('restartOnboardingBtn').addEventListener('click', openOnboarding);
 
-  document.getElementById('exportBackupBtn').addEventListener('click', () => {
-    if (!saveState()) return;
-    const file = new Blob([localStorage.getItem('mi_salario_zero_v1')], { type: 'application/json' });
-    const url = URL.createObjectURL(file);
+  function download(content, type, name) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'mi-salario-respaldo.json';
+    link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  document.getElementById('exportBackupBtn').addEventListener('click', () => {
+    if (saveState()) download(localStorage.getItem('mi_salario_zero_v1'), 'application/json', 'mi-salario-respaldo.json');
+  });
+  document.getElementById('exportPaymentCalendarBtn').addEventListener('click', () => {
+    const items = [
+      ...computeDistribution().fixedItems,
+      ...state.debts.filter(item => item.active)
+    ];
+    const calendar = paymentCalendar(items);
+    if (!calendar) { showToast('Configura una fecha de pago para exportar recordatorios'); return; }
+    download(calendar, 'text/calendar;charset=utf-8', 'mi-salario-pagos.ics');
+  });
+  const backupFile = document.getElementById('restoreBackupFile');
+  document.getElementById('restoreBackupBtn').addEventListener('click', () => backupFile.click());
+  backupFile.addEventListener('change', async () => {
+    const file = backupFile.files?.[0];
+    backupFile.value = '';
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const data = JSON.parse(raw);
+      const restored = createFreshZeroState();
+      if (!data?.core || !Array.isArray(data.history) || !Array.isArray(data.goals) || !loadState(restored, raw)) {
+        throw new Error('Respaldo inválido');
+      }
+      const period = activatePeriod(restored);
+      openConfirm('¿Restaurar respaldo?', 'Se reemplazarán los datos actuales de este dispositivo.', 'Restaurar', () => {
+        rememberPeriod(restored);
+        if (!persistState(restored)) { showToast('No se pudo restaurar el respaldo'); return; }
+        Object.assign(state, restored);
+        activePayPeriod = period;
+        applyFontScale();
+        applyTheme();
+        switchTab('split');
+        showToast('Respaldo restaurado');
+      });
+    } catch {
+      showToast('El archivo no es un respaldo válido de Mi Salario');
+    }
   });
   document.getElementById('clearAllToZeroBtn').addEventListener('click', () => {
     openConfirm(

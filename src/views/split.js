@@ -152,15 +152,17 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     renderCalendar(dist.period);
     const expenses = expensesForPeriod(state.expenses, dist.period);
 
-    // A fixed expense already recorded belongs to spending instead of the outstanding reserve.
-    const remainingFixed = dist.fixedItems.filter(item => item.id !== 'savings')
-      .reduce((sum, item) => sum + Math.max(0, dist.amounts[item.id] - (expenses.byCategory[item.id] || 0)),
-        Math.max(0, dist.totalDebtsPeriod - (expenses.byCategory.debts || 0)));
-    const committed = remainingFixed + dist.savings;
-    const available = dist.totalIncome - committed - expenses.total;
+    const paid = key => Math.max(expenses.byCategory[key] || 0, dist.paidByEnvelope[key] || 0);
+    const spending = expenses.total + Object.entries(dist.paidByEnvelope).reduce((sum, [key, amount]) =>
+      sum + Math.max(0, amount - (expenses.byCategory[key] || 0)), 0);
+    const reserved = new Set(dist.fixedItems.map(item => item.id));
+    for (const item of dist.activeItems) if (item.id === 'savings' || item.type === 'goal') reserved.add(item.id);
+    if (dist.activeDebts.length) reserved.add('debts');
+    const committed = [...reserved].reduce((sum, key) => sum + Math.max(0, (dist.amounts[key] || 0) - paid(key)), 0);
+    const available = dist.totalIncome - committed - spending;
     document.getElementById('receivedBudgetAmount').textContent = fmtMoney(dist.totalIncome);
     document.getElementById('committedBudgetAmount').textContent = fmtMoney(committed);
-    document.getElementById('spentBudgetAmount').textContent = fmtMoney(expenses.total);
+    document.getElementById('spentBudgetAmount').textContent = fmtMoney(spending);
     document.getElementById('availableBudgetAmount').textContent = fmtMoney(available);
 
 
@@ -221,7 +223,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     if (dist.activeDebts.length > 0) trackKeys.push('debts');
     dist.activeItems.forEach(it => trackKeys.push(it.id));
 
-    const doneCount = trackKeys.filter(k => state.checkedKeys[k]).length;
+    const doneCount = trackKeys.filter(dist.isEnvelopeDone).length;
     const allDone = trackKeys.length > 0 && doneCount === trackKeys.length;
     document.getElementById('addExpenseBtn').disabled = !allDone;
     const expenseHint = document.getElementById('addExpenseHint');
@@ -243,8 +245,8 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
       listEl.innerHTML = dist.activeItems.map(it => {
         const isFixed = it.mode === 'fixed';
         const amt = dist.amounts[it.id] || 0;
-        const isDone = Boolean(state.checkedKeys[it.id]);
-        const reminder = isFixed ? paymentReminder(it.dueDay, dist.period) : '';
+        const isDone = dist.isEnvelopeDone(it.id);
+        const reminder = isFixed ? paymentReminder(it, dist.period) : '';
         const fixedTag = 'Fijo';
 
         const isGoal = it.type === 'goal';
@@ -260,6 +262,8 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
               <span class="envelope-label">
                 <strong class="envelope-name">${esc(it.name)} ${isDone ? icon('check') : ''}</strong>
                 <span class="envelope-numbers">${fmtMoney(amt)}</span>
+                ${dist.paidByEnvelope[it.id] > 0 && !isDone
+                  ? `<small class="txt-sec">Pendiente: ${fmtMoney(amt - dist.paidByEnvelope[it.id])}</small>` : ''}
                 ${reminder ? `<small class="txt-sec">${reminder}</small>` : ''}
                 ${isGoal ? `<small class="txt-sec">${it.recommendedPercent === null
                   ? 'Ingresa tu salario para ver el porcentaje recomendado'
@@ -332,7 +336,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
       return;
     }
     const activeCount = dist.activeDebts.length;
-    const isDone = Boolean(state.checkedKeys.debts);
+    const isDone = dist.isEnvelopeDone('debts');
     const fixedTag = 'Fijo';
     const sim = simulateDebtPayoffPlan(state.debtSim.extraMonthly, state.debtSim.strategy);
 
@@ -357,7 +361,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
                   </div>
                   ${d.active ? `
                     <div class="flex items-center justify-between flex-wrap gap-6 mt-6 txt-sec" style="font-size:0.6875rem;">
-                      ${d.dueDay ? `<span>${paymentReminder(d.dueDay, dist.period)}</span>` : ''}
+                      ${d.dueDay ? `<span>${paymentReminder(d, dist.period)}</span>` : ''}
                       <span>Saldo: <strong>${fmtMoney(info.bal)}</strong> · Tasa: <strong>${info.apr === null ? 'Por completar' : info.apr + '%'}</strong></span>
                       ${info.payoffLabel ? `<span>Fin estimado: <strong>${info.payoffLabel}</strong></span>` : ''}
                     </div>

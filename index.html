@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Mi Salario</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./assets/app-icon.png" />
 
   <!-- Meta tags PWA para experiencia nativa en iPhone (Safari -> Agregar a pantalla de inicio) -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -110,8 +112,8 @@
           <select id="sheetFixedCadence" class="input-box">
             <option value="monthly">Mensual</option><option value="biweekly">Quincenal (dos veces al mes)</option><option value="weekly">Semanal</option>
           </select>
-          <label for="sheetFixedDueDay">Día de pago del mes (opcional)</label>
-          <input id="sheetFixedDueDay" class="input-box" type="number" min="1" max="31" placeholder="Día del 1 al 31" />
+          <label for="sheetFixedDueDay">Fecha de pago de referencia (opcional)</label>
+          <input id="sheetFixedDueDay" class="input-box" type="date" min="1900-02-01" max="9998-11-30" />
           <p id="sheetFixedHint" class="txt-sec" style="font-size:0.75rem;margin:0;"></p>
         </div>
 
@@ -189,8 +191,8 @@
           <select id="debtPaymentCadence" class="input-box">
             <option value="monthly">Mensual</option><option value="biweekly">Quincenal (dos veces al mes)</option><option value="weekly">Semanal</option>
           </select>
-          <label for="debtPaymentDueDay">Día de pago del mes (opcional)</label>
-          <input id="debtPaymentDueDay" class="input-box" type="number" min="1" max="31" placeholder="Día del 1 al 31" />
+          <label for="debtPaymentDueDay">Fecha de pago de referencia (opcional)</label>
+          <input id="debtPaymentDueDay" class="input-box" type="date" min="1900-02-01" max="9998-11-30" />
 
         <div id="debtCalcPreviewBox" style="padding:0.7rem 0.8rem;border-radius:0.875rem;background:var(--fill-soft);font-size:0.75rem;line-height:1.45;" class="txt-sec"></div>
 
