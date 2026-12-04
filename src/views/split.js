@@ -1,5 +1,5 @@
 import { expensesForPeriod } from '../domain/expenses.js';
-import { envelopeIcons, icon, savedIconName } from '../components/icons.js';
+import { envelopeIcons, icon, savedIconName, goalIconName } from '../components/icons.js';
 import { monthlyShare } from '../domain/calendar.js';
 import { calendarMarkup } from '../components/pay-calendar.js';
 import { expenseMarkup } from '../components/expense-log.js';
@@ -238,11 +238,12 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
         const isDone = Boolean(state.checkedKeys[it.id]);
         const fixedTag = 'Fijo';
 
-        const pillHtml = it.type === 'goal' ? '<span class="badge-pill">Automático · Meta</span>' : isFixed
+        const isGoal = it.type === 'goal';
+        const pillHtml = isGoal ? '<span class="badge-pill">Automático · Meta</span>' : isFixed
           ? `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(217,119,6,0.15);color:var(--ios-orange);">${fixedTag}</button>`
           : `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(0,122,255,0.14);color:var(--ios-blue);">${icon('bolt')} ${(dist.normalizedShare[it.id] || 0).toFixed(0)}% Auto</button>`;
 
-        const categoryIcon = it.type === 'core' ? icon(envelopeIcons[it.id]) : icon(savedIconName(it.emoji));
+        const categoryIcon = it.type === 'core' ? icon(envelopeIcons[it.id]) : icon(isGoal ? goalIconName(it.name, it.emoji) : savedIconName(it.emoji));
         return `
           <details class="glass-card envelope-card ${isDone ? 'is-done' : ''}" data-card-key="${esc(it.id)}" ${expanded.has(it.id) ? 'open' : ''}>
             <summary class="envelope-summary">
@@ -250,10 +251,13 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
               <span class="envelope-label">
                 <strong class="envelope-name">${esc(it.name)} ${isDone ? icon('check') : ''}</strong>
                 <span class="envelope-numbers">${fmtMoney(amt)}</span>
+                ${isGoal ? `<small class="txt-sec">${it.recommendedPercent === null
+                  ? 'Ingresa tu salario para ver el porcentaje recomendado'
+                  : ` Recomendado: ${it.recommendedPercent.toLocaleString('es-CR', { maximumFractionDigits: 1 })} % del ingreso mensual`}</small>` : ''}
               </span>
             </summary>
             <div class="envelope-actions">
-              <p class="txt-sec">${esc(it.desc)}</p>
+              <p class="txt-sec">${isGoal ? `Aporte recomendado: ${fmtMoney(it.recommendedMonthly)} al mes` : esc(it.desc)}</p>
               <div class="flex items-center gap-8 flex-wrap">
                 <button type="button" class="check-circle ${isDone ? 'checked' : ''}" data-check="${esc(it.id)}" aria-pressed="${isDone}" aria-label="Marcar ${esc(it.name)}">
                   ${isDone ? icon('check') : ''}

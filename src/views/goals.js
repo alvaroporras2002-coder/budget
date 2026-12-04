@@ -1,4 +1,4 @@
-import { icon, savedIconName } from '../components/icons.js';
+import { icon, goalIconName } from '../components/icons.js';
 
 export const markup = `
 <main id="view-goals" class="tab-view">
@@ -15,10 +15,9 @@ export function createView({ esc, fmtInput, fmtMoney, openGoalSheet, parseNum, s
     const cardsHtml = state.goals.map(g => {
       const pct = g.target > 0 ? Math.min(100, Math.round((g.saved / g.target) * 100)) : 0;
       const remaining = Math.max(0, g.target - g.saved);
-      const suggestedMonthly = g.months > 0 ? Math.ceil(remaining / g.months) : remaining;
-      const selectedIcon = savedIconName(g.emoji);
-      const goalIcon = icon(selectedIcon === 'target' && /emergencia/i.test(g.name) ? 'shield'
-        : selectedIcon === 'target' && /viaje|vacaciones/i.test(g.name) ? 'travel' : selectedIcon);
+      const scale = state.currency === 'USD' ? 100 : 1;
+      const suggestedMonthly = Math.ceil(remaining * scale / Math.max(1, g.months || 1)) / scale;
+      const goalIcon = icon(goalIconName(g.name, g.emoji));
 
       return `
         <article class="glass-card goal-card">

@@ -51,3 +51,12 @@ export function savedIconName(value) {
   const key = String(value || '').replaceAll('\uFE0F', '');
   return Object.hasOwn(paths, key) ? key : legacyIcons[key] || 'target';
 }
+
+export function goalIconName(name, value) {
+  const selected = savedIconName(value);
+  if (selected !== 'target') return selected;
+  if (/emergencia/i.test(name)) return 'shield';
+  if (/viaje|vacaciones/i.test(name)) return 'travel';
+  if (/carro|auto|vehículo/i.test(name)) return 'car';
+  return selected;
+}
