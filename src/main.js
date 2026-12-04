@@ -1,6 +1,6 @@
 import { createOnboarding } from './components/onboarding.js';
 import { monthlyShare } from './domain/calendar.js';
-import { activatePeriod, rememberPeriod } from './state/pay-periods.js';
+import { activatePeriod, rememberPeriod, syncIncome } from './state/pay-periods.js';
 import { createCalendarControls } from './components/pay-calendar.js';
 import { createExpenseLog } from './components/expense-log.js';
 import { icon, iconChoices, savedIconName } from './components/icons.js';
@@ -82,7 +82,10 @@ function changePeriod({ date = '', frequency = state.period, schedule } = {}) {
 
 function setSalary(amount) {
   state.salary = amount;
-  if (!state.selectedPeriodDate) state.incomeByFrequency[state.period] = amount;
+  if (!state.selectedPeriodDate) {
+    state.incomeSource = { frequency: state.period, amount };
+    syncIncome(state);
+  }
 }
 
 function configureIncome({ currency, period, salary }) {
@@ -349,6 +352,7 @@ function applyCurrencyChange(convertAmounts) {
     const conv = (v) => Math.max(0, (currencyDraft === 'USD' ? Math.round((Number(v) || 0) * factor * 100) / 100 : Math.round((Number(v) || 0) * factor)));
 
     state.salary = conv(state.salary);
+    if (state.incomeSource) state.incomeSource.amount = conv(state.incomeSource.amount);
     Object.keys(state.incomeByFrequency).forEach(key => {
       state.incomeByFrequency[key] = conv(state.incomeByFrequency[key]);
     });
@@ -387,6 +391,7 @@ function applyCurrencyChange(convertAmounts) {
   }
 
   state.currency = currencyDraft;
+  syncIncome(state);
   if (!saveState()) return;
   closeCurrencySheet();
   renderActiveTab();

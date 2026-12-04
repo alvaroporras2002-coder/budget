@@ -40,6 +40,7 @@ export function createFreshZeroState(previous) {
     paySchedule: normalizeSchedule(),
     selectedPeriodDate: '',
     activePeriodKey: '',
+    incomeSource: null,
     incomeByFrequency: {},
     periodDrafts: Object.create(null),
     expenses: [],

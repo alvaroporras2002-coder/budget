@@ -138,6 +138,7 @@ export function persistState(state) {
       paySchedule: state.paySchedule,
       selectedPeriodDate: state.selectedPeriodDate,
       activePeriodKey: state.activePeriodKey,
+      incomeSource: state.incomeSource,
       incomeByFrequency: state.incomeByFrequency,
       periodDrafts: state.periodDrafts,
       expenses: state.expenses,
