@@ -1,3 +1,4 @@
+import { normalizeWallpaper, themes } from '../components/appearance.js';
 import { normalizeDueDay, paymentCadences } from '../domain/commitments.js';
 import { isDateKey, normalizeSchedule } from '../domain/calendar.js';
 import { normalizeExpense } from '../domain/expenses.js';
@@ -40,7 +41,8 @@ export function loadState(state, backup) {
     state.fontScale = [0.95, 1, 1.12, 1.25].includes(Number(p.fontScale)) ? Number(p.fontScale) : 1;
     state.lowMonthMode = Boolean(p.lowMonthMode);
     state.darkMode = Boolean(p.darkMode);
-    state.colorTheme = ['forest', 'burgundy', 'terracotta', 'navy'].includes(p.colorTheme) ? p.colorTheme : 'forest';
+    state.colorTheme = Object.hasOwn(themes, p.colorTheme) ? p.colorTheme : 'forest';
+    state.wallpaper = normalizeWallpaper(p.wallpaper);
     state.checkedKeys = p.checkedKeys && typeof p.checkedKeys === 'object' ? p.checkedKeys : {};
     state.onboardingDone = Boolean(p.onboardingDone);
     state.history = Array.isArray(p.history) ? p.history : [];
@@ -172,6 +174,7 @@ export function persistState(state) {
       lowMonthMode: state.lowMonthMode,
       darkMode: state.darkMode,
       colorTheme: state.colorTheme,
+      wallpaper: state.wallpaper,
       checkedKeys: state.checkedKeys,
       profile: state.profile,
       debtSim: state.debtSim,

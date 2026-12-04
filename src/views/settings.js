@@ -1,3 +1,4 @@
+import { themes, wallpaperCount } from '../components/appearance.js';
 import { paymentReminder } from '../domain/commitments.js';
 import { icon, iconChoices, savedIconName } from '../components/icons.js';
 
@@ -81,7 +82,7 @@ export const markup = `
     <fieldset class="glass-card theme-picker">
       <legend>Paleta de colores</legend>
       <div class="theme-options">
-        ${Object.entries({ forest: 'Bosque', burgundy: 'Burgundy', terracotta: 'Terracota', navy: 'Navy' }).map(([id, name]) => `
+        ${Object.entries(themes).map(([id, name]) => `
           <label class="theme-option">
             <input type="radio" name="colorTheme" value="${id}" />
             <span class="theme-swatch swatch-${id}" aria-hidden="true"></span>
@@ -89,6 +90,13 @@ export const markup = `
           </label>`).join('')}
       </div>
     </fieldset>
+    <label class="glass-card wallpaper-picker" for="wallpaperSelect">
+      <strong>Fondo iridiscente</strong>
+      <select id="wallpaperSelect" class="input-box">
+        <option value="0">Según la pantalla</option>
+        ${Array.from({ length: wallpaperCount }, (_, index) => `<option value="${index + 1}">Diseño ${index + 1}</option>`).join('')}
+      </select>
+    </label>
     <section class="glass-card p-16">
       <div class="flex flex-col gap-10">
       <!-- Tamaño de letra adaptable (0.95 a 1.25) -->
