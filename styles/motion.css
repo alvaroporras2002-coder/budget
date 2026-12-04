@@ -1,0 +1,79 @@
+@media (prefers-reduced-motion: no-preference) {
+  #view-split.anim-fade { animation: moni-motion-1 175ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-1 { from { opacity:.65; transform:translateY(9px); } to { opacity:1; transform:translateY(0); } }
+  #view-extras.anim-fade { animation: moni-motion-2 200ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-2 { from { opacity:.65; transform:translateX(12px); } to { opacity:1; transform:translateX(0); } }
+  #view-goals.anim-fade { animation: moni-motion-3 225ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-3 { from { opacity:.65; transform:scale(.975); } to { opacity:1; transform:scale(1); } }
+  #view-history.anim-fade { animation: moni-motion-4 250ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-4 { from { opacity:.65; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+  #view-settings.anim-fade { animation: moni-motion-5 275ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-5 { from { opacity:.65; transform:translateX(-10px); } to { opacity:1; transform:translateX(0); } }
+  #view-advice.anim-fade { animation: moni-motion-6 150ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-6 { from { opacity:.65; transform:translateY(7px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+  .tab-btn.active .line-icon { animation: moni-motion-7 175ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-7 { from { opacity:.9; transform:scale(.82); } to { opacity:1; transform:scale(1); } }
+  .tab-btn.active span { animation: moni-motion-8 200ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-8 { from { opacity:.9; transform:translateY(3px); } to { opacity:1; transform:translateY(0); } }
+  .fullscreen-modal.open .onboarding-card { animation: moni-motion-9 225ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-9 { from { opacity:.65; transform:translateY(14px) scale(.98); } to { opacity:1; transform:none; } }
+  .ob-intro { animation: moni-motion-10 250ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-10 { from { opacity:.65; transform:translateY(5px); } to { opacity:1; transform:none; } }
+  .ob-fields { animation: moni-motion-11 275ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-11 { from { opacity:.65; transform:translateX(8px); } to { opacity:1; transform:none; } }
+  .ob-bugy-video { animation: moni-motion-12 150ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-12 { from { opacity:.65; transform:scale(.99); } to { opacity:1; transform:scale(1); } }
+  #itemSheet.open .sheet-panel { animation: moni-motion-13 175ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-13 { from { opacity:.65; transform:translateY(20px); } to { opacity:1; transform:none; } }
+  #debtSheet.open .sheet-panel { animation: moni-motion-14 200ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-14 { from { opacity:.65; transform:translateY(13px) scale(.99); } to { opacity:1; transform:none; } }
+  #goalSheet.open .sheet-panel { animation: moni-motion-15 225ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-15 { from { opacity:.65; transform:translateY(12px) scale(.97); } to { opacity:1; transform:none; } }
+  #currencySheet.open .sheet-panel { animation: moni-motion-16 250ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-16 { from { opacity:.65; transform:translateY(16px); } to { opacity:1; transform:none; } }
+  #confirmSheet.open .sheet-panel { animation: moni-motion-17 275ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-17 { from { opacity:.65; transform:scale(.94); } to { opacity:1; transform:scale(1); } }
+  .product-dialog[open] { animation: moni-motion-18 150ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-18 { from { opacity:.65; transform:translateY(8px) scale(.985); } to { opacity:1; transform:none; } }
+  .pay-calendar[open] .calendar-fields { animation: moni-motion-19 175ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-19 { from { opacity:.65; transform:translateY(-5px); } to { opacity:1; transform:none; } }
+  #incomeEditor[open] > label { animation: moni-motion-20 200ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-20 { from { opacity:.65; transform:translateX(-5px); } to { opacity:1; transform:none; } }
+  .goal-contribution[open] .goal-contribution-controls { animation: moni-motion-21 225ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-21 { from { opacity:.65; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+  .secondary-details[open] > :not(summary) { animation: moni-motion-22 250ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-22 { from { opacity:.65; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+  .row-list details[open] .row-detail { animation: moni-motion-23 275ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-23 { from { opacity:.65; transform:translateX(5px); } to { opacity:1; transform:none; } }
+  .settings-section:not([hidden]) { animation: moni-motion-24 150ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-24 { from { opacity:.65; transform:translateX(7px); } to { opacity:1; transform:none; } }
+  .moni-access[data-mode="signup"] #authNameWrap:not([hidden]) { animation: moni-motion-25 175ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-25 { from { opacity:.65; transform:translateY(-5px); } to { opacity:1; transform:none; } }
+  #faceIdEnrollment:not([hidden]) { animation: moni-motion-26 200ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-26 { from { opacity:.65; transform:translateY(10px) scale(.98); } to { opacity:1; transform:none; } }
+  .history-filters button[aria-pressed="true"] { animation: moni-motion-27 225ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-27 { from { opacity:.9; transform:scale(.97); } to { opacity:1; transform:scale(1); } }
+  .extra-strategy .segmented-btn.is-active, #extraStrategyControl .segmented-btn.is-active { animation: moni-motion-28 250ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-28 { from { opacity:.9; transform:translateY(2px); } to { opacity:1; transform:none; } }
+  .check-circle.checked { animation: moni-motion-29 275ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-29 { from { opacity:.9; transform:scale(.83) rotate(-6deg); } to { opacity:1; transform:none; } }
+  .dynamic-toast.show #toastText { display: inline-block; animation: moni-motion-30 210ms ease-out both; }
+  @keyframes moni-motion-30 { from { opacity:.9; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+  .envelope-summary:active .line-icon { animation: moni-motion-31 175ms cubic-bezier(.2,.72,.27,1) both; }
+  @keyframes moni-motion-31 { from { opacity:.9; transform:scale(.87); } to { opacity:1; transform:scale(1); } }
+
+  :is(.btn-primary, .btn-secondary, .btn-glass, .tab-btn, .chip-btn, .theme-option, .input-box) {
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease,
+      box-shadow 180ms ease, transform 150ms ease;
+  }
+  :is(.btn-primary, .btn-secondary, .btn-glass, .tab-btn, .chip-btn):active:not(:disabled) {
+    transform: scale(.97);
+  }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 270ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell *, .moni-access *, .sheet-backdrop *, #onboardingModal * {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
