@@ -142,7 +142,7 @@ export const markup = `
 </main>
 `;
 
-export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI,
+export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI,
   renderCalendar, renderExpenseLog }) {
   function renderSplitView() {
     const dist = computeDistribution();
@@ -226,7 +226,7 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
     document.getElementById('doneProgressBar').style.width = `${trackKeys.length ? (doneCount / trackKeys.length) * 100 : 0}%`;
     document.getElementById('resetChecksBtn').classList.toggle('hidden', doneCount === 0);
 
-    renderDebtsCard(dist, expenses.byCategory.debts || 0);
+    renderDebtsCard(dist);
 
     const listEl = document.getElementById('envelopesList');
     const expanded = new Set([...listEl.querySelectorAll('details[open]')].map(card => card.dataset.cardKey));
@@ -237,33 +237,12 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
         const isFixed = it.mode === 'fixed';
         const amt = dist.amounts[it.id] || 0;
         const isDone = Boolean(state.checkedKeys[it.id]);
-        const spent = expenses.byCategory[it.id] || 0;
-        const remaining = amt - spent;
         const fixedTag = 'Fijo';
 
         const pillHtml = isFixed
           ? `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(217,119,6,0.15);color:var(--ios-orange);">${fixedTag}</button>`
           : `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(0,122,255,0.14);color:var(--ios-blue);">${icon('bolt')} ${(dist.normalizedShare[it.id] || 0).toFixed(0)}% Auto</button>`;
 
-        let splitSub = '';
-        if (it.hasSplitDetail && amt > 0) {
-          const h1 = Math.round(amt / 2);
-          const h2 = amt - h1;
-          splitSub = `
-            <div class="grid-2 mt-10" style="padding-top:0.625rem;border-top:1px solid var(--separator);">
-              <div style="padding:0.45rem 0.625rem;border-radius:0.75rem;background:var(--fill-soft);font-size:0.71875rem;">
-                <span class="txt-ter" style="display:block;">50% Emergencia</span>
-                <strong style="font-size:0.78125rem;">${fmtMoney(h1)}</strong>
-              </div>
-              <div style="padding:0.45rem 0.625rem;border-radius:0.75rem;background:var(--fill-soft);font-size:0.71875rem;">
-                <span class="txt-ter" style="display:block;">50% Inversión</span>
-                <strong class="txt-teal" style="font-size:0.78125rem;">${fmtMoney(h2)}</strong>
-              </div>
-            </div>
-          `;
-        }
-
-        const isSavings = it.id === 'savings';
         const categoryIcon = it.type === 'core' ? icon(envelopeIcons[it.id]) : icon(savedIconName(it.emoji));
         return `
           <details class="glass-card envelope-card ${isDone ? 'is-done' : ''}" data-card-key="${esc(it.id)}" ${expanded.has(it.id) ? 'open' : ''}>
@@ -271,9 +250,7 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
               <span class="envelope-icon">${categoryIcon}</span>
               <span class="envelope-label">
                 <strong class="envelope-name">${esc(it.name)} ${isDone ? icon('check') : ''}</strong>
-                ${isSavings
-                  ? `<span class="envelope-numbers"><span>${fmtMoney(amt)} previsto</span></span>`
-                  : `<span class="envelope-numbers"><span>${fmtMoney(spent)} de ${fmtMoney(amt)}</span></span>`}
+                <span class="envelope-numbers">${fmtMoney(amt)}</span>
               </span>
             </summary>
             <div class="envelope-actions">
@@ -283,10 +260,7 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
                   ${isDone ? icon('check') : ''}
                 </button>
                 ${pillHtml}
-                <button type="button" class="mini-pill-btn copy-btn" data-copy="${amt}">Copiar</button>
-                ${isSavings ? '' : `<button class="text-control" type="button" data-expense-category="${esc(it.id)}" aria-label="Registrar gasto en ${esc(it.name)}">+ Gasto</button>`}
               </div>
-              ${isSavings ? splitSub : `<p class="${remaining < 0 ? 'txt-red' : 'txt-sec'}">${remaining < 0 ? 'Excedente de gasto' : 'Disponible'} <strong>${fmtMoney(Math.abs(remaining))}</strong></p>`}
             </div>
           </details>
         `;
@@ -336,16 +310,12 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
       });
     });
 
-    listEl.querySelectorAll('.copy-btn').forEach(btn => {
-      btn.addEventListener('click', () => copyAmount(Number(btn.dataset.copy), btn));
-    });
-
     listEl.querySelectorAll('.edit-item-btn').forEach(btn => {
       btn.addEventListener('click', () => openItemSheet(btn.dataset.type, btn.dataset.id));
     });
   }
 
-  function renderDebtsCard(dist, spent) {
+  function renderDebtsCard(dist) {
     const container = document.getElementById('debtsCardContainer');
     const activeCount = dist.activeDebts.length;
     const isDone = Boolean(state.checkedKeys.debts);
@@ -369,7 +339,6 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
                     </button>
                     <div class="flex items-center gap-6 shrink-0">
                       <span style="font-size:0.84375rem;font-weight:900;${d.active ? '' : 'opacity:.5;'}">${d.active ? fmtMoney(pAmt) : fmtMoney(0)}</span>
-                      ${d.active ? `<button type="button" class="mini-pill-btn copy-btn" data-copy="${pAmt}">Copiar</button>` : ''}
                     </div>
                   </div>
                   ${d.active ? `
@@ -443,15 +412,9 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
 
           <div class="text-right shrink-0">
             <p class="amount-text" style="font-size:1.03125rem;font-weight:900;margin:0;">${fmtMoney(dist.totalDebtsPeriod)}</p>
-            ${activeCount > 0
-              ? `<button type="button" class="mini-pill-btn copy-btn mt-4" data-copy="${dist.totalDebtsPeriod}">Copiar</button>`
-              : `<button type="button" id="splitAddDebtQuick" class="mini-pill-btn mt-4" style="color:var(--ios-red);">+ Agregar</button>`}
+            ${activeCount === 0 ? `<button type="button" id="splitAddDebtQuick" class="mini-pill-btn mt-4" style="color:var(--ios-red);">+ Agregar</button>` : ''}
           </div>
         </div>
-        ${activeCount ? `<div class="envelope-spending">
-        <span>Pagado <strong>${fmtMoney(spent)}</strong></span>
-        <button class="text-control" type="button" data-expense-category="debts">+ Gasto de deuda</button>
-      </div>` : ''}
       ${detailsHtml}
       </article>
     `;
@@ -473,9 +436,6 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
 
     container.querySelectorAll('.edit-debt-inline').forEach(b => {
       b.addEventListener('click', () => openDebtSheet(b.dataset.debtId));
-    });
-    container.querySelectorAll('.copy-btn').forEach(b => {
-      b.addEventListener('click', () => copyAmount(Number(b.dataset.copy), b));
     });
     container.querySelectorAll('.debt-strat-btn').forEach(b => {
       b.addEventListener('click', () => {
