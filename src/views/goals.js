@@ -1,3 +1,4 @@
+import { editColones } from '../domain/format.js';
 import { icon, goalIconName } from '../components/icons.js';
 
 export const markup = `
@@ -6,7 +7,7 @@ export const markup = `
 </main>
 `;
 
-export function createView({ esc, fmtInput, fmtMoney, openGoalSheet, parseNum, saveState, showToast, state }) {
+export function createView({ esc, fmtMoney, openGoalSheet, parseNum, saveState, showToast, state }) {
   function renderGoalsView() {
     const totalTarget = state.goals.reduce((s, g) => s + g.target, 0);
     const totalSaved = state.goals.reduce((s, g) => s + g.saved, 0);
@@ -35,7 +36,7 @@ export function createView({ esc, fmtInput, fmtMoney, openGoalSheet, parseNum, s
             </summary>
             <div class="goal-contribution-controls">
               <label>Monto del aporte
-                <input type="text" inputmode="numeric" placeholder="0" class="input-box goal-custom-add-input" data-gid="${esc(g.id)}" />
+                <input type="text" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}" placeholder="0" class="input-box goal-custom-add-input" data-gid="${esc(g.id)}" />
               </label>
               <button type="button" class="btn-primary goal-add-submit-btn" data-gid="${esc(g.id)}">Guardar aporte</button>
             </div>
@@ -76,17 +77,15 @@ export function createView({ esc, fmtInput, fmtMoney, openGoalSheet, parseNum, s
     });
 
     document.getElementById('goalsContainer').querySelectorAll('.goal-custom-add-input').forEach(inp => {
-      inp.addEventListener('input', e => {
-        const v = parseNum(e.target.value);
-        if (state.currency !== 'USD') e.target.value = v > 0 ? fmtInput(v) : '';
-      });
+      if (state.currency !== 'USD') inp.addEventListener('input', () => editColones(inp));
     });
 
     document.getElementById('goalsContainer').querySelectorAll('.goal-add-submit-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const gid = btn.dataset.gid;
         const inp = btn.closest('.goal-contribution').querySelector('.goal-custom-add-input');
-        const addAmt = inp ? parseNum(inp.value) : 0;
+        const addAmt = state.currency === 'USD' ? parseNum(inp.value) : editColones(inp);
+        if (addAmt === null) { showToast('Formato de monto no válido'); return; }
         if (addAmt <= 0) { showToast('Escribe un monto mayor a 0 para sumar'); return; }
         const g = state.goals.find(x => x.id === gid);
         if (!g) return;

@@ -62,7 +62,7 @@ const renderExtrasView = extras.createView({
   computeDistribution, computeExtraPlan, allocateExtra: dist => allocateExtraIncome(state, dist), copyAmount, esc, fmtInput, fmtMoney, saveState, setSegmentedIndex, state
 });
 const renderGoalsView = goals.createView({
-  esc, fmtInput, fmtMoney, openGoalSheet, parseNum, saveState, showToast, state
+  esc, fmtMoney, openGoalSheet, parseNum, saveState, showToast, state
 });
 const renderAdviceView = advice.createView({
   computeDistribution, computeMarketProjection, fmtInput, fmtMoney, parseNum, saveState, showToast, state
