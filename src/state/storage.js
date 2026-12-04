@@ -1,5 +1,5 @@
 import { normalizeDueDay, paymentCadences } from '../domain/commitments.js';
-import { normalizeSchedule } from '../domain/calendar.js';
+import { isDateKey, normalizeSchedule } from '../domain/calendar.js';
 import { normalizeExpense } from '../domain/expenses.js';
 import { normalizePeriodData } from './pay-periods.js';
 import { CORE_CATEGORIES, zeroCore } from './defaults.js';
@@ -10,13 +10,14 @@ function savedPayment(item, fallbackAmount) {
   return {
     paymentAmount: Number.isFinite(item.paymentAmount) ? Math.max(0, item.paymentAmount) : fallbackAmount,
     paymentCadence: Object.hasOwn(paymentCadences, item.paymentCadence) ? item.paymentCadence : 'monthly',
-    dueDay: normalizeDueDay(item.dueDay)
+    dueDay: normalizeDueDay(item.dueDay),
+    paymentDate: isDateKey(item.paymentDate) ? item.paymentDate : null
   };
 }
 
-export function loadState(state) {
+export function loadState(state, backup) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = backup ?? localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
         state.darkMode = true;
@@ -24,7 +25,7 @@ export function loadState(state) {
       return;
     }
     const p = JSON.parse(raw);
-    if (!p || typeof p !== 'object') return;
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
 
     state.currency = p.currency === 'USD' ? 'USD' : 'CRC';
     state.exchangeRate = Math.max(1, Number(p.exchangeRate) || 510);
@@ -138,8 +139,10 @@ export function loadState(state) {
         manual: Object.fromEntries(Object.entries(p.extraDraft.manual || {}).filter(([, value]) => Number.isFinite(value) && value > 0))
       };
     }
+  return true;
   } catch (err) {
     console.warn('Error cargando estado:', err);
+    return false;
   }
 }
 

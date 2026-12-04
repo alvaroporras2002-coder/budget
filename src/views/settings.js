@@ -154,8 +154,8 @@ export const markup = `
           <select id="inlineCustomPaymentCadence" class="input-box">
             <option value="monthly">Mensual</option><option value="biweekly">Quincenal (dos veces al mes)</option><option value="weekly">Semanal</option>
           </select>
-          <label for="inlineCustomPaymentDueDay">Día de pago del mes (opcional)</label>
-          <input id="inlineCustomPaymentDueDay" class="input-box" type="number" min="1" max="31" placeholder="Día del 1 al 31" />
+          <label for="inlineCustomPaymentDueDay">Fecha de pago de referencia (opcional)</label>
+          <input id="inlineCustomPaymentDueDay" class="input-box" type="date" min="1900-02-01" max="9998-11-30" />
       </div>
       <div id="inlineCustomWeightWrap" class="hidden">
         <label for="inlineCustomWeight">Porcentaje del remanente <output id="inlineCustomWeightValue">5%</output></label>
@@ -207,6 +207,9 @@ export const markup = `
   <div class="settings-section" data-settings-panel="data" hidden>
     <section class="glass-card p-16 flex flex-col gap-10">
       <button id="restartOnboardingBtn" type="button" class="btn-glass w-full">Editar configuración inicial</button>
+      <button id="exportPaymentCalendarBtn" type="button" class="btn-secondary w-full">Exportar recordatorios al calendario</button>
+      <button id="restoreBackupBtn" type="button" class="btn-secondary w-full">Restaurar respaldo</button>
+      <input id="restoreBackupFile" type="file" accept=".json,application/json" hidden />
       <button id="exportBackupBtn" type="button" class="btn-secondary w-full">Descargar respaldo</button>
       <button id="clearAllToZeroBtn" type="button" class="btn-secondary txt-red w-full">Borrar datos</button>
     </section>
@@ -264,7 +267,7 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
               <div class="min-w-0">
                 <p class="truncate" style="font-size:0.875rem;font-weight:800;margin:0;${d.active ? '' : 'text-decoration:line-through;opacity:.55;'}">${esc(d.name)}</p>
                 <p class="txt-sec" style="font-size:0.71875rem;margin:0.125rem 0 0;">Cuota ${fmtMoney(d.amount)}/mes · Saldo ${fmtMoney(info.bal)} · ${info.apr === null ? 'Tasa pendiente' : info.apr + '%'}</p>
-                ${d.active && d.dueDay ? `<small class="txt-sec">${paymentReminder(d.dueDay, dist.period)}</small>` : ''}
+                ${d.active && d.dueDay ? `<small class="txt-sec">${paymentReminder(d, dist.period)}</small>` : ''}
               </div>
               <button type="button" class="mini-pill-btn set-edit-debt shrink-0" data-id="${d.id}">Editar</button>
             </div>
@@ -286,7 +289,7 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
             </div>
             <button type="button" class="mini-pill-btn set-open-item shrink-0" data-type="${type}" data-id="${id}">${rightTxt}</button>
           </div>
-          ${cfg.mode === 'fixed' && cfg.dueDay ? `<small class="txt-sec">${paymentReminder(cfg.dueDay, dist.period)}</small>` : ''}
+          ${cfg.mode === 'fixed' && cfg.dueDay ? `<small class="txt-sec">${paymentReminder(cfg, dist.period)}</small>` : ''}
           <div class="segmented cols-3 compact" data-index="${idx}">
             <div class="segmented-thumb"></div>
             <button type="button" class="segmented-btn set-mode-btn ${idx === 0 ? 'is-active' : ''}" data-type="${type}" data-id="${id}" data-mode="fixed">${icon('lock')} Fijo</button>

@@ -29,10 +29,13 @@ const calendarFields = `
 `;
 
 export const calendarMarkup = `
-  <details id="payCalendarOptions" class="pay-calendar">
-    <summary class="period-trigger">
+  <div class="pay-calendar">
+    <label class="period-trigger">
+      <input id="budgetDatePicker" type="date" aria-label="Elegir fecha del presupuesto" min="1900-02-01" max="9998-11-30" />
       <strong id="payPeriodRange" aria-live="polite"></strong><span aria-hidden="true">⌄</span>
-    </summary>
+    </label>
+    <details id="payCalendarOptions">
+    <summary class="text-control">Opciones del período</summary>
     <div class="pay-calendar-row">
       <button type="button" class="icon-control" id="prevPayPeriod" aria-label="Período anterior">‹</button>
       <div class="period-heading">
@@ -46,7 +49,8 @@ export const calendarMarkup = `
       </div>
       <button type="button" id="currentPayPeriod" class="text-control">Período actual</button>
     </div>
-  </details>
+    </details>
+  </div>
 `;
 
 const shortDate = new Intl.DateTimeFormat('es-CR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -60,6 +64,10 @@ function formatRange(start, end) {
 
 export function createCalendarControls({ state, getPeriod, changePeriod }) {
   const get = id => document.getElementById(id);
+  const picker = get('budgetDatePicker');
+  picker.addEventListener('change', () => {
+    if (isDateKey(picker.value) && picker.validity?.valid !== false) changePeriod({ date: picker.value });
+  });
   const current = get('currentPayPeriod');
   const mode = get('fortnightMode');
   const anchor = get('payAnchor');
@@ -84,6 +92,7 @@ export function createCalendarControls({ state, getPeriod, changePeriod }) {
 
   return function renderCalendar(period) {
     const today = todayDate();
+    picker.value = state.selectedPeriodDate || (today >= period.start && today <= period.end ? today : period.start);
     const withinPeriod = today >= period.start && today <= period.end;
     get('payPeriodCaption').textContent = withinPeriod ? 'Período actual' : 'Período de pago';
     get('payPeriodRange').textContent = formatRange(period.start, period.end);

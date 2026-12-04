@@ -1,4 +1,4 @@
-import { paymentCadences, paymentDetails, weightForShare } from '../domain/commitments.js';
+import { commitmentDate, paymentCadences, paymentDetails, weightForShare } from '../domain/commitments.js';
 import { icon, savedIconName } from './icons.js';
 import { getPayPeriod, normalizeSchedule } from '../domain/calendar.js';
 import { computeDistribution } from '../domain/budget.js';
@@ -48,7 +48,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       commitments: state.services.map(item => ({ ...item })),
       hasDebt: state.debts.some(item => item.active), debtAmount: state.debts.find(item => item.active)?.paymentAmount ?? state.debts.find(item => item.active)?.amount ?? '',
       debtCadence: state.debts.find(item => item.active)?.paymentCadence || 'monthly',
-      debtDueDay: state.debts.find(item => item.active)?.dueDay || '',
+      debtDueDay: commitmentDate(state.debts.find(item => item.active) || {}),
       goalName: '', goalTarget: '', goalSaved: '', goalMonths: 12
     };
     stage = stageName;
@@ -91,11 +91,11 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       currency: draft.currency, period: draft.period, salary: moneyValue(draft.salary),
       paySchedule: normalizeSchedule(draft.schedule),
       core: Object.fromEntries(Object.entries(draft.core).map(([key, item]) => [key, {
-        ...item, ...paymentDetails(item.paymentAmount ?? item.fixedAmount, item.paymentCadence, item.dueDay, draft.currency), weight: Math.max(1, Number(item.weight) || 1)
+        ...item, ...paymentDetails(item.paymentAmount ?? item.fixedAmount, item.paymentCadence, item.paymentDate ?? item.dueDay, draft.currency), weight: Math.max(1, Number(item.weight) || 1)
       }])),
       services: draft.commitments.filter(item => item.name.trim()).map(item => ({
         ...item, name: item.name.trim(),
-        ...paymentDetails(item.paymentAmount ?? item.fixedAmount, item.paymentCadence, item.dueDay, draft.currency)
+        ...paymentDetails(item.paymentAmount ?? item.fixedAmount, item.paymentCadence, item.paymentDate ?? item.dueDay, draft.currency)
       })), debts, goals
     };
   }
@@ -134,7 +134,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       const fixed = (key, item) =>
         money('Monto fijo', key + '.paymentAmount', item.paymentAmount ?? item.fixedAmount ?? '') +
         options('Frecuencia de pago', key + '.paymentCadence', item.paymentCadence || 'monthly', paymentCadences) +
-        field('Día de pago del mes (opcional)', key + '.dueDay', item.dueDay || '', 'number', 'min="1" max="31"');
+        field('Fecha de pago (opcional)', key + '.paymentDate', commitmentDate(item), 'date', 'min="1900-02-01" max="9998-11-30"');
       const envelope = (name, key, item, id) => {
         const percent = Math.round(dist.normalizedShare[id] || 0);
         return `<fieldset class="ob-category"><legend>${name}</legend>
@@ -148,7 +148,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       };
       return [
         'Configura tus sobres',
-        'Los fijos se apartan primero. En Automático, mueve la barra para elegir qué porcentaje del remanente recibe el sobre. Los demás se ajustan para repartir el resto. No uso desactiva el sobre.',
+        'Los fijos se apartan primero. Si el mes es más corto, la fecha mensual se ajusta al último día. En Automático, mueve la barra para elegir qué porcentaje del remanente recibe el sobre. Los demás se ajustan para repartir el resto. No uso desactiva el sobre.',
         CORE_CATEGORIES.map(category => envelope(esc(category.name), 'core.' + category.key, draft.core[category.key], category.key)).join('') +
         draft.commitments.map((item, index) => {
           const key = 'commitments.' + index;
@@ -159,7 +159,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
         `<label class="ob-inline"><input type="checkbox" name="hasDebt" ${draft.hasDebt ? 'checked' : ''} /> Tengo cuotas de deuda</label>` +
         (draft.hasDebt ? money('Cuota de la deuda principal', 'debtAmount', draft.debtAmount || '') +
           options('Frecuencia de la cuota', 'debtCadence', draft.debtCadence, paymentCadences) +
-          field('Día de pago de la deuda (opcional)', 'debtDueDay', draft.debtDueDay, 'number', 'min="1" max="31"') : '')
+          field('Fecha de pago de la deuda (opcional)', 'debtDueDay', draft.debtDueDay, 'date', 'min="1900-02-01" max="9998-11-30"') : '')
       ];
     }
     if (step === 2) return [

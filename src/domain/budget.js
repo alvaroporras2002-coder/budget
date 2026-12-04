@@ -1,3 +1,4 @@
+import { belongsToPeriod, envelopePayments } from './movements.js';
 import { monthlyShare } from './calendar.js';
 import { CORE_CATEGORIES } from '../state/defaults.js';
 import { analyzeDebt } from './debts.js';
@@ -8,7 +9,7 @@ export function computeDistribution(state, period) {
   const connectedAmt = state.connectedExtra ? Math.max(0, state.connectedExtra.amount) : 0;
   const baseIncome = baseSalary + connectedAmt;
   const periodExtras = state.history.filter(entry =>
-    entry.kind === 'extra' && entry.extraPeriodKey === period.key && Array.isArray(entry.allocations));
+    entry.kind === 'extra' && belongsToPeriod(entry, period, 'extraPeriodKey') && Array.isArray(entry.allocations));
   const totalIncome = baseIncome + periodExtras.reduce((sum, entry) => sum + entry.income, 0);
 
   const monthlyLowRef = state.currency === 'USD' ? 800 : 400000;
@@ -38,7 +39,7 @@ export function computeDistribution(state, period) {
       id: c.key, type: 'core', name: c.name, desc: c.desc,
       color: c.color, bgSoft: c.bgSoft, emoji: c.emoji,
       hasSplitDetail: Boolean(c.hasSplitDetail), isEssential: c.isEssential,
-      mode: cfg.mode, fixedAmount: cfg.fixedAmount, dueDay: cfg.dueDay, weight: cfg.weight
+      mode: cfg.mode, fixedAmount: cfg.fixedAmount, dueDay: cfg.dueDay, paymentDate: cfg.paymentDate, paymentCadence: cfg.paymentCadence, weight: cfg.weight
     });
   });
 
@@ -48,16 +49,17 @@ export function computeDistribution(state, period) {
       desc: s.custom ? 'Gasto personalizado' : 'Servicio / suscripción',
       color: s.color || '#5856D6', bgSoft: 'rgba(88,86,214,0.14)', emoji: s.emoji || '🎯',
       hasSplitDetail: false, isEssential: Boolean(s.isEssential),
-      mode: s.mode, fixedAmount: s.fixedAmount, dueDay: s.dueDay, weight: s.weight
+      mode: s.mode, fixedAmount: s.fixedAmount, dueDay: s.dueDay, paymentDate: s.paymentDate, paymentCadence: s.paymentCadence, weight: s.weight
     });
   });
 
   const monthlyIncome = state.period === 'monthly' ? baseSalary
     : (state.incomeByFrequency?.monthly || baseSalary * div);
   const scale = state.currency === 'USD' ? 100 : 1;
+  const payments = envelopePayments(state, period);
   state.goals.forEach(goal => {
-    if (goal.saved >= goal.target) return;
-    const recommendedMonthly = Math.ceil((goal.target - goal.saved) * scale / Math.max(1, goal.months || 1)) / scale;
+    if (goal.saved >= goal.target && !payments.some(payment => payment.envelopeId === 'goal:' + goal.id)) return;
+    const recommendedMonthly = Math.ceil(Math.max(0, goal.target - goal.saved) * scale / Math.max(1, goal.months || 1)) / scale;
     allItems.push({
       recommendedMonthly,
       goalRemaining: goal.target - goal.saved,
@@ -201,8 +203,14 @@ export function computeDistribution(state, period) {
     }
   });
 
+  const paidByEnvelope = Object.create(null);
+  for (const payment of payments) {
+    paidByEnvelope[payment.envelopeId] = Math.round(((paidByEnvelope[payment.envelopeId] || 0) + payment.income) * scale) / scale;
+  }
+  const isEnvelopeDone = key => amounts[key] > 0
+    ? (paidByEnvelope[key] || 0) >= amounts[key] : Boolean(state.checkedKeys[key] || paidByEnvelope[key]);
   return {
-    period, div, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
+    period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
     activeDebts, totalDebtsPeriod, totalDebtsMonthly, totalDebtBalance, totalDebtInterestMonth,
     allItems, activeItems: allItems.filter(it => it.mode !== 'unused'),
     fixedItems, variableItems, unusedItems,
