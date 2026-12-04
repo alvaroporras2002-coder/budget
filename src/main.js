@@ -220,6 +220,14 @@ function applyFontScale() {
   }
 }
 
+function animateThemeChange() {
+  if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.startViewTransition(applyTheme);
+  } else {
+    applyTheme();
+  }
+}
+
 function applyTheme() {
   const root = document.documentElement;
   root.classList.toggle('dark', state.darkMode);
@@ -638,13 +646,13 @@ function initEvents() {
     input.addEventListener('change', () => {
       if (!input.checked) return;
       state.colorTheme = input.value;
-      applyTheme();
+      animateThemeChange();
       saveState();
     });
   });
   document.getElementById('darkModeToggle').addEventListener('change', e => {
     state.darkMode = e.target.checked;
-    applyTheme();
+    animateThemeChange();
     saveState();
   });
   document.getElementById('settingsCurrencyBtn').addEventListener('click', openCurrencySheet);
