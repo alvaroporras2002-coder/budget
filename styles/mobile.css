@@ -672,3 +672,8 @@ html.dark .product-dialog::backdrop { background: #000b; }
 .moni-access[data-mode="signup"] .moni-brand img { width: 48px; height: 48px; border-radius: .75rem; grid-row: span 2; }
 .moni-access[data-mode="signup"] .moni-brand h1 { font-size: 1.55rem; margin: 0; }
 .moni-access[data-mode="signup"] .moni-brand p { font-size: .85rem; }
+
+#authPasswordRules { display: grid; gap: .35rem; }
+#authPasswordRules p, .moni-password-rules { margin: 0; }
+.moni-password-rules { padding-inline-start: 1.2rem; color: var(--text-secondary); font-size: .85rem; }
+#faceIdEnrollment p, #faceIdEnrollment h2 { margin: 0; }

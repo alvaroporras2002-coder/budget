@@ -1142,13 +1142,38 @@ function showLocalApp() {
   if (!state.onboardingDone) openOnboarding();
 }
 
-function initAccess() {
+function initAccess(accountAccess = null) {
   const form = document.getElementById('authForm');
   const password = document.getElementById('authPassword');
   const status = document.getElementById('authStatus');
   const name = document.getElementById('authName');
   const screen = document.getElementById('authScreen');
   const defaultStatus = status.textContent;
+  const rules = document.getElementById('authPasswordRules');
+  const confirmation = document.getElementById('authConfirmPassword');
+  const face = document.getElementById('authFaceId');
+  const enrollment = document.getElementById('faceIdEnrollment');
+  let busy = false;
+
+  function validateRegistrationPassword() {
+    const signup = screen.dataset.mode === 'signup';
+    const value = password.value;
+    const valid = Array.from(value).length >= 16 && /\p{Lu}/u.test(value) &&
+      /\p{Ll}/u.test(value) && /[0-9]/.test(value) &&
+      /[\p{P}\p{S}]/u.test(value) && !/[\s\p{C}]/u.test(value);
+    password.setCustomValidity?.(signup && !valid ? 'Cumple todas las reglas de la contraseña.' : '');
+    confirmation.setCustomValidity?.(signup && confirmation.value !== value ? 'Las contraseñas deben coincidir.' : '');
+    return !signup || (valid && confirmation.value === value);
+  }
+
+  function finishAccess(newAccount) {
+    form.reset();
+    if (!newAccount) { showLocalApp(); return; }
+    screen.querySelector('.moni-access-card').hidden = true;
+    enrollment.hidden = false;
+    screen.setAttribute('aria-labelledby', 'faceIdEnrollmentTitle');
+    document.getElementById('faceIdEnrollmentTitle').focus();
+  }
   const tabs = document.querySelectorAll('[data-auth-mode]');
   tabs.forEach(tab => tab.addEventListener('click', () => {
     const signup = tab.dataset.authMode === 'signup';
@@ -1163,21 +1188,71 @@ function initAccess() {
     name.disabled = !signup;
     name.required = signup;
     document.getElementById('authGoogleLabel').textContent = signup ? 'Registrarme con Google' : 'Iniciar sesión con Google';
-    document.getElementById('authFaceLabel').textContent = signup ? 'Configurar Face ID' : 'Continuar con Face ID';
+    face.hidden = signup;
+    rules.hidden = !signup;
+    confirmation.disabled = !signup;
+    confirmation.required = signup;
+    confirmation.value = '';
+    if (signup) password.setAttribute('aria-describedby', 'authPasswordRules');
+    else password.removeAttribute('aria-describedby');
     status.textContent = defaultStatus;
     document.getElementById('authSubmit').textContent = label;
     password.autocomplete = signup ? 'new-password' : 'current-password';
     password.value = '';
+    validateRegistrationPassword();
   }));
   const pending = () => {
     password.value = '';
     status.textContent = 'El acceso con cuenta aún no está conectado. Puedes continuar sin cuenta.';
   };
-  form.addEventListener('submit', event => { event.preventDefault(); pending(); });
-  document.getElementById('authGoogle').addEventListener('click', pending);
-  document.getElementById('authFaceId').addEventListener('click', () => {
+  password.addEventListener('input', validateRegistrationPassword);
+  confirmation.addEventListener('input', validateRegistrationPassword);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!validateRegistrationPassword()) {
+      form.reportValidity?.();
+      status.textContent = 'Revisa las reglas y la confirmación de tu contraseña.';
+      return;
+    }
+    if (!accountAccess) { pending(); return; }
+    if (busy) return;
+    busy = true;
+    const signup = screen.dataset.mode === 'signup';
+    const email = document.getElementById('authEmail').value.trim();
+    try {
+      if (signup) await accountAccess.register(email, password.value, name.value.trim());
+      else await accountAccess.signIn(email, password.value);
+      finishAccess(signup);
+    } catch {
+      status.textContent = 'No pudimos completar el acceso. Revisa tus datos e inténtalo de nuevo.';
+    } finally { busy = false; }
+  });
+  document.getElementById('authGoogle').addEventListener('click', async () => {
+    if (!accountAccess) { pending(); return; }
+    if (busy) return;
+    busy = true;
+    try {
+      const result = await accountAccess.google();
+      finishAccess(result.isNewUser === true);
+    } catch {
+      status.textContent = 'No pudimos completar el acceso con Google.';
+    } finally { busy = false; }
+  });
+  face.addEventListener('click', async () => {
     password.value = '';
-    status.textContent = 'Face ID todavía no está habilitado. Podrás configurarlo cuando el acceso biométrico esté conectado.';
+    if (!accountAccess?.signInWithFaceId) {
+      status.textContent = 'Face ID todavía no está habilitado.';
+      return;
+    }
+    try { await accountAccess.signInWithFaceId(); finishAccess(false); }
+    catch { status.textContent = 'No pudimos iniciar sesión con Face ID.'; }
+  });
+  document.getElementById('faceIdSkip').addEventListener('click', showLocalApp);
+  document.getElementById('faceIdEnroll').addEventListener('click', async () => {
+    const message = document.getElementById('faceIdEnrollmentStatus');
+    if (!accountAccess?.enrollFaceId) { message.textContent = 'Face ID todavía no está disponible. Puedes omitir este paso.'; return; }
+    try { await accountAccess.enrollFaceId(); showLocalApp(); }
+    catch { message.textContent = 'No se pudo activar Face ID. Puedes intentarlo de nuevo u omitirlo.'; }
   });
   document.getElementById('authLocal').addEventListener('click', () => {
     form.reset();
