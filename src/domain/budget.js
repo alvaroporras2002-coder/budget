@@ -117,24 +117,20 @@ export function computeDistribution(state, period) {
   });
   const ordinaryBudget = Math.max(0, Math.round((availableVariable - allocatedGoals) * scale) / scale);
 
+  const autoWeights = Object.fromEntries(otherVariableItems.map(it => {
+    const lowFactor = effectiveLowMode && it.id === 'couple' ? 0.3 : 1;
+    const profileFactor = it.id === 'savings' && ['emergency', 'invest'].includes(state.profile.goal) ? 1.15
+      : it.id === 'couple' && state.profile.goal === 'debt' ? 0.8 : 1;
+    return [it.id, {
+      lowFactor, profileFactor,
+      effective: Math.max(1, Math.max(1, Number(it.weight) || 1) * lowFactor) * profileFactor
+    }];
+  }));
+  const wSum = Object.values(autoWeights).reduce((sum, entry) => sum + entry.effective, 0);
   if (otherVariableItems.length > 0 && ordinaryBudget > 0) {
-    const effW = {};
-    let wSum = 0;
-    otherVariableItems.forEach(it => {
-      let w = Math.max(1, Number(it.weight) || 1);
-      if (effectiveLowMode && it.id === 'couple') w = Math.max(1, w * 0.3);
-      if (state.profile.goal === 'emergency' || state.profile.goal === 'invest') {
-        if (it.id === 'savings') w *= 1.15;
-      } else if (state.profile.goal === 'debt') {
-        if (it.id === 'couple') w *= 0.8;
-      }
-      effW[it.id] = w;
-      wSum += w;
-    });
-
     let alloc = 0;
     otherVariableItems.forEach((it, idx) => {
-      const ratio = wSum > 0 ? effW[it.id] / wSum : (1 / otherVariableItems.length);
+      const ratio = wSum > 0 ? autoWeights[it.id].effective / wSum : (1 / otherVariableItems.length);
       normalizedShare[it.id] = ratio * 100;
       if (idx === otherVariableItems.length - 1) {
         amounts[it.id] = Math.max(0, ordinaryBudget - alloc);
@@ -145,10 +141,9 @@ export function computeDistribution(state, period) {
       }
     });
   } else {
-    const rawSum = otherVariableItems.reduce((s, it) => s + Math.max(1, Number(it.weight) || 1), 0);
     otherVariableItems.forEach(it => {
       amounts[it.id] = 0;
-      normalizedShare[it.id] = rawSum > 0 ? (Math.max(1, Number(it.weight) || 1) / rawSum) * 100 : 0;
+      normalizedShare[it.id] = wSum > 0 ? autoWeights[it.id].effective / wSum * 100 : 0;
     });
   }
 
@@ -214,7 +209,7 @@ export function computeDistribution(state, period) {
     totalFixedRequired, totalFixedMonthly, availableVariable,
     hasShortfall, fixedShortfall, unassignedSurplus,
     isLowPeriod, isHighPeriod, effectiveLowMode,
-    amounts, normalizedShare, segments,
+    amounts, normalizedShare, autoWeights, segments,
     monthlyBasics, monthlyActiveServices, activeServicesCount
   };
 }

@@ -3,7 +3,7 @@ import { getPayPeriod, monthlyShare } from './domain/calendar.js';
 import { activatePeriod, rememberPeriod, syncIncome } from './state/pay-periods.js';
 import { createCalendarControls } from './components/pay-calendar.js';
 import { createExpenseLog } from './components/expense-log.js';
-import { icon, iconChoices, savedIconName } from './components/icons.js';
+import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
 import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js';
 import { loadState, persistState } from './state/storage.js';
 import { computeDistribution as distribute } from './domain/budget.js';
@@ -236,8 +236,8 @@ function openItemSheet(type, id) {
   if (!obj) return;
 
   const ic = document.getElementById('sheetItemIcon');
-  ic.style.background = obj.meta.bgSoft;
-  ic.textContent = obj.meta.emoji;
+  ic.style.background = 'var(--fill-soft)';
+  ic.innerHTML = icon(type === 'core' ? envelopeIcons[id] : savedIconName(obj.meta.emoji));
   document.getElementById('sheetItemTitle').textContent = obj.meta.name;
   document.getElementById('sheetItemDesc').textContent = obj.meta.desc;
   document.getElementById('sheetDeleteServiceBtn').classList.toggle('hidden', !obj.canDelete);
@@ -265,9 +265,12 @@ function syncItemSheet() {
     `Se apartarán ${fmtMoney(reserve)} de este cobro según tu calendario.`;
 
   const dist = computeDistribution();
-  document.getElementById('sheetWeightSlider').value = Math.round(obj.data.weight);
-  document.getElementById('sheetWeightBadge').textContent =
-    `${(dist.normalizedShare[editingItemRef.id] || 0).toFixed(0)}% del remanente`;
+  const slider = document.getElementById('sheetWeightSlider');
+  const percent = Math.round(dist.normalizedShare[editingItemRef.id] || 0);
+  slider.value = percent;
+  slider.disabled = Object.keys(dist.autoWeights).length < 2;
+  slider.setAttribute('aria-valuetext', `${percent}% del remanente`);
+  document.getElementById('sheetWeightBadge').textContent = `${percent}% del remanente`;
   document.getElementById('sheetLivePreview').textContent = fmtMoney(dist.amounts[editingItemRef.id] || 0);
 }
 
@@ -873,7 +876,14 @@ function initEvents() {
     if (!editingItemRef) return;
     const obj = getItemObj(editingItemRef.type, editingItemRef.id);
     if (!obj) return;
-    obj.data.weight = parseInt(e.target.value, 10) || 1;
+    const { autoWeights } = computeDistribution();
+    const current = autoWeights[editingItemRef.id];
+    if (!current || Object.keys(autoWeights).length < 2) return;
+    const otherWeight = Object.entries(autoWeights).reduce((sum, [id, allocation]) =>
+      sum + (id === editingItemRef.id ? 0 : allocation.effective), 0);
+    const percent = Math.max(0, Math.min(99.99, Number(e.target.value)));
+    const effective = otherWeight * percent / (100 - percent);
+    obj.data.weight = Math.max(1, effective / current.profileFactor / current.lowFactor);
     saveState();
     syncItemSheet();
     renderActiveTab();

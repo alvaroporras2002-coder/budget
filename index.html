@@ -111,11 +111,11 @@
 
         <div id="sheetVariablePanel" class="hidden flex flex-col gap-10">
           <div class="flex items-center justify-between">
-            <label for="sheetWeightSlider" class="txt-sec" style="font-size:0.78125rem;font-weight:700;">Ajustar prioridad</label>
+            <label for="sheetWeightSlider" class="txt-sec" style="font-size:0.78125rem;font-weight:700;">Porcentaje del remanente</label>
             <span id="sheetWeightBadge" class="txt-blue" style="font-size:1rem;font-weight:800;"></span>
           </div>
-          <input id="sheetWeightSlider" type="range" class="ios-range" min="1" max="80" step="1" value="20" />
-          <p class="txt-sec" style="font-size:0.75rem;margin:0;">Al subir la prioridad de un sobre, recibe una porción mayor del dinero que queda después de los fijos.</p>
+          <input id="sheetWeightSlider" type="range" class="ios-range" min="0" max="100" step="1" value="20" />
+          <p class="txt-sec" style="font-size:0.75rem;margin:0;">Al ajustar el porcentaje, el resto se reparte entre los demás sobres automáticos.</p>
         </div>
 
         <div id="sheetUnusedPanel" class="hidden" style="padding:0.75rem 0.875rem;border-radius:0.875rem;background:var(--fill-soft);font-size:0.78125rem;color:var(--text-secondary);">
