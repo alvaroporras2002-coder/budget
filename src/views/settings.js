@@ -1,19 +1,36 @@
+import { icon } from '../components/icons.js';
+
+export const sections = {
+  profile: { label: 'Perfil', icon: 'person' },
+  calendar: { label: 'Calendario de cobros', icon: 'calendar' },
+  categories: { label: 'Categorías y deudas', icon: 'layers' },
+  appearance: { label: 'Apariencia', icon: 'appearance' },
+  data: { label: 'Datos', icon: 'data' }
+};
+
 export const markup = `
 <main id="view-settings" class="tab-view">
 
-  <!-- Perfil Completo + Escala de Letra + Moneda + Tema -->
-  <section class="glass-card p-16">
-    <div class="flex items-center justify-between gap-10">
-      <div class="min-w-0">
-        <p id="settingsProfileName" class="truncate" style="font-size:1rem;font-weight:900;margin:0;">Tu Perfil</p>
-        <p id="settingsProfileSub" class="txt-sec" style="font-size:0.75rem;margin:0.1875rem 0 0;"></p>
-      </div>
-      <button id="settingsCurrencyBtn" type="button" class="mini-pill-btn shrink-0" style="padding:0.42rem 0.75rem;font-size:0.78125rem;">
+  <div id="settingsMenu">
+    <button type="button" data-settings-section="profile" class="glass-card settings-profile">
+      <span class="profile-avatar">${icon('person')}</span>
+      <span><strong id="settingsProfileName">Tu perfil</strong><small id="settingsProfileCurrency">CRC · Colón costarricense</small></span>
+    </button>
+    <div class="glass-card row-list">
+      ${Object.entries(sections).map(([key, section]) => `
+        <button type="button" class="ledger-row settings-row" data-settings-section="${key}">
+          ${icon(section.icon)}<span>${section.label}</span>${icon('chevron')}
+        </button>
+      `).join('')}
+    </div>
+  </div>
+
+  <div class="settings-section" data-settings-panel="profile" hidden>
+    <section class="glass-card p-16">
+      <p id="settingsProfileSub" class="txt-sec"></p>
+      <button id="settingsCurrencyBtn" type="button" class="btn-secondary mb-10">
         <span id="settingsCurrencyLabel">₡ Colones</span>
       </button>
-    </div>
-
-    <div class="divider mt-12 mb-12"></div>
 
     <!-- Edición reactiva del perfil -->
     <div class="flex flex-col gap-10">
@@ -48,6 +65,17 @@ export const markup = `
         </div>
       </div>
 
+    </div>
+    </section>
+  </div>
+
+  <div class="settings-section" data-settings-panel="calendar" hidden>
+    <section class="glass-card p-16" id="settingsCalendarFields"></section>
+  </div>
+
+  <div class="settings-section" data-settings-panel="appearance" hidden>
+    <section class="glass-card p-16">
+      <div class="flex flex-col gap-10">
       <!-- Tamaño de letra adaptable (0.95 a 1.25) -->
       <div>
         <div class="flex items-center justify-between mb-6">
@@ -69,19 +97,21 @@ export const markup = `
     <div class="flex items-center justify-between gap-10">
       <div>
         <p style="font-size:0.9rem;font-weight:700;margin:0;">Modo oscuro</p>
-        <p class="txt-sec" style="font-size:0.75rem;margin:0.125rem 0 0;">Estética Liquid Glass nocturna</p>
       </div>
       <label class="ios-switch">
-        <input id="darkModeToggle" type="checkbox" />
+        <input id="darkModeToggle" type="checkbox" aria-label="Modo oscuro" />
         <span class="ios-switch-track"></span>
       </label>
     </div>
   </section>
 
+  </div>
+
+  <div class="settings-section" data-settings-panel="categories" hidden>
   <!-- Sección Dedicada: Añadir Otro Gasto Personalizado -->
   <section class="glass-card p-16">
     <div class="text-center mb-10">
-      <h2 style="font-size:1rem;font-weight:800;margin:0;">✨ Añadir Otro Gasto</h2>
+      <h2 style="font-size:1rem;font-weight:800;margin:0;">Añadir gasto personalizado</h2>
       <p class="txt-sec" style="font-size:0.75rem;margin:0.2rem 0 0;">Crea cualquier rubro con título, emoji y modo (Fijo, Auto o No uso)</p>
     </div>
 
@@ -143,25 +173,21 @@ export const markup = `
     <div id="settingsServicesList" class="flex flex-col gap-12"></div>
   </details>
 
-  <!-- Acciones rápidas: Vaciar a cero, Tour, Onboarding, Restaurar -->
-  <section class="glass-card p-16 flex flex-col gap-10">
+  <section class="glass-card p-16">
     <div class="flex items-center justify-between gap-8" style="padding:0.625rem 0.75rem;border-radius:0.875rem;background:var(--fill-soft);font-size:0.8125rem;">
       <span class="txt-sec" style="font-weight:600;">Compromisos fijos mensuales:</span>
       <span id="settingsFixedTotal" style="font-weight:900;font-size:0.9375rem;">₡0</span>
     </div>
 
-    <button id="clearAllToZeroBtn" type="button" class="btn-primary btn-red w-full">
-      Borrar datos
-    </button>
-
-
-    <button id="restartOnboardingBtn" type="button" class="btn-glass w-full">
-      Editar configuración inicial
-    </button>
-
-
   </section>
+  </div>
 
+  <div class="settings-section" data-settings-panel="data" hidden>
+    <section class="glass-card p-16 flex flex-col gap-10">
+      <button id="restartOnboardingBtn" type="button" class="btn-glass w-full">Editar configuración inicial</button>
+      <button id="clearAllToZeroBtn" type="button" class="btn-secondary txt-red w-full">Borrar datos</button>
+    </section>
+  </div>
 </main>
 `;
 
@@ -201,7 +227,7 @@ export function createView({ CORE_CATEGORIES, EMOJI_CHOICES, analyzeDebt, applyF
 
     const nm = state.profile.name.trim();
     const riskLabel = state.profile.risk === 'conservative' ? 'Conservador' : (state.profile.risk === 'aggressive' ? 'Crecimiento' : 'Moderado');
-    document.getElementById('settingsProfileName').textContent = nm ? `${nm}${state.profile.age ? ' · ' + state.profile.age + ' años' : ''}` : 'Tu Perfil';
+    document.getElementById('settingsProfileName').textContent = nm || 'Tu perfil';
     document.getElementById('settingsProfileSub').textContent = `Riesgo: ${riskLabel} · ${state.goals.length} metas · ${state.debts.length} deudas`;
 
     const dEl = document.getElementById('settingsDebtsList');

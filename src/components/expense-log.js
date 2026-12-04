@@ -3,17 +3,17 @@ import { expenseCategories, expensesForPeriod, normalizeExpense } from '../domai
 import { esc } from '../domain/format.js';
 
 export const expenseMarkup = `
-  <section class="glass-card p-16 expense-panel" aria-labelledby="expenseHeading">
+  <button type="button" class="btn-primary" id="addExpenseBtn">Registrar gasto</button>
+  <details class="glass-card p-16 expense-panel compact-section">
+    <summary>Gastos del período</summary>
     <div class="expense-heading">
       <div>
-        <h2 id="expenseHeading">Gastos del período</h2>
         <p class="txt-sec" id="expenseSummary"></p>
       </div>
-      <button type="button" class="btn-primary" id="addExpenseBtn">+ Gasto</button>
     </div>
     <p class="expense-balance" id="expenseBalance" hidden></p>
     <div id="expenseList"></div>
-  </section>
+  </details>
 
   <dialog class="product-dialog" id="expenseDialog" aria-labelledby="expenseDialogTitle">
     <form id="expenseForm" class="product-form">
@@ -135,7 +135,7 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
     showToast('Gasto eliminado');
   });
 
-  return function renderExpenseLog(dist) {
+  function renderExpenseLog(dist) {
     const { items, total, byCategory } = expensesForPeriod(state.expenses, dist.period);
     get('expenseSummary').textContent = total > 0 ? `${fmtMoney(total)} registrados` : 'Aún no has registrado gastos';
     const balance = get('expenseBalance');
@@ -154,4 +154,6 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
       : rows;
     return { total, byCategory };
   };
+
+  return { renderExpenseLog, openExpense };
 }

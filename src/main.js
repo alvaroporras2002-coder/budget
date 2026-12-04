@@ -3,6 +3,7 @@ import { monthlyShare } from './domain/calendar.js';
 import { activatePeriod, rememberPeriod } from './state/pay-periods.js';
 import { createCalendarControls } from './components/pay-calendar.js';
 import { createExpenseLog } from './components/expense-log.js';
+import { icon } from './components/icons.js';
 import { createFreshZeroState, CORE_CATEGORIES, EMOJI_CHOICES } from './state/defaults.js';
 import { loadState, persistState } from './state/storage.js';
 import { computeDistribution as distribute } from './domain/budget.js';
@@ -29,12 +30,17 @@ const getTotalSavedInHistory = () => savedInHistory(state);
 document.querySelector('.views-stage').innerHTML = [split, extras, goals, advice, history, settings]
   .map(view => view.markup).join('');
 
+const navIcons = { split: 'budget', extras: 'coins', goals: 'flag', history: 'clock', settings: 'settings' };
+document.querySelectorAll('.tab-btn').forEach(button => {
+  button.insertAdjacentHTML('afterbegin', icon(navIcons[button.dataset.tab]));
+});
+
 const renderCalendar = createCalendarControls({ state, getPeriod: () => activePayPeriod, changePeriod });
 const renderSplitView = split.createView({
   renderCalendar, renderExpenseLog: (...args) => renderExpenseLog(...args),
   analyzeDebt, computeDistribution, copyAmount, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI
 });
-const renderExpenseLog = createExpenseLog({
+const { renderExpenseLog, openExpense } = createExpenseLog({
   state, computeDistribution, fmtMoney, saveState, showToast, renderSplitView
 });
 const renderExtrasView = extras.createView({
@@ -47,7 +53,7 @@ const renderAdviceView = advice.createView({
   computeDistribution, computeMarketProjection, fmtInput, fmtMoney, parseNum, saveState, showToast, state
 });
 const renderHistoryView = history.createView({
-  esc, fmtMoney, getTotalSavedInHistory, openConfirm, saveState, showToast, state
+  esc, fmtMoney, getTotalSavedInHistory, openConfirm, openExpenseFromHistory, saveState, showToast, state
 });
 const { renderSettingsView, renderInlineEmojiPicker } = settings.createView({
   CORE_CATEGORIES, EMOJI_CHOICES, analyzeDebt, applyFontScale, computeDistribution, esc, fmtMoney, openDebtSheet, openItemSheet, saveState, setSegmentedIndex, state, syncCurrencyUI
@@ -175,22 +181,18 @@ function applyFontScale() {
 function applyTheme() {
   document.documentElement.classList.toggle('dark', state.darkMode);
   document.getElementById('darkModeToggle').checked = state.darkMode;
-  document.getElementById('theme-color-meta').setAttribute('content', state.darkMode ? '#101a16' : '#f4f5ef');
-
-  document.getElementById('themeIcon').innerHTML = state.darkMode
-    ? '<path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>'
-    : '<path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>';
+  document.getElementById('theme-color-meta').setAttribute('content', state.darkMode ? '#101a16' : '#f4f4ec');
 }
 
 function syncCurrencyUI() {
   const sym = getSym();
-  document.getElementById('headerCurrencySymbol').textContent = sym;
-  document.getElementById('headerCurrencyCode').textContent = state.currency;
   document.getElementById('salaryCurrencyPrefix').textContent = sym;
   document.getElementById('extraCurrencyPrefix').textContent = sym;
   document.getElementById('sheetCurrSym').textContent = sym;
   document.getElementById('debtCurrSym').textContent = sym;
-  document.getElementById('settingsCurrencyLabel').textContent = state.currency === 'USD' ? '$ Dólares' : '₡ Colones';
+  const currencyLabel = state.currency === 'USD' ? 'USD · Dólar estadounidense' : 'CRC · Colón costarricense';
+  document.getElementById('settingsCurrencyLabel').textContent = currencyLabel;
+  document.getElementById('settingsProfileCurrency').textContent = currencyLabel;
 
 }
 
@@ -402,8 +404,11 @@ function switchTab(tabName, focusHeading = false) {
   state.activeTab = tabName;
   state.prevTabIndex = nextIdx;
 
+  setSettingsSection('', false);
+  document.getElementById('openNewGoalBtn').hidden = tabName !== 'goals';
+
   const titles = {
-    split: 'Mi presupuesto',
+    split: 'Presupuesto',
     extras: 'Ingresos extra',
     goals: 'Metas',
     advice: 'Resumen',
@@ -412,8 +417,6 @@ function switchTab(tabName, focusHeading = false) {
   };
   document.getElementById('headerTitle').textContent = titles[tabName] || 'Mi Salario';
   const navTab = tabName === 'advice' ? 'split' : tabName;
-  const navIndex = ['split', 'extras', 'goals', 'history', 'settings'].indexOf(navTab);
-  document.getElementById('tabbarIndicator').style.transform = `translateX(${navIndex * 100}%)`;
 
   document.querySelectorAll('.tab-btn').forEach(btn => {
     const isActive = btn.dataset.tab === navTab;
@@ -435,6 +438,37 @@ function switchTab(tabName, focusHeading = false) {
   if (focusHeading) document.getElementById('headerTitle').focus({ preventScroll: true });
 }
 
+function setSettingsSection(section, focusHeading = true) {
+  const back = document.getElementById('settingsBackBtn');
+  back.hidden = !section;
+  document.getElementById('settingsMenu').hidden = Boolean(section);
+  document.querySelectorAll('[data-settings-panel]').forEach(panel => {
+    panel.hidden = panel.dataset.settingsPanel !== section;
+  });
+
+  const calendarTarget = section === 'calendar' ? 'settingsCalendarFields' : 'budgetCalendarFields';
+  const fields = document.querySelector('.calendar-fields');
+  const target = document.getElementById(calendarTarget);
+  if (fields.parentElement !== target) target.append(fields);
+
+  if (state.activeTab === 'settings') {
+    const heading = document.getElementById('headerTitle');
+    heading.textContent = settings.sections[section]?.label || 'Ajustes';
+    if (focusHeading) {
+      window.scrollTo({ top: 0 });
+      heading.focus({ preventScroll: true });
+    }
+  }
+}
+
+function openExpenseFromHistory(expense) {
+  if (expense.date < activePayPeriod.start || expense.date > activePayPeriod.end) {
+    changePeriod({ date: expense.date });
+  }
+  switchTab('split', true);
+  openExpense(null, expense);
+}
+
 /* ----------------------------------------------------------------------
    16. INICIALIZACIÓN DE EVENTOS REACTIVOS
    ---------------------------------------------------------------------- */
@@ -453,17 +487,17 @@ function initEvents() {
     });
   });
 
-  document.getElementById('headerThemeBtn').addEventListener('click', () => {
-    state.darkMode = !state.darkMode;
-    applyTheme();
-    saveState();
+  document.querySelectorAll('[data-settings-section]').forEach(button => {
+    button.addEventListener('click', () => setSettingsSection(button.dataset.settingsSection));
   });
+  document.getElementById('settingsBackBtn').addEventListener('click', () => setSettingsSection(''));
+  document.getElementById('openNewGoalBtn').addEventListener('click', () => openGoalSheet(null));
+
   document.getElementById('darkModeToggle').addEventListener('change', e => {
     state.darkMode = e.target.checked;
     applyTheme();
     saveState();
   });
-  document.getElementById('headerCurrencyBtn').addEventListener('click', openCurrencySheet);
   document.getElementById('settingsCurrencyBtn').addEventListener('click', openCurrencySheet);
 
   // Perfil reactivo en Ajustes
@@ -512,6 +546,15 @@ function initEvents() {
 
   // Salario reactivo
   const salIn = document.getElementById('salaryInput');
+  const incomeEditor = document.getElementById('incomeEditor');
+  const editIncomeBtn = document.getElementById('editIncomeBtn');
+  editIncomeBtn.addEventListener('click', () => {
+    incomeEditor.open = true;
+    salIn.focus();
+  });
+  incomeEditor.addEventListener('toggle', () => {
+    editIncomeBtn.setAttribute('aria-expanded', String(incomeEditor.open));
+  });
   salIn.addEventListener('input', e => {
     const v = parseNum(e.target.value);
     setSalary(v);
@@ -549,10 +592,8 @@ function initEvents() {
 
   document.getElementById('quickAddCustomBtn').addEventListener('click', () => {
     switchTab('settings');
-    setTimeout(() => {
-      const el = document.getElementById('inlineCustomTitle');
-      if (el) el.focus();
-    }, 350);
+    setSettingsSection('categories', false);
+    document.getElementById('inlineCustomTitle').focus();
   });
 
   // Guardar en Historial
@@ -597,12 +638,13 @@ function initEvents() {
   document.getElementById('extraConceptInput').addEventListener('input', e => {
     state.extraDraft.concept = e.target.value;
     saveState();
+    renderExtrasView();
   });
   document.querySelectorAll('.extra-chip').forEach(c => {
     c.addEventListener('click', () => {
       state.extraDraft.concept = c.dataset.concept;
-      document.getElementById('extraConceptInput').value = c.dataset.concept;
       saveState();
+      renderExtrasView();
     });
   });
   document.querySelectorAll('#extraStrategyControl .segmented-btn').forEach(b => {
@@ -622,7 +664,7 @@ function initEvents() {
     };
     clearExtraDraft();
     saveState();
-    showToast('Extra conectado a Dividir ✓');
+    showToast('Extra conectado al presupuesto ✓');
     switchTab('split');
   });
   document.getElementById('saveExtraHistoryBtn').addEventListener('click', () => {
