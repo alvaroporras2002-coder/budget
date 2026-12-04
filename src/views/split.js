@@ -1,3 +1,4 @@
+import { envelopeIcons, icon } from '../components/icons.js';
 import { monthlyShare } from '../domain/calendar.js';
 import { calendarMarkup } from '../components/pay-calendar.js';
 import { expenseMarkup } from '../components/expense-log.js';
@@ -7,8 +8,31 @@ export const markup = `
 
   ${calendarMarkup}
 
-  <!-- Tarjeta Principal: Ingreso desde cero -->
-  <section class="glass-card p-18 text-center income-card">
+  <section class="balance-hero" aria-label="Saldo del período">
+    <p>Disponible hasta el próximo cobro</p>
+    <strong id="availableBudgetAmount">₡0</strong>
+  </section>
+
+  <section class="budget-totals" aria-label="Movimientos del período">
+    <button type="button" id="editIncomeBtn" aria-controls="incomeEditor" aria-expanded="false" aria-label="Editar ingreso recibido">
+      <span>Recibido</span><strong id="receivedBudgetAmount">₡0</strong>
+    </button>
+    <div><span>Comprometido</span><strong id="committedBudgetAmount">₡0</strong></div>
+    <div><span>Gastado</span><strong id="spentBudgetAmount">₡0</strong></div>
+  </section>
+
+  <section id="variableAlert" class="hidden glass-card p-14"></section>
+
+  <div class="section-row">
+    <h2>Tus sobres</h2>
+    <button id="quickAddCustomBtn" type="button" class="text-control">+ Categoría</button>
+  </div>
+  <section id="envelopesList" class="flex flex-col gap-10"></section>
+
+  ${expenseMarkup}
+
+  <details id="incomeEditor" class="glass-card p-16 compact-section">
+    <summary>Registrar o editar ingreso</summary>
     <label for="salaryInput" class="txt-sec" style="font-size:0.8125rem;font-weight:700;display:block;">
       Ingreso neto del período
     </label>
@@ -43,7 +67,10 @@ export const markup = `
         Quitar
       </button>
     </div>
-  </section>
+  </details>
+
+  <details class="glass-card p-16 compact-section">
+    <summary>Detalle del reparto</summary>
 
   <!-- Resumen centrado en 3 columnas: Fijo | Auto % | Ahorro -->
   <section class="grid-3 budget-summary" aria-label="Reparto previsto">
@@ -61,13 +88,6 @@ export const markup = `
     </div>
   </section>
 
-  <!-- Alerta Inteligente (Déficit) -->
-  <section id="variableAlert" class="hidden glass-card p-14"></section>
-
-  ${expenseMarkup}
-
-  <details class="glass-card p-16 compact-section">
-    <summary>Detalle del reparto</summary>
     <div class="flex items-center justify-between gap-8 mb-6">
 
       <span id="doneCounterText" class="txt-blue" style="font-size:0.75rem;font-weight:800;">0 sobres listos</span>
@@ -87,15 +107,6 @@ export const markup = `
 
   <!-- Tarjeta Consolidada de Deudas con interés, plazo y simulación -->
   <section id="debtsCardContainer"></section>
-
-  <!-- Encabezado de Sobres Activos -->
-  <div class="flex items-center justify-between gap-8" style="padding:0.125rem 0.25rem 0;">
-    <h2 class="section-heading">Tus sobres activos</h2>
-    <button id="quickAddCustomBtn" type="button" class="mini-pill-btn">+ Categoría</button>
-  </div>
-
-  <!-- Lista de Sobres Activos -->
-  <section id="envelopesList" class="flex flex-col gap-10"></section>
 
   <!-- Acordeón de rubros en "No uso" -->
   <section id="unusedSection" class="hidden glass-card p-14">
@@ -135,6 +146,18 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
     syncCurrencyUI();
     renderCalendar(dist.period);
     const expenses = renderExpenseLog(dist);
+
+    // A fixed expense already recorded belongs to spending instead of the outstanding reserve.
+    const remainingFixed = dist.fixedItems.filter(item => item.id !== 'savings')
+      .reduce((sum, item) => sum + Math.max(0, dist.amounts[item.id] - (expenses.byCategory[item.id] || 0)),
+        Math.max(0, dist.totalDebtsPeriod - (expenses.byCategory.debts || 0)));
+    const committed = remainingFixed + dist.savings;
+    const available = dist.totalIncome - committed - expenses.total;
+    document.getElementById('receivedBudgetAmount').textContent = fmtMoney(dist.totalIncome);
+    document.getElementById('committedBudgetAmount').textContent = fmtMoney(committed);
+    document.getElementById('spentBudgetAmount').textContent = fmtMoney(expenses.total);
+    document.getElementById('availableBudgetAmount').textContent = fmtMoney(available);
+
 
     const pIdx = state.period === 'monthly' ? 0 : (state.period === 'biweekly' ? 1 : 2);
     setSegmentedIndex(document.getElementById('periodControl'), pIdx);
@@ -200,6 +223,7 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
     renderDebtsCard(dist, expenses.byCategory.debts || 0);
 
     const listEl = document.getElementById('envelopesList');
+    const expanded = new Set([...listEl.querySelectorAll('details[open]')].map(card => card.dataset.cardKey));
     if (dist.activeItems.length === 0) {
       listEl.innerHTML = `<div class="glass-card p-18 text-center txt-sec" style="font-size:0.8125rem;">Todos tus gastos están en "No uso". Activa alguno abajo.</div>`;
     } else {
@@ -233,35 +257,35 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
           `;
         }
 
+        const pct = amt ? Math.round(spent / amt * 100) : 0;
+        const progressValue = Math.min(100, Math.max(0, pct));
+        const isSavings = it.id === 'savings';
+        const categoryIcon = it.type === 'core' ? icon(envelopeIcons[it.id]) : esc(it.emoji);
         return `
-          <article class="glass-card envelope-card p-14 ${isDone ? 'is-done' : ''}" data-card-key="${it.id}">
-            <div class="flex items-center gap-10">
-              <button type="button" class="check-circle ${isDone ? 'checked' : ''}" data-check="${it.id}" aria-pressed="${isDone}" aria-label="Marcar ${esc(it.name)}">
-                ${isDone ? '<svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
-              </button>
-
-              <div class="icon-box" style="background:${it.bgSoft};">${it.emoji}</div>
-
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-6 flex-wrap">
-                  <h3 class="truncate" style="font-size:0.90625rem;font-weight:800;margin:0;">${esc(it.name)}</h3>
-                  ${pillHtml}
-                </div>
-                <p class="txt-sec truncate" style="font-size:0.71875rem;margin:0.125rem 0 0;">${esc(it.desc)}</p>
+          <details class="glass-card envelope-card ${isDone ? 'is-done' : ''}" data-card-key="${esc(it.id)}" ${expanded.has(it.id) ? 'open' : ''}>
+            <summary class="envelope-summary">
+              <span class="envelope-icon">${categoryIcon}</span>
+              <span class="envelope-label">
+                <strong class="envelope-name">${esc(it.name)} ${isDone ? icon('check') : ''}</strong>
+                ${isSavings
+                  ? `<span class="envelope-numbers"><span>${fmtMoney(amt)} previsto</span></span>`
+                  : `<span class="envelope-numbers"><span>${fmtMoney(spent)} de ${fmtMoney(amt)}</span><span>${pct} %</span></span>
+                     <progress class="money-progress ${remaining < 0 ? 'over-budget' : ''}" max="100" value="${progressValue}" aria-label="Presupuesto usado en ${esc(it.name)}"></progress>`}
+              </span>
+            </summary>
+            <div class="envelope-actions">
+              <p class="txt-sec">${esc(it.desc)}</p>
+              <div class="flex items-center gap-8 flex-wrap">
+                <button type="button" class="check-circle ${isDone ? 'checked' : ''}" data-check="${esc(it.id)}" aria-pressed="${isDone}" aria-label="Marcar ${esc(it.name)}">
+                  ${isDone ? icon('check') : ''}
+                </button>
+                ${pillHtml}
+                <button type="button" class="mini-pill-btn copy-btn" data-copy="${amt}">Copiar</button>
+                ${isSavings ? '' : `<button class="text-control" type="button" data-expense-category="${esc(it.id)}" aria-label="Registrar gasto en ${esc(it.name)}">+ Gasto</button>`}
               </div>
-
-              <div class="text-right shrink-0">
-                <p class="amount-text" style="font-size:1.03125rem;font-weight:900;margin:0;letter-spacing:-0.02em;">${fmtMoney(amt)}</p>
-                <button type="button" class="mini-pill-btn copy-btn mt-4" data-copy="${amt}">Copiar</button>
-              </div>
+              ${isSavings ? splitSub : `<p class="${remaining < 0 ? 'txt-red' : 'txt-sec'}">${remaining < 0 ? 'Excedente de gasto' : 'Disponible'} <strong>${fmtMoney(Math.abs(remaining))}</strong></p>`}
             </div>
-            ${it.id === 'savings' ? splitSub : `
-              <div class="envelope-spending">
-                <span>Gastado <strong>${fmtMoney(spent)}</strong></span>
-                <span class="${remaining < 0 ? 'txt-red' : ''}">${remaining < 0 ? 'Excedente de gasto' : 'Disponible'} <strong>${fmtMoney(Math.abs(remaining))}</strong></span>
-                <button class="text-control" type="button" data-expense-category="${it.id}" aria-label="Registrar gasto en ${esc(it.name)}">+ Gasto</button>
-              </div>`}
-          </article>
+          </details>
         `;
       }).join('');
     }
