@@ -227,7 +227,7 @@ function applyWallpaper() {
   let screen = state.activeTab;
   if (!authScreen.hidden) screen = authScreen.dataset.mode;
   else if (screen === 'settings' && !appearance.hidden) screen = 'appearance';
-  const path = wallpaperPath(state.colorTheme, state.darkMode, state.wallpaper, screen);
+  const path = new URL(wallpaperPath(state.colorTheme, state.darkMode, state.wallpaper, screen), document.baseURI).href;
   document.documentElement.style.setProperty('--wallpaper-image', `url("${path}")`);
 }
 
