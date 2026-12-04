@@ -307,10 +307,16 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
     document.querySelectorAll('.set-mode-btn').forEach(b => {
       b.addEventListener('click', () => {
         const { type, id, mode } = b.dataset;
-        if (type === 'core') state.core[id].mode = mode;
+        if (type === 'core') {
+          state.core[id].mode = mode;
+          if (mode !== 'variable') state.core[id].lockedPercent = null;
+        }
         else {
           const s = state.services.find(x => x.id === id);
-          if (s) s.mode = mode;
+          if (s) {
+            s.mode = mode;
+            if (mode !== 'variable') s.lockedPercent = null;
+          }
         }
         saveState();
         renderSettingsView();
