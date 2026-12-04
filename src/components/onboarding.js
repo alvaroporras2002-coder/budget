@@ -1,8 +1,8 @@
-import { commitmentDate, paymentCadences, paymentDetails, weightForShare } from '../domain/commitments.js';
+import { commitmentDate, paymentCadences, paymentDetails } from '../domain/commitments.js';
 import { icon, savedIconName } from './icons.js';
 import { getPayPeriod, normalizeSchedule } from '../domain/calendar.js';
 import { computeDistribution } from '../domain/budget.js';
-import { fmtMoney } from '../domain/format.js';
+import { fmtMoney, parseNum } from '../domain/format.js';
 import { syncIncome } from '../state/pay-periods.js';
 import { CORE_CATEGORIES } from '../state/defaults.js';
 
@@ -51,6 +51,15 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       debtDueDay: commitmentDate(state.debts.find(item => item.active) || {}),
       goalName: '', goalTarget: '', goalSaved: '', goalMonths: 12
     };
+    const { normalizedShare } = previewDistribution();
+    Object.entries(draft.core).forEach(([id, item]) => {
+      if (item.mode !== "variable") return;
+      item.weight = Math.max(1, Math.min(100, Math.round(normalizedShare[id] ?? item.weight)));
+    });
+    draft.commitments.forEach(item => {
+      if (item.mode !== "variable") return;
+      item.weight = Math.max(1, Math.min(100, Math.round(normalizedShare[item.id] ?? item.weight)));
+    });
     stage = stageName;
     step = 0;
     startedWithGuide = stageName === 'guide';
@@ -110,7 +119,9 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   function setupPage() {
     const field = (label, id, value, type = 'number', constraints = '') =>
       `<label>${label}<input class="input-box" name="${id}" type="${type}" value="${esc(String(value ?? ''))}" ${constraints} /></label>`;
-    const money = (label, id, value) => field(label, id, value, 'number', `min="0" step="${draft.currency === 'USD' ? '0.01' : '1'}" inputmode="decimal"`);
+    const money = (label, id, value) => field(label, id,
+      value === '' || value == null ? '' : Number(value).toLocaleString('en-US', { maximumFractionDigits: 2 }),
+      'text', `data-money inputmode="${draft.currency === 'USD' ? 'decimal' : 'numeric'}"`);
     const options = (label, id, current, values, disabled = false) =>
       `<label>${label}<select class="input-box" name="${id}" ${disabled ? 'disabled' : ''}>${Object.entries(values).map(([key, value]) =>
         `<option value="${key}" ${String(current) === key ? 'selected' : ''}>${value}</option>`).join('')}</select></label>`;
@@ -130,25 +141,24 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       ];
     }
     if (step === 1) {
-      const dist = previewDistribution();
       const fixed = (key, item) =>
         money('Monto fijo', key + '.paymentAmount', item.paymentAmount ?? item.fixedAmount ?? '') +
         options('Frecuencia de pago', key + '.paymentCadence', item.paymentCadence || 'monthly', paymentCadences) +
         field('Fecha de pago (opcional)', key + '.paymentDate', commitmentDate(item), 'date', 'min="1900-02-01" max="9998-11-30"');
       const envelope = (name, key, item, id) => {
-        const percent = Math.round(dist.normalizedShare[id] || 0);
+        const percent = item.weight;
         return `<fieldset class="ob-category"><legend>${name}</legend>
           ${options('Tipo de sobre', key + '.mode', item.mode, modes)}
           ${item.mode === 'fixed' ? fixed(key, item) : item.mode === 'variable'
-            ? `<label>Porcentaje del remanente <output data-share-for="${esc(id)}">${percent}%</output>
-                <input class="ios-range" type="range" min="0" max="100" step="1"
-                  data-share="${esc(id)}" name="${key}.weight" value="${percent}" ${Object.keys(dist.autoWeights).length < 2 ? 'disabled' : ''} />
+            ? `<label>Porcentaje deseado <output data-share-for="${esc(id)}">${percent}%</output>
+                <input class="ios-range" type="range" min="1" max="100" step="1"
+                  data-share="${esc(id)}" name="${key}.weight" value="${percent}" />
               </label>` : ''}
         </fieldset>`;
       };
       return [
         'Configura tus sobres',
-        'Los fijos se apartan primero. Si el mes es más corto, la fecha mensual se ajusta al último día. En Automático, mueve la barra para elegir qué porcentaje del remanente recibe el sobre. Los demás se ajustan para repartir el resto. No uso desactiva el sobre.',
+        'Los fijos se apartan primero. Si el mes es más corto, la fecha mensual se ajusta al último día. En Automático, mueve la barra para elegir qué porcentaje del remanente recibe el sobre. Cada barra se ajusta por separado. Si los porcentajes no suman 100 %, se usan como proporciones al calcular el reparto. No uso desactiva el sobre.',
         CORE_CATEGORIES.map(category => envelope(esc(category.name), 'core.' + category.key, draft.core[category.key], category.key)).join('') +
         draft.commitments.map((item, index) => {
           const key = 'commitments.' + index;
@@ -182,7 +192,8 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
        <ul class="ob-demo">${rows.map(([name, value]) => `<li><span>${esc(name)}</span><strong>${value}</strong></li>`).join('')}</ul>`];
   }
 
-  function render() {
+  function render(fieldName) {
+    const previousScroll = content.scrollTop;
     content.querySelector('video')?.pause?.();
     const inGuide = stage === 'guide';
     const setupSteps = 4;
@@ -199,7 +210,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     const [title, copy, body] = isBugy ? [
       scene.title, '', `<video class="ob-bugy-video" autoplay loop muted playsinline preload="auto"
         disablepictureinpicture disableremoteplayback aria-label="Bugy, la mascota de Mi Salario">
-        <source src="./assets/bugy-intro.mp4?v=2" type="video/mp4" />
+        <source src="./assets/bugy-intro.mp4?v=3" type="video/mp4" />
       </video><p class="ob-bugy-mission txt-sec">${scene.copy}</p>`
     ] : inGuide ? [
       scene.title, scene.copy, `
@@ -225,41 +236,58 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     if (inGuide && step === 3) {
       content.insertAdjacentHTML('beforeend', '<button type="button" class="btn-secondary" data-try-goal aria-pressed="false">Probar con otro aporte</button>');
     }
-    content.scrollTop = 0;
-    content.querySelector('h2').focus();
+    if (fieldName) {
+      [...content.querySelectorAll('[name]')].find(el => el.name === fieldName)?.focus({ preventScroll: true });
+      content.scrollTop = previousScroll;
+    } else {
+      content.scrollTop = 0;
+      content.querySelector('h2').focus({ preventScroll: true });
+    }
   }
 
-  content.addEventListener('input', event => {
-    const { name, value, checked } = event.target;
+  function updateField(event) {
+    const field = event.target;
+    const { name, value, checked } = field;
     if (!name) return;
+    const discrete = field.tagName === 'SELECT' || field.type === 'checkbox';
+    if (discrete !== (event.type === 'change')) return;
     const parts = name.split('.');
     const key = parts.pop();
     const target = parts.reduce((item, part) => item[part], draft);
-    const id = event.target.dataset.share;
+    const id = field.dataset.share;
     if (id) {
-      const weight = weightForShare(previewDistribution().autoWeights, id, value);
-      if (weight === null) return;
-      target.weight = weight;
-      const { normalizedShare } = previewDistribution();
-      content.querySelectorAll('[data-share]').forEach(input => {
-        const percent = Math.round(normalizedShare[input.dataset.share] || 0);
-        input.value = percent;
-        input.setAttribute('aria-valuetext', percent + '%');
-      });
-      content.querySelectorAll('[data-share-for]').forEach(output => {
-        output.textContent = Math.round(normalizedShare[output.dataset.shareFor] || 0) + '%';
-      });
+      target.weight = Number(value);
+      field.setAttribute('aria-valuetext', value + '%');
+      const output = field.parentElement.querySelector('output');
+      output.textContent = value + '%';
+      return;
+    }
+    if (field.hasAttribute('data-money')) {
+      const amount = parseNum(value, draft.currency);
+      const valid = !value.trim() || amount > 0 || /^[0.,]+$/.test(value);
+      field.setCustomValidity?.(valid ? '' : 'Ingresa un monto válido.');
+      if (!valid) return;
+      target[key] = value ? amount : '';
+      const decimals = draft.currency === 'USD' ? value.match(/\.([0-9]{0,2})$/) : null;
+      const count = decimals?.[1].length || 0;
+      if (value) {
+        const cursor = field.selectionStart ?? value.length;
+        const digitsAfter = value.slice(cursor).replace(/\D/g, '').length;
+        field.value = amount.toLocaleString('en-US', { minimumFractionDigits: count, maximumFractionDigits: 2 })
+          + (decimals && decimals[1] === '' ? '.' : '');
+        let next = field.value.length;
+        let remaining = digitsAfter;
+        while (next > 0 && remaining > 0) if (/\d/.test(field.value[--next])) remaining--;
+        field.setSelectionRange?.(next, next);
+      }
       return;
     }
     target[key] = name === 'hasDebt' ? checked : name === 'schedule.monthlyDay' ? Number(value) : value;
-    if (name === 'period' && draft.period !== state.period && state.onboardingDone) {
-      draft.salary = state.incomeByFrequency[draft.period] ?? '';
-    }
-    if (name === 'period' || name === 'hasDebt' || name === 'schedule.fortnightMode' || key === 'mode') {
-      render();
-      [...content.querySelectorAll('[name]')].find(el => el.name === name)?.focus();
-    }
-  });
+    if (name === 'period' && state.onboardingDone) draft.salary = state.incomeByFrequency[draft.period] ?? '';
+    if (name === 'period' || name === 'hasDebt' || name === 'schedule.fortnightMode' || key === 'mode') render(name);
+  }
+  content.addEventListener('input', updateField);
+  content.addEventListener('change', updateField);
 
   content.addEventListener('click', event => {
     const demo = event.target.closest('[data-try-goal]');
@@ -279,8 +307,8 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     }
     if (!event.target.closest('[data-add-commitment]')) return;
     draft.commitments.push({ id: 'srv_' + uid(), name: '', emoji: 'wallet', color: '#5856D6', mode: 'fixed', fixedAmount: 0, weight: 4, custom: true });
-    render();
-    content.querySelector(`[name="commitments.${draft.commitments.length - 1}.name"]`)?.focus();
+    render(`commitments.${draft.commitments.length - 1}.name`);
+    document.activeElement?.scrollIntoView?.({ block: 'nearest' });
   });
   content.addEventListener('submit', event => { event.preventDefault(); next.click(); });
 
