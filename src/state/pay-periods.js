@@ -57,21 +57,34 @@ export function syncIncome(state) {
 
 export function activatePeriod(state, date = state.selectedPeriodDate || todayDate()) {
   const period = getPayPeriod(state.period, state.paySchedule, date);
+  const today = todayDate();
+  const isCurrent = period.key === getPayPeriod(state.period, state.paySchedule, today).key;
   if (!state.incomeSource) {
-    const known = state.incomeByFrequency[state.period] ?? state.salary;
-    if (known > 0) state.incomeSource = { frequency: state.period, amount: known };
+    const ordered = [state.period, ...frequencies.filter(frequency => frequency !== state.period)];
+    for (const frequency of ordered) {
+      const currentKey = getPayPeriod(frequency, state.paySchedule, today).key;
+      const currentDraft = state.periodDrafts[currentKey]?.salary;
+      const activeSalary = state.activePeriodKey === currentKey
+        || (!state.activePeriodKey && frequency === state.period && isCurrent) ? state.salary : 0;
+      const known = [activeSalary, state.incomeByFrequency[frequency], currentDraft]
+        .find(value => Number.isFinite(value) && value > 0);
+      if (known !== undefined) {
+        state.incomeSource = { frequency, amount: known };
+        break;
+      }
+    }
   }
   syncIncome(state);
   const draft = state.periodDrafts[period.key];
   if (state.activePeriodKey && state.activePeriodKey !== period.key) {
     const recorded = state.history.find(entry => entry.periodKey === period.key);
-    const preserveDraft = state.selectedPeriodDate || recorded;
+    const preserveDraft = !isCurrent || recorded;
     state.salary = (preserveDraft ? draft?.salary ?? recorded?.income : undefined)
       ?? state.incomeByFrequency[state.period] ?? 0;
     state.checkedKeys = draft ? { ...draft.checkedKeys } : {};
     state.connectedExtra = draft?.connectedExtra ? { ...draft.connectedExtra } : null;
   }
-  if (!state.selectedPeriodDate && state.incomeSource && !state.history.some(entry => entry.periodKey === period.key)) {
+  if (isCurrent && state.incomeSource && !state.history.some(entry => entry.periodKey === period.key)) {
     state.salary = state.incomeByFrequency[state.period];
   }
   if (state.incomeByFrequency[state.period] == null) state.incomeByFrequency[state.period] = state.salary;
