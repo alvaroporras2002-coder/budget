@@ -7,7 +7,7 @@ import { syncIncome } from '../state/pay-periods.js';
 import { CORE_CATEGORIES } from '../state/defaults.js';
 
 const guide = [
-  { title: 'Conoce a Bugy', icon: 'savings', copy: 'La misión de Mi Salario es ayudarte a organizar cada cobro: separar lo que debes pagar, repartir lo que queda y ahorrar para lo que te importa.', rows: [] },
+  { title: 'Conoce a Bugy', icon: 'savings', copy: 'La misión de MONI es ayudarte a organizar cada cobro: separar lo que debes pagar, repartir lo que queda y ahorrar para lo que te importa.', rows: [] },
   { title: 'Tu presupuesto por cobro', icon: 'budget', copy: 'Primero apartas los fijos. Los sobres automáticos reparten lo que queda. Cambia la frecuencia para ver el ingreso previsto equivalente.', rows: [['Ingreso quincenal', '₡240.000'], ['Fijos por cobro', '₡90.000'], ['Para tus sobres', '₡150.000'], ['Ingreso mensual previsto', '₡480.000']] },
   { title: 'Reparte un ingreso extra', icon: 'coins', copy: 'Al guardar un extra, el reparto elegido pasa a Presupuesto. Con Manual decides cuánto recibe cada sobre.', rows: [['Bono recibido', '₡30.000'], ['Carro', '+₡20.000'], ['Salidas', '+₡10.000']] },
   { title: 'Ahorra para una meta', icon: 'flag', copy: 'Cada meta pendiente tiene su propio sobre. Cuando hay otros sobres automáticos, las metas comparten hasta el 15 % del remanente después de los fijos. La proyección usa tu aporte regular.', rows: [['Carro · saldo pendiente', '₡540.000'], ['Aporte mensual estimado', '₡45.000'], ['Proyección', '12 meses']] },
@@ -223,7 +223,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     const isBugy = inGuide && step === 0;
     const [title, copy, body] = isBugy ? [
       scene.title, '', `<video class="ob-bugy-video" autoplay loop playsinline preload="auto"
-        disablepictureinpicture disableremoteplayback aria-label="Bugy, la mascota de Mi Salario">
+        disablepictureinpicture disableremoteplayback aria-label="Bugy, la mascota de MONI">
         <source src="./assets/bugy-intro.mp4?v=5" type="video/mp4" />
       </video><button type="button" class="btn-secondary ob-bugy-sound" hidden>Activar sonido</button><p class="ob-bugy-mission txt-sec">${scene.copy}</p>`
     ] : inGuide ? [

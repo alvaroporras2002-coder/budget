@@ -620,3 +620,35 @@ html.dark .product-dialog::backdrop { background: #000b; }
   .ob-fields :is(input, select):focus-visible { outline-offset: -2px; box-shadow: none; }
   .onboarding-card .wt-badge { background: transparent; border-color: transparent; padding-inline: 0; }
 }
+
+.moni-access {
+  min-height: 100dvh;
+  display: grid;
+  align-items: center;
+  padding: max(1.2rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1.2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: var(--bg-base);
+}
+.moni-access-card {
+  width: min(100%, 27rem);
+  margin-inline: auto;
+  padding: clamp(1.15rem, 6vw, 2rem);
+  border: 1px solid var(--glass-border);
+  border-radius: 1.5rem;
+  background: var(--glass-bg-strong);
+  color: var(--text-primary);
+  display: grid;
+  gap: .85rem;
+}
+.moni-brand { text-align: center; margin-bottom: .25rem; }
+.moni-brand img { display: block; margin-inline: auto; border-radius: 1.35rem; }
+.moni-brand h1 { margin: .35rem 0 0; font-size: 2.65rem; letter-spacing: -.07em; }
+.moni-brand p, #authStatus { margin: 0; color: var(--text-secondary); }
+.moni-auth-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; background: var(--fill-soft); padding: .25rem; border-radius: .75rem; }
+.moni-auth-tabs button { min-height: 44px; border: 0; border-radius: .6rem; background: transparent; color: inherit; cursor: pointer; font-weight: 700; }
+.moni-auth-tabs button[aria-pressed="true"] { background: var(--fill-med); color: var(--ios-blue); }
+.moni-auth-form { display: grid; gap: .45rem; }
+.moni-auth-form h2 { margin: 0 0 .2rem; font-size: 1.15rem; }
+.moni-auth-form label { font-weight: 650; }
+.moni-auth-form input { margin-bottom: .3rem; }
+#authStatus { font-size: .85rem; }

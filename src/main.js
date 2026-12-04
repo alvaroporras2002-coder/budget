@@ -7,7 +7,7 @@ import { createCalendarControls } from './components/pay-calendar.js';
 import { createExpenseLog } from './components/expense-log.js';
 import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
 import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js';
-import { loadState, persistState } from './state/storage.js';
+import { eraseLocalData, loadState, persistState, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js';
 import { computeDistribution as distribute } from './domain/budget.js';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
@@ -130,14 +130,13 @@ let inlineCustomMode = 'fixed';
 let pendingConfirmFn = null;
 
 function wipeEverythingToZero() {
-  Object.assign(state, createFreshZeroState(state));
-  state.onboardingDone = true;
-  activePayPeriod = activatePeriod(state);
-  saveState();
-  applyFontScale();
-  applyTheme();
-  switchTab('split');
-  showToast('Datos y gastos borrados');
+  try {
+    eraseLocalData();
+  } catch {
+    showToast('No se pudieron borrar los datos locales');
+    return;
+  }
+  window.location.reload();
 }
 
 let toastTimer = null;
@@ -475,7 +474,7 @@ function switchTab(tabName, focusHeading = false) {
     history: 'Historial',
     settings: 'Ajustes'
   };
-  document.getElementById('headerTitle').textContent = titles[tabName] || 'Mi Salario';
+  document.getElementById('headerTitle').textContent = titles[tabName] || 'MONI';
   const navTab = tabName === 'advice' ? 'split' : tabName;
 
   document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -904,7 +903,7 @@ function initEvents() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   document.getElementById('exportBackupBtn').addEventListener('click', () => {
-    if (saveState()) download(localStorage.getItem('mi_salario_zero_v1'), 'application/json', 'mi-salario-respaldo.json');
+    if (saveState()) download(localStorage.getItem(STORAGE_KEY), 'application/json', 'moni-respaldo.json');
   });
   document.getElementById('exportPaymentCalendarBtn').addEventListener('click', () => {
     const items = [
@@ -913,7 +912,7 @@ function initEvents() {
     ];
     const calendar = paymentCalendar(items);
     if (!calendar) { showToast('Configura una fecha de pago para exportar recordatorios'); return; }
-    download(calendar, 'text/calendar;charset=utf-8', 'mi-salario-pagos.ics');
+    download(calendar, 'text/calendar;charset=utf-8', 'moni-pagos.ics');
   });
   const backupFile = document.getElementById('restoreBackupFile');
   document.getElementById('restoreBackupBtn').addEventListener('click', () => backupFile.click());
@@ -940,14 +939,14 @@ function initEvents() {
         showToast('Respaldo restaurado');
       });
     } catch {
-      showToast('El archivo no es un respaldo válido de Mi Salario');
+      showToast('El archivo no es un respaldo válido de MONI');
     }
   });
   document.getElementById('clearAllToZeroBtn').addEventListener('click', () => {
     openConfirm(
-      '¿Vaciar todo a cero (0)?',
-      'Se borrarán salario, deudas, metas, historial, extras y todos los gastos para empezar en 0.',
-      'Vaciar a 0',
+      '¿Borrar todos los datos de MONI?',
+      'Esto elimina de este navegador ingresos, sobres, deudas, metas, historial, gastos, preferencias y el progreso de la guía. Volverás a la pantalla inicial.',
+      'Borrar todo',
       wipeEverythingToZero
     );
   });
@@ -1137,6 +1136,44 @@ applyTheme();
 initEvents();
 renderSplitView();
 
-if (!state.onboardingDone) {
-  setTimeout(() => openOnboarding(), 180);
+function showLocalApp() {
+  document.getElementById('authScreen').hidden = true;
+  document.querySelector('.app-shell').hidden = false;
+  if (!state.onboardingDone) openOnboarding();
 }
+
+function initAccess() {
+  const form = document.getElementById('authForm');
+  const password = document.getElementById('authPassword');
+  const status = document.getElementById('authStatus');
+  const tabs = document.querySelectorAll('[data-auth-mode]');
+  tabs.forEach(tab => tab.addEventListener('click', () => {
+    const signup = tab.dataset.authMode === 'signup';
+    tabs.forEach(button => button.setAttribute('aria-pressed', String(button === tab)));
+    const label = signup ? 'Crear cuenta' : 'Iniciar sesión';
+    document.getElementById('authTitle').textContent = label;
+    document.getElementById('authSubmit').textContent = label;
+    password.autocomplete = signup ? 'new-password' : 'current-password';
+    password.value = '';
+  }));
+  const pending = () => {
+    password.value = '';
+    status.textContent = 'El acceso con cuenta aún no está conectado. Puedes continuar sin cuenta.';
+  };
+  form.addEventListener('submit', event => { event.preventDefault(); pending(); });
+  document.getElementById('authGoogle').addEventListener('click', pending);
+  document.getElementById('authLocal').addEventListener('click', () => {
+    form.reset();
+    try { sessionStorage.setItem(LOCAL_ACCESS_KEY, '1'); } catch { /* Se puede entrar sin persistir la sesión. */ }
+    showLocalApp();
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === STORAGE_KEY && event.newValue === null) {
+      try { sessionStorage.removeItem(LOCAL_ACCESS_KEY); } catch { /* La sesión no está disponible. */ }
+      window.location.reload();
+    }
+  });
+  try { if (sessionStorage.getItem(LOCAL_ACCESS_KEY) === '1') showLocalApp(); } catch { /* Mostrar acceso inicial. */ }
+}
+
+initAccess();
