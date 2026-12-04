@@ -47,6 +47,7 @@ export function createFreshZeroState(previous) {
     salary: 0,
     fontScale: previous ? previous.fontScale : 1,
     lowMonthMode: false,
+    colorTheme: previous?.colorTheme || 'forest',
     darkMode: previous ? previous.darkMode : false,
     debtsExpanded: false,
     unusedExpanded: false,

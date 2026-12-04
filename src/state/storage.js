@@ -24,6 +24,7 @@ export function loadState(state) {
     state.fontScale = [0.95, 1, 1.12, 1.25].includes(Number(p.fontScale)) ? Number(p.fontScale) : 1;
     state.lowMonthMode = Boolean(p.lowMonthMode);
     state.darkMode = Boolean(p.darkMode);
+    state.colorTheme = ['forest', 'burgundy', 'terracotta', 'navy'].includes(p.colorTheme) ? p.colorTheme : 'forest';
     state.checkedKeys = p.checkedKeys && typeof p.checkedKeys === 'object' ? p.checkedKeys : {};
     state.onboardingDone = Boolean(p.onboardingDone);
     state.history = Array.isArray(p.history) ? p.history : [];
@@ -146,6 +147,7 @@ export function persistState(state) {
       fontScale: state.fontScale,
       lowMonthMode: state.lowMonthMode,
       darkMode: state.darkMode,
+      colorTheme: state.colorTheme,
       checkedKeys: state.checkedKeys,
       profile: state.profile,
       debtSim: state.debtSim,
