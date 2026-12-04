@@ -17,6 +17,7 @@ const paths = {
   appearance: '<circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/>',
   data: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5m-16 5c0 1.7 3.6 3 8 3s8-1.3 8-3m-16 4.5c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   chevron: '<path d="m9 5 7 7-7 7"/>',
+  edit: '<path d="m14.5 5.5 4 4M4 20l4-.8L20 7.2a2.8 2.8 0 0 0-4-4L4.8 16z"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   savings: '<path d="M4 14a6 6 0 0 1 3-8l1-3 4 2h3l3-2v4l3 3v5h-2l-1 4h-3l-1-2H9l-1 2H5l-1-5H2v-3h2m13-1h.01M9 8h4"/>'
 };

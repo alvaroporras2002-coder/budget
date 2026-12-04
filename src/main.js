@@ -547,13 +547,34 @@ function initEvents() {
   // Salario reactivo
   const salIn = document.getElementById('salaryInput');
   const incomeEditor = document.getElementById('incomeEditor');
-  const editIncomeBtn = document.getElementById('editIncomeBtn');
-  editIncomeBtn.addEventListener('click', () => {
-    incomeEditor.open = true;
-    salIn.focus();
+  const incomeTriggers = [
+    document.getElementById('editAvailableBtn'),
+    document.getElementById('editIncomeBtn')
+  ];
+  let incomeOpener = null;
+  incomeTriggers.forEach(button => {
+    button.addEventListener('click', () => {
+      incomeOpener = button;
+      incomeEditor.open = true;
+      salIn.focus();
+      salIn.select();
+    });
   });
   incomeEditor.addEventListener('toggle', () => {
-    editIncomeBtn.setAttribute('aria-expanded', String(incomeEditor.open));
+    incomeTriggers.forEach(button => {
+      button.setAttribute('aria-expanded', String(incomeEditor.open));
+    });
+    if (!incomeEditor.open) incomeOpener = null;
+  });
+  const closeIncomeEditor = () => {
+    incomeEditor.open = false;
+    (incomeOpener || document.getElementById('incomeEditorLabel')).focus();
+  };
+  document.getElementById('closeIncomeEditorBtn').addEventListener('click', closeIncomeEditor);
+  salIn.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    closeIncomeEditor();
   });
   salIn.addEventListener('input', e => {
     const v = parseNum(e.target.value);
