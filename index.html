@@ -50,6 +50,17 @@
         <input class="input-box" id="authEmail" type="email" autocomplete="email" required />
         <label for="authPassword">Contraseña</label>
         <input class="input-box" id="authPassword" type="password" autocomplete="current-password" required />
+        <div id="authPasswordRules" hidden>
+          <p>La contraseña debe tener:</p>
+          <ul class="moni-password-rules">
+            <li>Mínimo 16 caracteres.</li>
+            <li>Al menos una mayúscula, una minúscula y un número.</li>
+            <li>Al menos un símbolo, como !, @, # o %.</li>
+            <li>Sin espacios ni caracteres de control.</li>
+          </ul>
+          <label for="authConfirmPassword">Confirma tu contraseña</label>
+          <input class="input-box" id="authConfirmPassword" type="password" autocomplete="new-password" disabled />
+        </div>
         <button id="authSubmit" type="submit" class="btn-primary">Iniciar sesión</button>
       </form>
       <div class="moni-auth-divider"><span>O continúa con</span></div>
@@ -70,6 +81,13 @@
       </button>
       <p id="authStatus" class="txt-sec" role="status">El acceso con cuenta estará disponible cuando conectemos Firebase.</p>
       <button id="authLocal" type="button" class="btn-glass w-full">Continuar sin cuenta</button>
+    </section>
+    <section class="moni-access-card" id="faceIdEnrollment" hidden aria-labelledby="faceIdEnrollmentTitle">
+      <h2 id="faceIdEnrollmentTitle" tabindex="-1">¿Quieres activar Face ID?</h2>
+      <p>Ya tienes una cuenta. Configura Face ID para entrar más rápido la próxima vez.</p>
+      <p id="faceIdEnrollmentStatus" class="txt-sec" role="status"></p>
+      <button id="faceIdEnroll" type="button" class="btn-primary">Activar Face ID</button>
+      <button id="faceIdSkip" type="button" class="btn-secondary">Omitir por ahora</button>
     </section>
   </main>
 
