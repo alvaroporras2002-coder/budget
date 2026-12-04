@@ -88,17 +88,30 @@ function setSalary(amount) {
   }
 }
 
-function configureIncome({ currency, period, salary }) {
-  state.currency = currency;
+function applySetup(setup) {
+  const previous = { ...state };
+  const previousPeriod = activePayPeriod;
+  state.periodDrafts = Object.assign(Object.create(null), state.periodDrafts);
+  state.incomeByFrequency = { ...state.incomeByFrequency };
   rememberPeriod(state);
-  state.period = period;
-  state.selectedPeriodDate = '';
+  Object.assign(state, setup, {
+    selectedPeriodDate: '',
+    incomeSource: { frequency: setup.period, amount: setup.salary },
+    onboardingDone: true
+  });
   activePayPeriod = activatePeriod(state);
-  setSalary(Math.max(0, salary || 0));
+  setSalary(setup.salary);
+  if (!saveState()) {
+    Object.assign(state, previous);
+    activePayPeriod = previousPeriod;
+    return false;
+  }
+  switchTab('split');
+  return true;
 }
 
-const { openOnboarding } = createOnboarding({
-  state, setBodyLocked, parseNum, fmtInput, esc, setSegmentedIndex, configureIncome, saveState, renderActiveTab
+const { openOnboarding, openGuide } = createOnboarding({
+  state, setBodyLocked, esc, applySetup
 });
 
 const TABS_ORDER = ['split', 'extras', 'goals', 'advice', 'history', 'settings'];
@@ -828,6 +841,7 @@ function initEvents() {
   });
 
   document.getElementById('settingsAddDebtBtn').addEventListener('click', () => openDebtSheet(null));
+  document.getElementById('openAppGuideBtn').addEventListener('click', openGuide);
   document.getElementById('restartOnboardingBtn').addEventListener('click', openOnboarding);
 
   document.getElementById('exportBackupBtn').addEventListener('click', () => {

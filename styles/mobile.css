@@ -499,3 +499,30 @@ html.dark .product-dialog::backdrop { background: #000b; }
 @media (prefers-reduced-motion: reduce) {
   .envelope-confetti { display: none; }
 }
+
+.onboarding-card { max-height: min(90dvh, 48rem); }
+.ob-step-body { min-height: 0; overflow-y: auto; }
+.ob-intro { padding-block: .9rem .5rem; text-align: center; }
+.ob-intro h2 { margin: .45rem 0; font-size: 1.35rem; }
+.ob-intro p { margin: .4rem 0; }
+.ob-demo { display: grid; gap: .5rem; padding: 0; list-style: none; }
+.ob-demo li {
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem;
+  padding: .7rem; border: 1px solid var(--glass-border); border-radius: .6rem;
+  background: var(--fill-soft);
+}
+.ob-demo li strong { color: var(--ios-blue); }
+.ob-demo-animated li { animation: ob-demo-in .38s ease-out both; animation-delay: calc(var(--step) * 170ms); }
+@keyframes ob-demo-in {
+  from { opacity: 0; transform: translateY(.55rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ob-fields, .ob-category { display: grid; gap: .65rem; }
+.ob-fields label { display: block; font-weight: 650; }
+.ob-fields label .input-box { margin-top: .25rem; }
+.ob-fields .ob-inline { display: flex; align-items: center; gap: .5rem; }
+.ob-category { border: 1px solid var(--glass-border); border-radius: .6rem; padding: .55rem; min-width: 0; }
+.ob-category legend { padding-inline: .25rem; }
+@media (prefers-reduced-motion: reduce) {
+  .ob-demo-animated li { animation: none; }
+}

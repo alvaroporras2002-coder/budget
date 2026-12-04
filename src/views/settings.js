@@ -22,6 +22,9 @@ export const markup = `
           ${icon(section.icon)}<span>${section.label}</span>${icon('chevron')}
         </button>
       `).join('')}
+      <button id="openAppGuideBtn" type="button" class="ledger-row settings-row">
+        ${icon('book')}<span>Cómo funciona</span>${icon('chevron')}
+      </button>
     </div>
   </div>
 
