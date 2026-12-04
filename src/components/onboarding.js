@@ -7,6 +7,7 @@ import { syncIncome } from '../state/pay-periods.js';
 import { CORE_CATEGORIES } from '../state/defaults.js';
 
 const guide = [
+  { title: 'Conoce a Bugy', icon: 'savings', copy: 'La misión de Mi Salario es ayudarte a organizar cada cobro: separar lo que debes pagar, repartir lo que queda y ahorrar para lo que te importa.', rows: [] },
   { title: 'Tu presupuesto por cobro', icon: 'budget', copy: 'Primero apartas los fijos. Los sobres automáticos reparten lo que queda. Cambia la frecuencia para ver el ingreso previsto equivalente.', rows: [['Ingreso quincenal', '₡240.000'], ['Fijos por cobro', '₡90.000'], ['Para tus sobres', '₡150.000'], ['Ingreso mensual previsto', '₡480.000']] },
   { title: 'Reparte un ingreso extra', icon: 'coins', copy: 'Al guardar un extra, el reparto elegido pasa a Presupuesto. Con Manual decides cuánto recibe cada sobre.', rows: [['Bono recibido', '₡30.000'], ['Carro', '+₡20.000'], ['Salidas', '+₡10.000']] },
   { title: 'Ahorra para una meta', icon: 'flag', copy: 'Cada meta pendiente tiene su propio sobre. Cuando hay otros sobres automáticos, las metas comparten hasta el 15 % del remanente después de los fijos. La proyección usa tu aporte regular.', rows: [['Carro · saldo pendiente', '₡540.000'], ['Aporte mensual estimado', '₡45.000'], ['Proyección', '12 meses']] },
@@ -15,6 +16,7 @@ const guide = [
 ];
 
 const sceneIcons = [
+  [],
   ['wallet', 'layers', 'budget'],
   ['coins', 'layers', 'flag'],
   ['flag', 'savings', 'car'],
@@ -34,11 +36,11 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   let draft;
   let stage;
   let step;
-  let replay;
+  let startedWithGuide;
   let opener;
   const shell = document.querySelector('.app-shell');
 
-  function open(stageName, guideOnly = false) {
+  function open(stageName) {
     draft = {
       currency: state.currency, period: state.period, salary: state.incomeByFrequency[state.period] ?? state.salary,
       schedule: { ...state.paySchedule },
@@ -51,7 +53,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     };
     stage = stageName;
     step = 0;
-    replay = guideOnly;
+    startedWithGuide = stageName === 'guide';
     opener = document.activeElement;
     setBodyLocked(true);
     if (shell && !shell.contains(modal)) shell.inert = true;
@@ -60,6 +62,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   }
 
   function close() {
+    content.querySelector('video')?.pause?.();
     modal.classList.remove('open');
     setBodyLocked(false);
     if (shell && !shell.contains(modal)) shell.inert = false;
@@ -180,32 +183,46 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   }
 
   function render() {
+    content.querySelector('video')?.pause?.();
     const inGuide = stage === 'guide';
-    const totalSteps = inGuide ? guide.length : 4;
-    document.getElementById('obStepCounter').textContent = `${inGuide ? 'Guía' : 'Configuración'} · ${step + 1} de ${totalSteps}`;
-    document.getElementById('obProgressFill').style.width = `${(step + 1) * 100 / totalSteps}%`;
-    back.classList.toggle('hidden', step === 0);
-    skip.hidden = !inGuide && !state.onboardingDone;
-    skip.textContent = inGuide ? (replay ? 'Cerrar' : 'Ir a configurar') : 'Cancelar';
-    next.textContent = step === totalSteps - 1 ? (inGuide ? (replay ? 'Listo' : 'Configurar mi presupuesto') : 'Empezar a usar la app') : 'Siguiente';
-    const scene = guide[step];
-    const [title, copy, body] = inGuide ? [
+    const setupSteps = 4;
+    const totalSteps = setupSteps + (startedWithGuide ? guide.length : 0);
+    const position = step + 1 + (!inGuide && startedWithGuide ? guide.length : 0);
+    document.getElementById('obStepCounter').textContent = `Paso ${position} de ${totalSteps}`;
+    document.getElementById('obProgressFill').style.width = `${position * 100 / totalSteps}%`;
+    back.classList.toggle('hidden', position === 1);
+    skip.hidden = !state.onboardingDone;
+    skip.textContent = 'Cerrar';
+    next.textContent = !inGuide && step === setupSteps - 1 ? 'Empezar a usar la app' : 'Siguiente';
+    const scene = guide[inGuide ? step : step + 1];
+    const isBugy = inGuide && step === 0;
+    const [title, copy, body] = isBugy ? [
+      scene.title, '', `<video class="ob-bugy-video" autoplay loop muted playsinline preload="auto"
+        disablepictureinpicture disableremoteplayback aria-label="Bugy, la mascota de Mi Salario">
+        <source src="./assets/bugy-intro.mp4" type="video/mp4" />
+      </video><p class="ob-bugy-mission txt-sec">${scene.copy}</p>`
+    ] : inGuide ? [
       scene.title, scene.copy, `
       <div class="ob-scene" aria-hidden="true">
         ${sceneIcons[step].map((name, index) =>
           `<span class="ob-scene-node" style="--step:${index}">${icon(name)}</span>`).join('')}
       </div>
-      <ul class="ob-demo ob-demo-animated" ${step === 2 ? 'aria-live="polite"' : ''}>${scene.rows.map(([label, value], idx) =>
+      <ul class="ob-demo ob-demo-animated" ${step === 3 ? 'aria-live="polite"' : ''}>${scene.rows.map(([label, value], idx) =>
         `<li style="--step:${idx}"><span>${label}</span><strong>${value}</strong></li>`).join('')}</ul>`
     ] : setupPage();
     content.innerHTML = `
       <div class="ob-intro">
-        ${icon(scene.icon)}
+        ${isBugy ? '' : icon(scene.icon)}
         <h2 tabindex="-1">${title}</h2>
-        <p class="txt-sec">${copy}</p>
+        ${copy ? `<p class="txt-sec">${copy}</p>` : ''}
       </div>
       ${inGuide ? body : `<form id="obSetupForm" class="ob-fields">${body}<p id="obError" class="txt-red" role="alert" hidden></p></form>`}`;
-    if (inGuide && step === 2) {
+    const video = content.querySelector('video');
+    if (video) {
+      video.muted = true;
+      video.play?.()?.catch(() => {});
+    }
+    if (inGuide && step === 3) {
       content.insertAdjacentHTML('beforeend', '<button type="button" class="btn-secondary" data-try-goal aria-pressed="false">Probar con otro aporte</button>');
     }
     content.scrollTop = 0;
@@ -304,22 +321,25 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
         }
         return;
       }
-    } else if (step === 4) {
-      if (replay) close();
-      else { stage = 'setup'; step = 0; render(); }
+    } else if (step === guide.length - 1) {
+      stage = 'setup'; step = 0; render();
       return;
     }
     step++;
     render();
   });
-  back.addEventListener('click', () => { if (step > 0) { step--; render(); } });
-  skip.addEventListener('click', () => {
-    if (stage === 'guide' && !replay) { stage = 'setup'; step = 0; render(); }
-    else close();
+  back.addEventListener('click', () => {
+    if (step > 0) step--;
+    else if (stage === 'setup' && startedWithGuide) {
+      stage = 'guide';
+      step = guide.length - 1;
+    } else return;
+    render();
   });
+  skip.addEventListener('click', () => { if (state.onboardingDone) close(); });
 
   return {
     openOnboarding: () => open(state.onboardingDone ? 'setup' : 'guide'),
-    openGuide: () => open('guide', true)
+    openGuide: () => open('guide')
   };
 }
