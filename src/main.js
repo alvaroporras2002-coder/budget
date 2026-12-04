@@ -1,5 +1,5 @@
 import { createOnboarding } from './components/onboarding.js';
-import { monthlyShare } from './domain/calendar.js';
+import { getPayPeriod, monthlyShare } from './domain/calendar.js';
 import { activatePeriod, rememberPeriod, syncIncome } from './state/pay-periods.js';
 import { createCalendarControls } from './components/pay-calendar.js';
 import { createExpenseLog } from './components/expense-log.js';
@@ -82,7 +82,7 @@ function changePeriod({ date = '', frequency = state.period, schedule } = {}) {
 
 function setSalary(amount) {
   state.salary = amount;
-  if (!state.selectedPeriodDate) {
+  if (activePayPeriod.key === getPayPeriod(state.period, state.paySchedule).key) {
     state.incomeSource = { frequency: state.period, amount };
     syncIncome(state);
   }
