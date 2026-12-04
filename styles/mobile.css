@@ -473,3 +473,29 @@ html.dark .product-dialog::backdrop { background: #000b; }
 @media (prefers-reduced-motion: reduce) {
   .tab-view.anim-fade { animation: none; }
 }
+
+.envelope-confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.envelope-confetti span {
+  position: absolute;
+  top: -12px;
+  left: var(--left);
+  width: 7px;
+  height: 11px;
+  border-radius: 2px;
+  animation: envelope-confetti-fall 1.15s var(--delay) ease-in both;
+}
+
+@keyframes envelope-confetti-fall {
+  to { transform: translate(var(--drift), 92vh) rotate(520deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .envelope-confetti { display: none; }
+}

@@ -497,9 +497,8 @@ function toggleEnvelopePayment(dist, key) {
   const oldChecks = state.checkedKeys;
   const history = oldHistory.filter(entry =>
     entry.kind !== 'envelopePayment' || entry.paymentPeriodKey !== periodKey || entry.envelopeId !== key);
-  if (!checked) {
-    const amount = dist.amounts[key] || 0;
-    if (amount <= 0) { showToast('Este sobre no tiene un monto asignado'); return; }
+  const amount = dist.amounts[key] || 0;
+  if (!checked && amount > 0) {
     const envelope = dist.allItems.find(item => item.id === key);
     history.unshift({
       id: 'envelope_' + periodKey + '_' + key, kind: 'envelopePayment',
@@ -514,12 +513,26 @@ function toggleEnvelopePayment(dist, key) {
     state.checkedKeys = oldChecks;
     return;
   }
-  if (!checked) {
-    document.querySelector('#view-history [data-filter="salary"]').click();
-    switchTab('history', true);
-  } else {
-    renderSplitView();
+  renderSplitView();
+  if (!checked) celebrateEnvelope();
+}
+
+function celebrateEnvelope() {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const confetti = document.createElement('div');
+  confetti.className = 'envelope-confetti';
+  confetti.setAttribute('aria-hidden', 'true');
+  const colors = ['var(--ios-blue)', '#e9a23b', '#e67491', '#8ecbbc', '#92b9f2'];
+  for (let i = 0; i < 32; i++) {
+    const piece = document.createElement('span');
+    piece.style.setProperty('--left', `${Math.random() * 100}%`);
+    piece.style.setProperty('--drift', `${Math.random() * 160 - 80}px`);
+    piece.style.setProperty('--delay', `${Math.random() * 250}ms`);
+    piece.style.backgroundColor = colors[i % colors.length];
+    confetti.appendChild(piece);
   }
+  document.body.appendChild(confetti);
+  setTimeout(() => confetti.remove(), 1500);
 }
 
 function clearExtraDraft() {
