@@ -263,8 +263,6 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
           `;
         }
 
-        const pct = amt ? Math.round(spent / amt * 100) : 0;
-        const progressValue = Math.min(100, Math.max(0, pct));
         const isSavings = it.id === 'savings';
         const categoryIcon = it.type === 'core' ? icon(envelopeIcons[it.id]) : icon(savedIconName(it.emoji));
         return `
@@ -275,8 +273,7 @@ export function createView({ analyzeDebt, computeDistribution, copyAmount, esc, 
                 <strong class="envelope-name">${esc(it.name)} ${isDone ? icon('check') : ''}</strong>
                 ${isSavings
                   ? `<span class="envelope-numbers"><span>${fmtMoney(amt)} previsto</span></span>`
-                  : `<span class="envelope-numbers"><span>${fmtMoney(spent)} de ${fmtMoney(amt)}</span><span>${pct} %</span></span>
-                     <progress class="money-progress ${remaining < 0 ? 'over-budget' : ''}" max="100" value="${progressValue}" aria-label="Presupuesto usado en ${esc(it.name)}"></progress>`}
+                  : `<span class="envelope-numbers"><span>${fmtMoney(spent)} de ${fmtMoney(amt)}</span></span>`}
               </span>
             </summary>
             <div class="envelope-actions">
