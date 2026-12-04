@@ -8,7 +8,7 @@ import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js';
 import { loadState, persistState } from './state/storage.js';
 import { computeDistribution as distribute } from './domain/budget.js';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
-import { computeExtraPlan as planExtra } from './domain/extras.js';
+import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { computeMarketProjection as marketProjection, getTotalSavedInHistory as savedInHistory } from './domain/insights.js';
 import { esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js';
 import * as split from './views/split.js';
@@ -39,14 +39,14 @@ document.querySelectorAll('.tab-btn').forEach(button => {
 
 const renderCalendar = createCalendarControls({ state, getPeriod: () => activePayPeriod, changePeriod });
 const renderSplitView = split.createView({
-  renderCalendar, renderExpenseLog: (...args) => renderExpenseLog(...args),
-  analyzeDebt, computeDistribution, copyAmount, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI
+  renderCalendar, toggleEnvelopePayment,
+  analyzeDebt, computeDistribution, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI
 });
-const { renderExpenseLog, openExpense } = createExpenseLog({
+const { openExpense } = createExpenseLog({
   state, computeDistribution, fmtMoney, saveState, showToast, renderSplitView
 });
 const renderExtrasView = extras.createView({
-  computeDistribution, computeExtraPlan, copyAmount, esc, fmtInput, fmtMoney, saveState, setSegmentedIndex, state
+  computeDistribution, computeExtraPlan, allocateExtra: dist => allocateExtraIncome(state, dist), copyAmount, esc, fmtInput, fmtMoney, saveState, setSegmentedIndex, state
 });
 const renderGoalsView = goals.createView({
   esc, fmtInput, fmtMoney, openGoalSheet, parseNum, saveState, showToast, state
@@ -381,6 +381,7 @@ function applyCurrencyChange(convertAmounts) {
     });
     state.services.forEach(s => { s.fixedAmount = conv(s.fixedAmount); });
     state.extraDraft.amount = conv(state.extraDraft.amount);
+    if (state.extraDraft.manual) Object.keys(state.extraDraft.manual).forEach(key => { state.extraDraft.manual[key] = conv(state.extraDraft.manual[key]); });
     state.debtSim.extraMonthly = conv(state.debtSim.extraMonthly);
     state.marketSim.monthlyContrib = conv(state.marketSim.monthlyContrib);
     state.marketSim.initialSum = conv(state.marketSim.initialSum);
@@ -389,7 +390,8 @@ function applyCurrencyChange(convertAmounts) {
       h.income = conv(h.income);
       if (h.savingsAmount) h.savingsAmount = conv(h.savingsAmount);
       if (h.amounts) Object.keys(h.amounts).forEach(k => { h.amounts[k] = conv(h.amounts[k]); });
-      if (Array.isArray(h.buckets)) h.buckets.forEach(b => { b.amount = conv(b.amount); });
+      if (Array.isArray(h.allocations)) h.allocations.forEach(a => { a.amount = conv(a.amount); });
+      if (Array.isArray(h.buckets) && h.buckets !== h.allocations) h.buckets.forEach(b => { b.amount = conv(b.amount); });
     });
   }
 
@@ -488,8 +490,40 @@ function openExpenseFromHistory(expense) {
 /* ----------------------------------------------------------------------
    16. INICIALIZACIÓN DE EVENTOS REACTIVOS
    ---------------------------------------------------------------------- */
+function toggleEnvelopePayment(dist, key) {
+  const checked = Boolean(state.checkedKeys[key]);
+  const periodKey = dist.period.key;
+  const oldHistory = state.history;
+  const oldChecks = state.checkedKeys;
+  const history = oldHistory.filter(entry =>
+    entry.kind !== 'envelopePayment' || entry.paymentPeriodKey !== periodKey || entry.envelopeId !== key);
+  if (!checked) {
+    const amount = dist.amounts[key] || 0;
+    if (amount <= 0) { showToast('Este sobre no tiene un monto asignado'); return; }
+    const envelope = dist.allItems.find(item => item.id === key);
+    history.unshift({
+      id: 'envelope_' + periodKey + '_' + key, kind: 'envelopePayment',
+      date: new Date().toISOString(), paymentPeriodKey: periodKey, envelopeId: key,
+      income: amount, concept: envelope?.name || 'Deudas'
+    });
+  }
+  state.checkedKeys = { ...oldChecks, [key]: !checked };
+  state.history = history;
+  if (!saveState()) {
+    state.history = oldHistory;
+    state.checkedKeys = oldChecks;
+    return;
+  }
+  if (!checked) {
+    document.querySelector('#view-history [data-filter="salary"]').click();
+    switchTab('history', true);
+  } else {
+    renderSplitView();
+  }
+}
+
 function clearExtraDraft() {
-  Object.assign(state.extraDraft, { amount: 0, concept: '', checkedBuckets: {} });
+  Object.assign(state.extraDraft, { amount: 0, concept: '', checkedBuckets: {}, manual: {} });
   document.getElementById('extraAmountInput').value = '';
   document.getElementById('extraConceptInput').value = '';
 }
@@ -631,8 +665,12 @@ function initEvents() {
   });
 
   document.getElementById('resetChecksBtn').addEventListener('click', () => {
+    const previous = state.history;
+    const checks = state.checkedKeys;
     state.checkedKeys = {};
-    saveState();
+    state.history = previous.filter(entry =>
+      entry.kind !== 'envelopePayment' || entry.paymentPeriodKey !== activePayPeriod.key);
+    if (!saveState()) { state.history = previous; state.checkedKeys = checks; return; }
     renderSplitView();
     showToast('Transferencias desmarcadas');
   });
@@ -709,46 +747,27 @@ function initEvents() {
       renderExtrasView();
     });
   });
-  document.getElementById('connectExtraToSplitBtn').addEventListener('click', () => {
-    if (state.extraDraft.amount <= 0) { showToast('Ingresa un monto extra mayor a 0'); return; }
-    const plan = computeExtraPlan(computeDistribution());
-    const prior = state.connectedExtra;
-    const concept = (state.extraDraft.concept || 'Ingreso extra').trim();
-    state.connectedExtra = {
-      amount: (prior?.amount || 0) + state.extraDraft.amount,
-      concept: prior ? 'Ingresos extra del período' : concept
-    };
-    state.history.unshift({
-      id: 'ext_' + Date.now(), kind: 'extra', date: new Date().toISOString(),
-      income: state.extraDraft.amount, concept, buckets: plan.buckets,
-      savingsAmount: 0, connected: true, extraPeriodKey: activePayPeriod.key
-    });
-    const draft = { ...state.extraDraft };
-    Object.assign(state.extraDraft, { amount: 0, concept: '', checkedBuckets: {} });
-    if (!saveState()) { state.connectedExtra = prior; state.history.shift(); Object.assign(state.extraDraft, draft); return; }
-    clearExtraDraft();
-    showToast('Extra conectado al presupuesto ✓');
-    switchTab('split');
-  });
   document.getElementById('saveExtraHistoryBtn').addEventListener('click', () => {
     if (state.extraDraft.amount <= 0) { showToast('Ingresa un monto extra mayor a 0'); return; }
     const dist = computeDistribution();
-    const plan = computeExtraPlan(dist);
+    const { allocations, remaining } = allocateExtraIncome(state, dist);
+    if (remaining !== 0 || (state.extraDraft.strategy === 'manual' &&
+        [...document.querySelectorAll('#extraManualInputs input')].some(field => !field.validity.valid))) {
+      showToast('Asigna el monto completo del extra entre tus sobres');
+      return;
+    }
     state.history.unshift({
-      id: 'ext_' + Date.now(),
-      kind: 'extra',
-      date: new Date().toISOString(),
-      income: state.extraDraft.amount,
-      concept: (state.extraDraft.concept || 'Extra').trim(),
-      savingsAmount: plan.savingsPortion,
-      buckets: plan.buckets
+      id: 'ext_' + (globalThis.crypto?.randomUUID?.() || Date.now()), kind: 'extra',
+      date: new Date().toISOString(), income: state.extraDraft.amount,
+      concept: state.extraDraft.concept.trim() || 'Ingreso extra',
+      extraPeriodKey: activePayPeriod.key, allocations, buckets: allocations, savingsAmount: 0
     });
     const draft = { ...state.extraDraft };
-    Object.assign(state.extraDraft, { amount: 0, concept: '', checkedBuckets: {} });
+    Object.assign(state.extraDraft, { amount: 0, concept: '', checkedBuckets: {}, manual: {} });
     if (!saveState()) { state.history.shift(); Object.assign(state.extraDraft, draft); return; }
     clearExtraDraft();
     renderExtrasView();
-    showToast('Extra guardado en Historial ✓');
+    showToast('Extra guardado y sumado al presupuesto');
   });
 
   // Ajustes: Añadir Otro Gasto

@@ -1,6 +1,5 @@
+import { extraTargets } from '../domain/extras.js';
 import { icon } from '../components/icons.js';
-
-const bucketIcons = { save: 'savings', debt: 'coins', fun: 'wallet', deficit: 'shield' };
 
 export const markup = `
 <main id="view-extras" class="tab-view">
@@ -24,20 +23,19 @@ export const markup = `
 
   <section class="extra-plan">
     <h2>Reparto propuesto</h2>
-    <div id="extraStrategyControl" class="segmented cols-3" data-index="0">
+    <div id="extraStrategyControl" class="segmented cols-4" data-index="0">
       <div class="segmented-thumb"></div>
       <button type="button" class="segmented-btn is-active" data-strategy="smart">Inteligente</button>
       <button type="button" class="segmented-btn" data-strategy="wealth">Ahorro</button>
       <button type="button" class="segmented-btn" data-strategy="debt">Deudas</button>
+      <button type="button" class="segmented-btn" data-strategy="manual">Manual</button>
     </div>
+    <div id="extraManualInputs" class="glass-card p-14" hidden></div>
+    <p id="extraManualRemaining" class="txt-sec" aria-live="polite" hidden></p>
     <div id="extraBreakdownList" class="glass-card row-list"></div>
   </section>
 
   <button id="saveExtraHistoryBtn" type="button" class="btn-primary">Guardar ingreso extra</button>
-  <button id="connectExtraToSplitBtn" type="button" class="btn-secondary">
-    <span id="connectExtraBtnLabel">Conectar al presupuesto</span>
-  </button>
-  <small class="txt-sec">Al conectar el extra, se suma al ingreso del período y se vuelve a repartir según tus sobres. El reparto propuesto queda como referencia en Historial.</small>
   <details class="glass-card p-16 compact-section">
     <summary>Detalle de la estrategia</summary>
     <h3 id="extraStrategyTitle"></h3>
@@ -47,7 +45,7 @@ export const markup = `
 </main>
 `;
 
-export function createView({ computeDistribution, computeExtraPlan, copyAmount, esc, fmtInput, fmtMoney, saveState, setSegmentedIndex, state }) {
+export function createView({ computeDistribution, computeExtraPlan, allocateExtra, copyAmount, esc, fmtInput, fmtMoney, saveState, setSegmentedIndex, state }) {
   function renderExtrasView() {
     const dist = computeDistribution();
     const plan = computeExtraPlan(dist);
@@ -59,39 +57,66 @@ export function createView({ computeDistribution, computeExtraPlan, copyAmount, 
 
     document.getElementById('extraConceptHeading').textContent = state.extraDraft.concept.trim() || 'Registrar dinero extra';
 
-    const sIdx = state.extraDraft.strategy === 'smart' ? 0 : (state.extraDraft.strategy === 'wealth' ? 1 : 2);
+    const sIdx = ['smart', 'wealth', 'debt', 'manual'].indexOf(state.extraDraft.strategy);
     setSegmentedIndex(document.getElementById('extraStrategyControl'), sIdx);
+
+    const manual = state.extraDraft.strategy === 'manual';
+    const manualInputs = document.getElementById('extraManualInputs');
+    const remainingLabel = document.getElementById('extraManualRemaining');
+    const listEl = document.getElementById('extraBreakdownList');
+    manualInputs.hidden = remainingLabel.hidden = !manual;
+    listEl.hidden = manual;
+    if (manual) {
+      manualInputs.innerHTML = extraTargets(dist).map(target =>
+        `<label class="extra-concept mt-8">${esc(target.name)}
+          <input class="input-box" type="number" inputmode="decimal" min="0" step="${state.currency === 'USD' ? '0.01' : '1'}"
+            data-envelope="${esc(target.key)}" value="${state.extraDraft.manual?.[target.key] || ''}" />
+        </label>`).join('') || '<p>No hay sobres activos para repartir este extra.</p>';
+      const updateRemaining = () => {
+        const { remaining } = allocateExtra(dist);
+        remainingLabel.textContent = remaining < 0 ? `Te pasaste por ${fmtMoney(-remaining)}` : `Por asignar: ${fmtMoney(remaining)}`;
+      };
+      manualInputs.oninput = event => {
+        const field = event.target;
+        if (!field.dataset.envelope) return;
+        state.extraDraft.manual ||= {};
+        state.extraDraft.manual[field.dataset.envelope] = field.validity.valid ? (field.valueAsNumber || 0) : 0;
+        updateRemaining();
+        saveState();
+      };
+      updateRemaining();
+    }
 
     const ctx = document.getElementById('extraContextBox');
     if (dist.hasShortfall) {
-      ctx.innerHTML = `<p class="txt-red" style="font-size:0.8125rem;font-weight:800;margin:0;">${icon('alert')} Déficit de ${fmtMoney(dist.fixedShortfall)} en Presupuesto</p><p class="txt-sec" style="font-size:0.75rem;margin:0.1875rem 0 0;">Conecta este extra para cubrir tus fijos sin estrés.</p>`;
+      ctx.innerHTML = `<p class="txt-red" style="font-size:0.8125rem;font-weight:800;margin:0;">${icon('alert')} Déficit de ${fmtMoney(dist.fixedShortfall)} en Presupuesto</p><p class="txt-sec" style="font-size:0.75rem;margin:0.1875rem 0 0;">Guarda este extra para cubrir tus fijos sin estrés.</p>`;
     } else if (dist.activeDebts.length > 0) {
       ctx.innerHTML = `<p class="txt-blue" style="font-size:0.8125rem;font-weight:800;margin:0;">${icon('bolt')} Tienes ${dist.activeDebts.length} ${dist.activeDebts.length === 1 ? 'deuda activa' : 'deudas activas'}</p><p class="txt-sec" style="font-size:0.75rem;margin:0.1875rem 0 0;">Elige cómo repartir cualquier ingreso extra que recibas.</p>`;
     } else {
-      ctx.innerHTML = `<p class="txt-green" style="font-size:0.8125rem;font-weight:800;margin:0;">${icon('check')} Listo para repartir tus extras</p><p class="txt-sec" style="font-size:0.75rem;margin:0.1875rem 0 0;">Escribe un monto arriba para calcular el desglose o conectarlo a Presupuesto.</p>`;
+      ctx.innerHTML = `<p class="txt-green" style="font-size:0.8125rem;font-weight:800;margin:0;">${icon('check')} Listo para repartir tus extras</p><p class="txt-sec" style="font-size:0.75rem;margin:0.1875rem 0 0;">Escribe un monto arriba para calcular el desglose antes de guardarlo.</p>`;
     }
 
-    document.getElementById('extraStrategyTitle').textContent = plan.title;
-    document.getElementById('extraStrategySubtitle').textContent = plan.subtitle;
+    document.getElementById('extraStrategyTitle').textContent = manual ? 'Reparto manual' : plan.title;
+    document.getElementById('extraStrategySubtitle').textContent = manual ? 'Asigna el monto completo entre tus sobres.' : plan.subtitle;
 
-    const listEl = document.getElementById('extraBreakdownList');
     const expanded = new Set([...listEl.querySelectorAll('details[open]')].map(row => row.dataset.bucket));
-    if (plan.buckets.length === 0) {
+    const { allocations } = allocateExtra(dist);
+    if (allocations.length === 0) {
       listEl.innerHTML = `<p class="txt-sec text-center" style="font-size:0.8125rem;padding:0.75rem 0;">Monto extra actual: <strong>${fmtMoney(0)}</strong>. Escribe un número arriba para comenzar.</p>`;
     } else {
-      listEl.innerHTML = plan.buckets.map(b => {
+      listEl.innerHTML = allocations.map(b => {
         const chk = Boolean(state.extraDraft.checkedBuckets[b.key]);
         return `
-          <details data-bucket="${b.key}" ${expanded.has(b.key) ? 'open' : ''}>
+          <details data-bucket="${esc(b.key)}" ${expanded.has(b.key) ? 'open' : ''}>
             <summary class="ledger-row">
-              ${icon(bucketIcons[b.key])}
+              ${icon(b.isSavings ? 'savings' : b.key === 'debts' ? 'coins' : 'wallet')}
               <span>${esc(b.name)}</span>
               <strong class="${chk ? 'bucket-checked' : ''}">${fmtMoney(b.amount)}</strong>
             </summary>
             <div class="row-detail">
-              <p class="txt-sec">${esc(b.desc)}</p>
+              <p class="txt-sec">${b.coversFixed ? 'Para cubrir fijos pendientes' : 'Asignado al sobre'}</p>
               <div class="flex items-center gap-8 flex-wrap">
-                <button type="button" class="check-circle extra-chk ${chk ? 'checked' : ''}" data-bkey="${b.key}"
+                <button type="button" class="check-circle extra-chk ${chk ? 'checked' : ''}" data-bkey="${esc(b.key)}"
                   aria-pressed="${chk}" aria-label="Marcar ${esc(b.name)}">${chk ? icon('check') : ''}</button>
                 <button type="button" class="mini-pill-btn copy-btn" data-copy="${b.amount}">Copiar</button>
               </div>
@@ -113,10 +138,6 @@ export function createView({ computeDistribution, computeExtraPlan, copyAmount, 
       });
     }
 
-    document.getElementById('connectExtraBtnLabel').textContent =
-      (state.connectedExtra && state.connectedExtra.amount > 0)
-        ? 'Actualizar extra conectado en Presupuesto'
-        : 'Conectar al presupuesto de Presupuesto';
   }
 
   return renderExtrasView;

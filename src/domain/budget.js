@@ -6,7 +6,10 @@ export function computeDistribution(state, period) {
   const div = period.paymentsInMonth;
   const baseSalary = Math.max(0, state.salary);
   const connectedAmt = state.connectedExtra ? Math.max(0, state.connectedExtra.amount) : 0;
-  const totalIncome = baseSalary + connectedAmt;
+  const baseIncome = baseSalary + connectedAmt;
+  const periodExtras = state.history.filter(entry =>
+    entry.kind === 'extra' && entry.extraPeriodKey === period.key && Array.isArray(entry.allocations));
+  const totalIncome = baseIncome + periodExtras.reduce((sum, entry) => sum + entry.income, 0);
 
   const monthlyLowRef = state.currency === 'USD' ? 800 : 400000;
   const monthlyHighRef = state.currency === 'USD' ? 1200 : 600000;
@@ -49,6 +52,15 @@ export function computeDistribution(state, period) {
     });
   });
 
+  state.goals.forEach(goal => {
+    if (goal.saved >= goal.target) return;
+    allItems.push({
+      id: 'goal:' + goal.id, goalId: goal.id, type: 'goal', name: goal.name,
+      desc: 'Meta de ahorro', emoji: goal.emoji, color: goal.color || '#0EA5E9',
+      mode: 'variable', weight: 15
+    });
+  });
+
   const fixedItems = allItems.filter(it => it.mode === 'fixed');
   const variableItems = allItems.filter(it => it.mode === 'variable');
   const unusedItems = allItems.filter(it => it.mode === 'unused');
@@ -73,9 +85,9 @@ export function computeDistribution(state, period) {
 
   const totalFixedRequired = totalDebtsPeriod + fixedNonDebtPeriod;
   const totalFixedMonthly = totalDebtsMonthly + fixedNonDebtMonthly;
-  const fixedShortfall = Math.max(0, totalFixedRequired - totalIncome);
-  const hasShortfall = totalIncome > 0 && totalFixedRequired > totalIncome;
-  const availableVariable = Math.max(0, totalIncome - totalFixedRequired);
+
+
+  const availableVariable = Math.max(0, baseIncome - totalFixedRequired);
 
   if (variableItems.length > 0 && availableVariable > 0) {
     const effW = {};
@@ -112,12 +124,34 @@ export function computeDistribution(state, period) {
     });
   }
 
-  const savings = amounts.savings || 0;
+  const reservedSavings = amounts.savings || 0;
+  let fixedFunding = 0;
+  let unassignedExtras = 0;
+  const activeIds = new Set(allItems.filter(item => item.mode !== 'unused').map(item => item.id));
+  if (activeDebts.length) activeIds.add('debts');
+  for (const entry of periodExtras) {
+    for (const allocation of entry.allocations) {
+      const id = allocation.key;
+      if (!activeIds.has(id)) {
+        unassignedExtras += allocation.amount;
+        continue;
+      }
+      if (allocation.coversFixed && (id === 'debts' || fixedItems.some(item => item.id === id))) {
+        fixedFunding += allocation.amount;
+      } else {
+        amounts[id] = (amounts[id] || 0) + allocation.amount;
+      }
+    }
+  }
+  const fixedShortfall = Math.max(0, totalFixedRequired - baseIncome - fixedFunding);
+  const hasShortfall = totalIncome > 0 && fixedShortfall > 0;
+  const savings = (amounts.savings || 0) + allItems.filter(item => item.type === 'goal')
+    .reduce((sum, item) => sum + (amounts[item.id] || 0), 0);
   const savingsIsFixed = state.core.savings.mode === 'fixed';
-  const fixedSpending = totalFixedRequired - (savingsIsFixed ? savings : 0);
+  const fixedSpending = totalFixedRequired - (savingsIsFixed ? reservedSavings : 0);
   const variableSpending = variableItems.reduce((sum, item) =>
-    sum + (item.id === 'savings' ? 0 : amounts[item.id] || 0), 0);
-  const unassignedSurplus = variableItems.length === 0 ? availableVariable : 0;
+    sum + (item.id === 'savings' || item.type === 'goal' ? 0 : amounts[item.id] || 0), 0);
+  const unassignedSurplus = unassignedExtras + (variableItems.length === 0 ? availableVariable : 0);
 
   const denom = Math.max(totalIncome, totalFixedRequired, 1);
   const segments = [];
@@ -145,7 +179,7 @@ export function computeDistribution(state, period) {
   });
 
   return {
-    period, div, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
+    period, div, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
     activeDebts, totalDebtsPeriod, totalDebtsMonthly, totalDebtBalance, totalDebtInterestMonth,
     allItems, activeItems: allItems.filter(it => it.mode !== 'unused'),
     fixedItems, variableItems, unusedItems,

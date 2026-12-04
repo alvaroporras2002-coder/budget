@@ -121,8 +121,9 @@ export function loadState(state) {
       state.extraDraft = {
         amount: Math.max(0, Number(p.extraDraft.amount) || 0),
         concept: String(p.extraDraft.concept || ''),
-        strategy: ['smart', 'wealth', 'debt'].includes(p.extraDraft.strategy) ? p.extraDraft.strategy : 'smart',
-        checkedBuckets: p.extraDraft.checkedBuckets || {}
+        strategy: ['smart', 'wealth', 'debt', 'manual'].includes(p.extraDraft.strategy) ? p.extraDraft.strategy : 'smart',
+        checkedBuckets: p.extraDraft.checkedBuckets || {},
+        manual: Object.fromEntries(Object.entries(p.extraDraft.manual || {}).filter(([, value]) => Number.isFinite(value) && value > 0))
       };
     }
   } catch (err) {

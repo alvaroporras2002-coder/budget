@@ -1,19 +1,8 @@
-import { formatDate, todayDate } from '../domain/calendar.js';
-import { expenseCategories, expensesForPeriod, normalizeExpense } from '../domain/expenses.js';
-import { esc } from '../domain/format.js';
+import { todayDate } from '../domain/calendar.js';
+import { expenseCategories, normalizeExpense } from '../domain/expenses.js';
 
 export const expenseMarkup = `
   <button type="button" class="btn-primary" id="addExpenseBtn">Registrar gasto</button>
-  <details class="glass-card p-16 expense-panel compact-section">
-    <summary>Gastos del período</summary>
-    <div class="expense-heading">
-      <div>
-        <p class="txt-sec" id="expenseSummary"></p>
-      </div>
-    </div>
-    <p class="expense-balance" id="expenseBalance" hidden></p>
-    <div id="expenseList"></div>
-  </details>
 
   <dialog class="product-dialog" id="expenseDialog" aria-labelledby="expenseDialogTitle">
     <form id="expenseForm" class="product-form">
@@ -53,7 +42,6 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
   const categoryField = get('expenseCategory');
   const date = get('expenseDate');
   const note = get('expenseNote');
-  const list = get('expenseList');
   const remove = get('deleteExpenseBtn');
   let editingId = null;
   let opener = null;
@@ -104,20 +92,6 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
   get('addExpenseBtn').addEventListener('click', event => openExpense(null, null, event.currentTarget));
   get('closeExpenseDialog').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => (opener?.isConnected ? opener : get('addExpenseBtn')).focus());
-  get('envelopesList').addEventListener('click', event => {
-    const button = event.target.closest('[data-expense-category]');
-    if (button) openExpense(button.dataset.expenseCategory, null, button);
-  });
-  get('debtsCardContainer').addEventListener('click', event => {
-    const button = event.target.closest('[data-expense-category]');
-    if (button) openExpense('debts', null, button);
-  });
-  list.addEventListener('click', event => {
-    const button = event.target.closest('[data-expense-id]');
-    const expense = state.expenses.find(entry => entry.id === button?.dataset.expenseId);
-    if (expense) openExpense(null, expense, button);
-  });
-
   date.addEventListener('invalid', () => { get('expenseOptions').open = true; });
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -168,22 +142,5 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
     showToast('Gasto eliminado');
   });
 
-  function renderExpenseLog(dist) {
-    const { items, total, byCategory } = expensesForPeriod(state.expenses, dist.period);
-    get('expenseSummary').textContent = total > 0 ? `${fmtMoney(total)} registrados` : 'Aún no has registrado gastos';
-    const balance = get('expenseBalance');
-    balance.hidden = dist.totalIncome <= 0;
-    const rows = items.map(expense => `
-      <button class="expense-entry" type="button" data-expense-id="${esc(expense.id)}">
-        <span><strong>${esc(expense.note || expense.categoryName)}</strong>
-          <small>${expense.note ? esc(expense.categoryName) + ' · ' : ''}${formatDate(expense.date)}</small></span>
-        <strong>${fmtMoney(expense.amount)}</strong>
-      </button>`).join('');
-    list.innerHTML = items.length > 3
-      ? `<details class="expense-entries"><summary>Ver ${items.length} gastos registrados</summary>${rows}</details>`
-      : rows;
-    return { total, byCategory };
-  };
-
-  return { renderExpenseLog, openExpense };
+  return { openExpense };
 }
