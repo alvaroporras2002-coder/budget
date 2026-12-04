@@ -222,10 +222,10 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     const scene = guide[inGuide ? step : step + 1];
     const isBugy = inGuide && step === 0;
     const [title, copy, body] = isBugy ? [
-      scene.title, '', `<video class="ob-bugy-video" autoplay loop muted playsinline preload="auto"
+      scene.title, '', `<video class="ob-bugy-video" autoplay loop playsinline preload="auto"
         disablepictureinpicture disableremoteplayback aria-label="Bugy, la mascota de Mi Salario">
-        <source src="./assets/bugy-intro.mp4?v=3" type="video/mp4" />
-      </video><p class="ob-bugy-mission txt-sec">${scene.copy}</p>`
+        <source src="./assets/bugy-intro.mp4?v=4" type="video/mp4" />
+      </video><button type="button" class="btn-secondary ob-bugy-sound" hidden>Activar sonido</button><p class="ob-bugy-mission txt-sec">${scene.copy}</p>`
     ] : inGuide ? [
       scene.title, scene.copy, `
       <div class="ob-scene" aria-hidden="true">
@@ -244,8 +244,23 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       ${inGuide ? body : `<form id="obSetupForm" class="ob-fields">${body}<p id="obError" class="txt-red" role="alert" hidden></p></form>`}`;
     const video = content.querySelector('video');
     if (video) {
-      video.muted = true;
-      video.play?.()?.catch(() => {});
+      const sound = content.querySelector('.ob-bugy-sound');
+      sound.addEventListener('click', async () => {
+        video.muted = false;
+        try {
+          await video.play();
+          sound.hidden = true;
+        } catch {
+          video.muted = true;
+          video.play?.()?.catch(() => {});
+        }
+      });
+      video.play?.()?.catch(() => {
+        if (!video.isConnected) return;
+        video.muted = true;
+        sound.hidden = false;
+        video.play?.()?.catch(() => {});
+      });
     }
     if (inGuide && step === 3) {
       content.insertAdjacentHTML('beforeend', '<button type="button" class="btn-secondary" data-try-goal aria-pressed="false">Probar con otro aporte</button>');
