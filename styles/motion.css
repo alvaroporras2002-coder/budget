@@ -21,8 +21,6 @@
   @keyframes moni-motion-10 { from { opacity:.65; transform:translateY(5px); } to { opacity:1; transform:none; } }
   .ob-fields { animation: moni-motion-11 275ms cubic-bezier(.2,.72,.27,1) both; }
   @keyframes moni-motion-11 { from { opacity:.12; transform:translateX(24px); } to { opacity:1; transform:none; } }
-  .ob-bugy-video { animation: moni-motion-12 150ms cubic-bezier(.2,.72,.27,1) both; }
-  @keyframes moni-motion-12 { from { opacity:.65; transform:scale(.99); } to { opacity:1; transform:scale(1); } }
   #itemSheet.open .sheet-panel { animation: moni-motion-13 175ms cubic-bezier(.2,.72,.27,1) both; }
   @keyframes moni-motion-13 { from { opacity:.65; transform:translateY(20px); } to { opacity:1; transform:none; } }
   #debtSheet.open .sheet-panel { animation: moni-motion-14 200ms cubic-bezier(.2,.72,.27,1) both; }

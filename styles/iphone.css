@@ -260,3 +260,84 @@ body:has(.app-shell:not([hidden]))::before { opacity: .16; }
 .savings-allocation > div { display: flex; justify-content: space-between; align-items: start; gap: .5rem; padding: .62rem .75rem; }
 .savings-allocation > div + div { border-top: 1px solid var(--separator); }
 .savings-allocation strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+#onboardingModal.design-setup-mode {
+  padding: 0;
+  background: var(--bg-base);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#onboardingModal .onboarding-card { animation: none; }
+.design-guide-mode .ob-intro { padding-block: clamp(.75rem, 4dvh, 3rem) 1.25rem; }
+.design-guide-mode .ob-intro p { max-width: 42ch; line-height: 1.55; }
+.ob-guide-example, .ob-welcome {
+  border-radius: 1.25rem;
+  padding: clamp(.8rem, 4vw, 1.5rem);
+  background: var(--fill-soft);
+}
+.ob-guide-example .ob-scene { width: min(100%, 23rem); margin: .5rem auto 1rem; }
+.ob-guide-example .ob-demo { margin: 0; }
+.ob-guide-example .ob-demo li { background: var(--glass-bg-strong); }
+.ob-welcome { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.35rem, 2vw, .9rem); text-align: center; }
+.ob-welcome-wallet {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: clamp(4rem, 23vw, 6rem);
+  aspect-ratio: 1;
+  margin: .5rem 0 1.1rem;
+  border-radius: 28%;
+  color: var(--ios-blue);
+  background: var(--fill-med);
+}
+.ob-welcome-wallet .line-icon { width: 48%; height: 48%; }
+.ob-welcome-tile {
+  display: grid;
+  justify-items: center;
+  gap: .45rem;
+  padding: .75rem .2rem;
+  border-radius: .85rem;
+  background: var(--glass-bg-strong);
+  color: var(--ios-blue);
+  font-size: .83rem;
+}
+.ob-welcome-tile .line-icon { width: 1.45rem; height: 1.45rem; }
+.design-guide-mode [data-try-goal] { margin-top: .85rem; }
+.goal-card .goal-heading p span, .goal-card .goal-product { color: var(--text-secondary); }
+.goal-card .goal-product { margin: 0; }
+.goal-projection summary { min-height: 44px; align-content: center; }
+.goal-projection summary strong { margin-inline-start: .3rem; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .ob-guide-example, .ob-welcome { animation: ob-guide-enter .42s cubic-bezier(.2,.75,.22,1) both; }
+  .ob-welcome-wallet { animation: ob-welcome-arrive .56s cubic-bezier(.2,.8,.25,1) both; }
+  .ob-welcome-tile { animation: ob-guide-enter .46s calc(160ms + var(--step) * 95ms) cubic-bezier(.2,.75,.22,1) both; }
+  @keyframes ob-guide-enter {
+    from { opacity: 0; transform: translateY(.7rem); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes ob-welcome-arrive {
+    from { opacity: 0; transform: translateY(.65rem) scale(.83); }
+    70% { opacity: 1; transform: translateY(-.15rem) scale(1.05); }
+    to { transform: translateY(0) scale(1); }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ob-guide-example .ob-scene::after {
+    position: absolute;
+    z-index: -1;
+    top: calc(50% - .24rem);
+    left: 16%;
+    width: .48rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--ios-teal);
+    content: "";
+    animation: ob-guide-flow .64s .24s ease-in-out both;
+  }
+  @keyframes ob-guide-flow {
+    0% { left: 16%; opacity: 0; }
+    25%, 76% { opacity: 1; }
+    100% { left: 83%; opacity: 0; }
+  }
+}
