@@ -6,120 +6,24 @@ import { editAmount, fmtMoney } from '../domain/format.js?v=fondo-emergencia';
 import { convertReportedIncome, syncIncome } from '../state/pay-periods.js?v=moni-design';
 import { CORE_CATEGORIES } from '../state/defaults.js';
 
-const guide = [
-  {
-    title: "Bienvenido a MONI",
-    copy: "Organizar tu dinero empieza con una pregunta: ¿qué necesitas pagar antes de volver a cobrar? MONI te ayuda a separar ese dinero y a decidir qué hacer con el resto.",
-    rows: [],
-    steps: [
-      "Un cobro es dinero que recibes, como tu salario. Ingresa lo que llegó a tu cuenta después de los descuentos.",
-      "Un sobre es una parte de ese dinero que apartas para un propósito, como comida, alquiler o transporte. Los sobres son una forma de organizar tu presupuesto en MONI. El dinero sigue en tu cuenta.",
-      "Una meta es algo para lo que quieres ahorrar, como una computadora. Puedes empezar con un solo sobre y añadir los demás cuando los necesites."
-    ]
-  },
-  {
-    title: "Tu presupuesto por cobro",
-    copy: "Un presupuesto es un plan para el dinero que tienes. Si recibes ₡240,000 y apartas ₡90,000 para pagos fijos, quedan ₡150,000 para distribuir entre otros gastos y ahorros.",
-    rows: [["Recibiste este cobro","₡240,000"],["Apartas para pagos fijos","₡90,000"],["Queda para otros sobres","₡150,000"]],
-    steps: [
-      "En Presupuesto, toca Pago reportado e ingresa el monto que realmente recibiste. El ingreso previsto es lo que esperas recibir.",
-      "Un pago fijo es un gasto que ya conoces, como el alquiler. MONI aparta primero lo necesario para cubrir esos pagos. Los sobres automáticos, como el de comida, se reparten lo que queda según tu configuración.",
-      "Usa Vista para elegir 1M (mes), 1Q (quincena) o 1S (semana). Cambiar la vista te permite consultar otra frecuencia. El dinero que ya reportaste sigue registrado."
-    ]
-  },
-  {
-    title: "Reparte un ingreso extra",
-    copy: "Un ingreso extra es dinero aparte del cobro habitual, como un bono, unas horas extra o una venta. Puedes repartirlo entre lo que te urge y lo que quieres lograr.",
-    rows: [["Bono recibido","₡30,000"],["Para la meta Carro","+₡20,000"],["Para salidas","+₡10,000"]],
-    steps: [
-      "Ve a Extras, escribe cuánto recibiste y ponle un nombre que reconozcas, como «Bono de diciembre».",
-      "Revisa el reparto sugerido. Si quieres elegir cada destino y cuánto recibe, usa Manual.",
-      "Toca Guardar ingreso extra. El reparto se verá en Presupuesto. Puedes consultar el registro en Historial → Extras."
-    ]
-  },
-  {
-    title: "Ahorra para una meta",
-    copy: "Una meta convierte un deseo en un plan. Si te faltan ₡540,000 y apartas ₡45,000 cada mes, llegarías en unos 12 meses. Usa el botón del ejemplo para ver qué pasa si aportas menos.",
-    rows: [["Lo que falta para el carro","₡540,000"],["Aporte mensual","₡45,000"],["Tiempo estimado","12 meses"]],
-    steps: [
-      "En Metas, toca Nueva meta o Crear primera meta. Escribe qué quieres lograr, cuánto cuesta y en cuánto tiempo quisieras conseguirlo.",
-      "Si ya tienes dinero separado, regístralo. Así MONI calcula cuánto falta y te muestra cuánto podrías apartar cada mes.",
-      "Un aporte es dinero que agregas a tu meta. Usa Aportar para registrar dinero que ya separaste. Si cambias el monto que puedes ahorrar, el tiempo estimado cambia."
-    ]
-  },
-  {
-    title: "Encuentra tus pagos",
-    copy: "Apartar dinero y pagar ocurren en momentos distintos. Por ejemplo, puedes reservar el alquiler el día que cobras y pagarlo unos días después.",
-    rows: [["Sobre Vivienda","Dinero apartado"],["Cuando haces el pago","Marcar como listo"],["Historial → Pagos","Pago de vivienda"]],
-    steps: [
-      "En Presupuesto, abre el sobre correspondiente. Por ejemplo, Vivienda para revisar cuánto apartaste para el alquiler.",
-      "Una vez que pagues o separes el dinero de verdad, marca el sobre como listo. Para registrar un gasto específico, como una compra, usa Registrar gasto.",
-      "Busca el movimiento en Historial. Si marcaste un sobre por error, vuelve a Presupuesto y desmárcalo para corregir el registro."
-    ]
-  },
-  {
-    title: "Configura tu fondo de emergencia",
-    copy: "Un fondo de emergencia es dinero que guardas para un imprevisto, como una reparación urgente o quedarte sin ingresos. MONI sugiere un objetivo de tres meses de gastos básicos que puedes ajustar.",
-    rows: [["Ahorro disponible","₡10,000"],["Para emergencias (80 %)","₡8,000"],["Para inversión (20 %)","₡2,000"]],
-    steps: [
-      "Durante la configuración indica cuánto ya tienes guardado. Puedes empezar en ₡0. En Metas puedes editar el objetivo y ver tu avance.",
-      "En Presupuesto, abre Ahorro e inversión y revisa el reparto. El fondo cubre imprevistos. La inversión puede ganar o perder valor y se registra aparte en Inversión → Inversiones activas.",
-      "Confirma el ahorro cuando hayas apartado el dinero. Si los montos reales fueron distintos, usa Registrar montos manuales y elige dónde enviar el sobrante."
-    ]
-  },
-  {
-    title: "Ajusta tus sobres automáticos",
-    copy: "Después de los pagos fijos y las asignaciones fijadas, queda dinero libre para repartir. Un porcentaje indica qué parte recibe cada sobre. El 25 % es una cuarta parte.",
-    rows: [["Dinero libre","₡20,000"],["Una cuarta parte para la meta","₡5,000"],["Queda para otros sobres","₡15,000"]],
-    steps: [
-      "En Presupuesto, abre un sobre automático y ajusta su porcentaje para ver cuánto recibiría de ese cobro.",
-      "Los porcentajes fijados reservan su parte primero. Los sobres automáticos sin fijar se reparten lo que queda.",
-      "En el sobre de una meta puedes indicar qué porcentaje del dinero libre quieres darle. Borra el valor para volver a la sugerencia de MONI."
-    ]
-  },
-  {
-    title: "Personaliza tu app",
-    copy: "Puedes configurar lo básico ahora y volver a Ajustes conforme conozcas mejor cuánto cobras, qué pagas y cuánto quieres ahorrar.",
-    rows: [["Calendario de cobros","Cuándo recibes dinero"],["Categorías y deudas","Qué necesitas pagar"],["Datos","Descargar respaldo"]],
-    steps: [
-      "En Calendario de cobros elige cuándo te pagan. Así MONI organiza tus gastos por semana, quincena o mes.",
-      "En Categorías y deudas ajusta tus sobres y registra lo que debes. Si tienes una cuota, ingresa cuánto pagas y con qué frecuencia.",
-      "En Apariencia cambia el tema. En Datos puedes descargar un respaldo para guardar una copia de tu información. Esta guía queda en Ajustes → Cómo funciona."
-    ]
-  }
-];
-
-const sceneIcons = [
-  [],
-  ['wallet', 'layers', 'budget'],
-  ['coins', 'layers', 'flag'],
-  ['flag', 'savings', 'car'],
-  ['check', 'clock', 'calendar'],
-  ['wallet', 'savings', 'flag'],
-  ['layers', 'budget', 'target'],
-  ['settings', 'appearance', 'data']
-];
-
 const moneyValue = value => Math.max(0, Number(value) || 0);
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
+export function createOnboarding({ state, setBodyLocked, esc, applySetup, startTour }) {
   const modal = document.getElementById('onboardingModal');
   const content = document.getElementById('obStepContent');
   const next = document.getElementById('obNextBtn');
   const back = document.getElementById('obPrevBtn');
   const skip = document.getElementById('obSkipBtn');
   let draft;
-  let stage;
   let step;
-  let startedWithGuide;
   let opener;
   let debtEditor = null;
   let creatingGoal = false;
   const openEnvelopes = new Set();
   const shell = document.querySelector('.app-shell');
 
-  function open(stageName) {
+  function open() {
     openEnvelopes.clear();
     debtEditor = null;
     creatingGoal = false;
@@ -145,9 +49,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       if (item.mode !== "variable") return;
       item.weight = Math.max(1, Math.min(100, Math.round(normalizedShare[item.id] ?? item.weight)));
     });
-    stage = stageName;
-    step = 0;
-    startedWithGuide = stageName === 'guide';
+    step = state.onboardingDone ? 0 : -1;
     opener = document.activeElement;
     setBodyLocked(true);
     if (shell && !shell.contains(modal)) shell.inert = true;
@@ -347,56 +249,38 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
 
   function render(fieldName) {
     const previousScroll = content.scrollTop;
-    const inGuide = stage === 'guide';
+    const welcome = step === -1;
     modal.classList.add('design-setup-mode');
-    modal.classList.toggle('design-guide-mode', inGuide);
-    const setupSteps = 5;
-    const totalSteps = setupSteps + (startedWithGuide ? guide.length : 0);
-    const position = step + 1 + (!inGuide && startedWithGuide ? guide.length : 0);
-    document.getElementById('obStepCounter').textContent = `Paso ${position} de ${totalSteps}`;
-    document.getElementById('obProgressFill').style.width = `${position * 100 / totalSteps}%`;
-    back.classList.toggle('hidden', position === 1);
-    skip.hidden = !state.onboardingDone && (inGuide || step !== 0);
-    skip.textContent = state.onboardingDone ? 'Cerrar' : 'Más tarde';
-    const deferGoal = !inGuide && step === 4 && !creatingGoal;
+    modal.classList.toggle('design-guide-mode', welcome);
+    document.getElementById('obStepCounter').textContent = welcome ? 'MONI' : `Paso ${step + 1} de 5`;
+    document.getElementById('obProgressFill').style.width = `${(step + 1) * 20}%`;
+    back.classList.toggle('hidden', welcome || (state.onboardingDone && step === 0));
+    skip.hidden = !state.onboardingDone;
+    skip.textContent = 'Cerrar';
+    const deferGoal = step === 4 && !creatingGoal;
     next.classList.toggle('btn-primary', !deferGoal);
     next.classList.toggle('btn-secondary', deferGoal);
-    next.textContent = inGuide ? (step === guide.length - 1 ? 'Ir a la configuración' : 'Siguiente') : step === 2 && debtEditor ? 'Guardar deuda'
+    next.textContent = welcome ? 'Configurar mi cuenta' : step === 2 && debtEditor ? 'Guardar deuda'
       : step === 2 && !draft.debts.length ? 'Continuar sin deudas'
       : step === 4 ? (creatingGoal ? 'Guardar meta y empezar' : 'Ahora no') : 'Continuar';
-    const scene = guide[step];
-    const [title, copy, body] = !inGuide ? setupPage() : [
-      scene.title, scene.copy, step === 0 ? `
-        <div class="ob-welcome" aria-hidden="true">
-          <div class="ob-welcome-wallet">${icon('wallet')}</div>
-          ${[['calendar', 'Pagos'], ['layers', 'Sobres'], ['target', 'Metas']].map(([symbol, label], index) =>
-            `<div class="ob-welcome-tile" style="--step:${index}">${icon(symbol)}<strong>${label}</strong></div>`).join('')}
-        </div>` : `
-        <div class="ob-guide-example">
-          <div class="ob-scene" aria-hidden="true">
-            ${sceneIcons[step].map((name, index) =>
-              `<span class="ob-scene-node" style="--step:${index}">${icon(name)}</span>`).join('')}
-          </div>
-          <ul class="ob-demo ob-demo-animated" ${step === 3 ? 'aria-live="polite"' : ''}>${scene.rows.map(([label, value], idx) =>
-            `<li style="--step:${idx}"><span>${label}</span><strong>${value}</strong></li>`).join('')}</ul>
-        </div>`
-    ];
+    const [title, copy, body] = welcome ? [
+      'Bienvenido a MONI',
+      'Dale un propósito a cada cobro. Separa lo que necesitas para pagar, lo que puedes gastar y lo que quieres ahorrar.',
+      `<div class="ob-welcome" aria-hidden="true">
+        <div class="ob-welcome-wallet">${icon('wallet')}</div>
+        ${[['calendar', 'Pagos'], ['layers', 'Sobres'], ['target', 'Metas']].map(([symbol, label], index) =>
+          `<div class="ob-welcome-tile" style="--step:${index}">${icon(symbol)}<strong>${label}</strong></div>`).join('')}
+      </div>
+      <p>MONI organiza tu dinero según cómo cobras. Aparta lo necesario para tus pagos y distribuye el resto en sobres para comida, transporte o ahorro. Tú puedes cambiar el reparto conforme cambien tus planes.</p>
+      <p>Empieza contando cómo recibes tu dinero y qué necesitas cubrir. Al guardar la configuración, el recorrido te mostrará dónde hacer cada cosa en tu propia pantalla.</p>`
+    ] : setupPage();
     content.innerHTML = `
       <div class="ob-intro">
         <h2 tabindex="-1">${title}</h2>
         ${copy ? `<p class="txt-sec">${copy}</p>` : ''}
       </div>
-      ${inGuide ? body : `<form id="obSetupForm" class="ob-fields">${body}<p id="obError" class="txt-red" role="alert" hidden></p></form>`}`;
+      ${welcome ? body : `<form id="obSetupForm" class="ob-fields">${body}<p id="obError" class="txt-red" role="alert" hidden></p></form>`}`;
     renderDebtReserve();
-    if (inGuide && step === 3) {
-      content.insertAdjacentHTML('beforeend', '<button type="button" class="btn-secondary" data-try-goal aria-pressed="false">Probar con otro aporte</button>');
-    }
-    if (inGuide) {
-      content.insertAdjacentHTML('beforeend', `<section class="ob-guide-example mt-16" aria-labelledby="obGuideInstructions">
-        <h3 id="obGuideInstructions">${step === 0 ? 'Tres ideas para empezar' : 'Cómo hacerlo en MONI'}</h3>
-        <ol>${scene.steps.map(text => `<li class="mt-8">${esc(text)}</li>`).join('')}</ol>
-      </section>`);
-    }
     if (fieldName) {
       [...content.querySelectorAll('[name]')].find(el => el.name === fieldName)?.focus({ preventScroll: true });
       content.scrollTop = previousScroll;
@@ -488,21 +372,6 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       render(lock.name);
       return;
     }
-    const demo = event.target.closest('[data-try-goal]');
-    if (demo) {
-      const changed = demo.getAttribute('aria-pressed') === 'true';
-      const rows = content.querySelectorAll('.ob-demo strong');
-      rows[1].textContent = changed ? '₡45,000' : '₡30,000';
-      rows[2].textContent = changed ? '12 meses' : '18 meses';
-      demo.setAttribute('aria-pressed', String(!changed));
-      if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-        [rows[1], rows[2]].forEach((row, index) => row.animate?.(
-          [{ transform: 'translateY(.35rem)', opacity: .45 }, { transform: 'translateY(0)', opacity: 1 }],
-          { duration: 320, delay: index * 90, easing: 'ease-out' }
-        ));
-      }
-      return;
-    }
     const quick = event.target.closest('[data-ob-quick]');
     if (quick) {
       const key = quick.dataset.obQuick;
@@ -523,7 +392,8 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   content.addEventListener('submit', event => { event.preventDefault(); next.click(); });
 
   next.addEventListener('click', () => {
-    if (stage === 'setup') {
+    if (step === -1) { step = 0; render(); return; }
+    {
       const form = document.getElementById('obSetupForm');
       if (form.reportValidity && !form.reportValidity()) return;
       if (step === 1) {
@@ -571,7 +441,11 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
         return;
       }
       if (step === 4) {
-        if (applySetup(makeSetup())) close();
+        const firstSetup = !state.onboardingDone;
+        if (applySetup(makeSetup())) {
+          close();
+          if (firstSetup) startTour();
+        }
         else {
           const error = document.getElementById('obError');
           error.textContent = 'No se pudo guardar la configuración. Vuelve a intentar.';
@@ -579,9 +453,6 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
         }
         return;
       }
-    } else if (step === guide.length - 1) {
-      stage = 'setup'; step = 0; render();
-      return;
     }
     step++;
     render();
@@ -594,26 +465,17 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       render();
       return;
     }
-    if (stage === 'setup' && step === 4 && creatingGoal) {
+    if (step === 4 && creatingGoal) {
       creatingGoal = false;
       Object.assign(draft, { goalName: '', goalTarget: '', goalSaved: '', goalMonths: 12 });
       render();
       return;
     }
-    if (step > 0) step--;
-    else if (stage === 'setup' && startedWithGuide) {
-      stage = 'guide';
-      step = guide.length - 1;
-    } else return;
+    if (step > 0 || (step === 0 && !state.onboardingDone)) step--;
+    else return;
     render();
   });
-  skip.addEventListener('click', () => {
-    if (state.onboardingDone) close();
-    else if (stage === 'setup' && step === 0 && applySetup(makeSetup())) close();
-  });
+  skip.addEventListener('click', close);
 
-  return {
-    openOnboarding: () => open('setup'),
-    openGuide: () => open('guide')
-  };
+  return { openOnboarding: open };
 }
