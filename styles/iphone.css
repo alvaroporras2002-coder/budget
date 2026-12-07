@@ -104,7 +104,7 @@ button:disabled { opacity: .52; cursor: default; }
 
 .market-chart { display: grid; gap: .55rem; min-width: 0; }
 .market-chart h3 { margin: 0; }
-.market-chart iframe { display: block; width: 100%; height: clamp(310px, 55vh, 520px); border: 1px solid var(--glass-border); border-radius: .75rem; background: var(--glass-bg-strong); }
+.market-chart iframe { display: block; width: 100%; height: clamp(420px, 64vh, 620px); border: 1px solid var(--glass-border); border-radius: .75rem; background: var(--glass-bg-strong); }
 
 .ob-expense-start, .ob-envelope-fields, .ob-inactive[open] { display: grid; gap: .7rem; }
 .ob-expense-start { padding: .75rem; border-radius: .85rem; background: var(--fill-soft); }

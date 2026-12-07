@@ -47,8 +47,15 @@ export const markup = `
   </section>
   <section class="glass-card p-16 investment-tool">
     <h2>Calculadora de riesgo y volumen</h2>
+    <label>Instrumento<select name="instrument" id="marketSymbol" class="input-box">${symbols.map(([id, name]) => `<option value="${id}" ${id === 'EUR/USD' ? 'selected' : ''}>${id} · ${name}</option>`).join('')}</select></label>
+    <section class="market-chart" aria-labelledby="marketChartTitle">
+      <h3 id="marketChartTitle">Precio y gráfico del instrumento</h3>
+      <iframe id="marketChart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+        title="Precio y gráfico de mercado" referrerpolicy="no-referrer"></iframe>
+      <p class="txt-sec">Forex y cripto en tiempo real según el proveedor. Algunas bolsas suministran datos con retraso.</p>
+      <div class="position-links"><a id="marketLiveChart" target="_blank" rel="noopener">Abrir gráfico en TradingView</a><a id="marketHistoryChart" target="_blank" rel="noopener">Histórico del instrumento</a></div>
+    </section>
     <form id="positionForm" class="investment-grid">
-      <label>Instrumento<select name="instrument" id="marketSymbol" class="input-box">${symbols.map(([id, name]) => `<option value="${id}" ${id === 'EUR/USD' ? 'selected' : ''}>${id} · ${name}</option>`).join('')}</select></label>
       <label>Divisa de depósito<select name="currency" class="input-box">${Object.entries(accountCurrencies).map(([id, name]) => `<option value="${id}">${name} (${id})</option>`).join('')}</select></label>
       <label>Stop loss (en pips)<input name="stopPips" class="input-box" inputmode="decimal" value="200" required></label>
       <label>Saldo de la cuenta<input name="balance" class="input-box" inputmode="decimal" value="100000" required></label>
@@ -63,13 +70,6 @@ export const markup = `
     </form>
     <div id="positionResults" class="investment-results" aria-live="polite">Pulsa Calcular para ver lotes, unidades y dinero en riesgo.</div>
     <p class="txt-sec">Tamaño teórico antes de costos, deslizamiento y redondeo del bróker. Verifica el pip y las unidades por lote de tu contrato.</p>
-    <section class="market-chart" aria-labelledby="marketChartTitle">
-      <h3 id="marketChartTitle">Gráfico del instrumento</h3>
-      <iframe id="marketChart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
-        title="Gráfico de mercado" referrerpolicy="no-referrer"></iframe>
-      <p class="txt-sec">Forex y cripto en tiempo real según el proveedor. Algunas bolsas suministran datos con retraso.</p>
-      <div class="position-links"><a id="marketLiveChart" target="_blank" rel="noopener">Abrir gráfico en TradingView</a><a id="marketHistoryChart" target="_blank" rel="noopener">Histórico del instrumento</a></div>
-    </section>
     <details>
       <summary>Cotización de referencia</summary>
       <p class="txt-sec">Oro, plata, forex y acciones requieren una clave personal de Twelve Data y cobertura para el símbolo.</p>
@@ -156,18 +156,28 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
       timezone: 'America/Costa_Rica', theme, style: '1', locale: 'es',
       allow_symbol_change: false, hide_side_toolbar: true, support_host: 'https://www.tradingview.com'
     });
+    const quoteConfig = JSON.stringify({
+      symbol: chart.replace('-', ':'), width: '100%', locale: 'es',
+      colorTheme: theme, isTransparent: true
+    });
     chartFrame.title = `Gráfico de mercado de ${instrument}`;
     chartFrame.srcdoc = `<!doctype html><html lang="es"><head><meta charset="utf-8">
       <style>html,body,.tradingview-widget-container{height:100%;margin:0}
-      .tradingview-widget-container__widget{height:calc(100% - 24px)}
+      .chart-panel{height:calc(100% - 98px)}
+      .chart-panel .tradingview-widget-container__widget{height:calc(100% - 24px)}
+      .quote-panel{min-height:98px}
       .tradingview-widget-copyright{padding:3px 8px;font:12px system-ui}
       a{color:inherit}body{color-scheme:${theme}}</style></head><body>
-      <div class="tradingview-widget-container">
+      <div class="tradingview-widget-container quote-panel" style="height:auto">
+        <div class="tradingview-widget-container__widget"></div>
+        <script async src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js">${quoteConfig}</script>
+      </div>
+      <div class="tradingview-widget-container chart-panel">
         <div class="tradingview-widget-container__widget"></div>
         <div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/symbols/${chart}/"
           target="_blank" rel="noopener nofollow">Gráfico de ${instrument} en TradingView</a></div>
         <script async src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js"
-          onerror="document.querySelector('.tradingview-widget-container__widget').textContent='No se pudo cargar el gráfico.'">${config}</script>
+          onerror="document.querySelector('.chart-panel .tradingview-widget-container__widget').textContent='No se pudo cargar el gráfico.'">${config}</script>
       </div></body></html>`;
   }
 

@@ -1,7 +1,7 @@
 import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
-import { createOnboarding } from './components/onboarding.js?v=sobres-2';
+import { createOnboarding } from './components/onboarding.js?v=mercado-sobres';
 import { formatDate, getPayPeriod, monthlyShare } from './domain/calendar.js';
 import { activatePeriod, rememberPeriod, syncIncome } from './state/pay-periods.js';
 import { createCalendarControls } from './components/pay-calendar.js';
@@ -17,7 +17,7 @@ import { editColones, esc, fmtInput as inputMoney, fmtMoney as money, getSym as 
 import * as split from './views/split.js';
 import * as extras from './views/extras.js';
 import * as goals from './views/goals.js';
-import * as advice from './views/advice.js?v=grafico';
+import * as advice from './views/advice.js?v=mercado-sobres';
 import * as history from './views/history.js';
 import * as settings from './views/settings.js';
 

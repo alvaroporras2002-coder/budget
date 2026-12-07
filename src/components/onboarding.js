@@ -46,8 +46,10 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     draft = {
       currency: state.currency, period: state.period, salary: state.incomeByFrequency[state.period] ?? state.salary,
       schedule: { ...state.paySchedule },
-      core: Object.fromEntries(Object.entries(state.core).map(([id, value]) => [id, { ...value }])),
-      commitments: state.services.map(item => ({ ...item })),
+      core: Object.fromEntries(Object.entries(state.core).map(([id, value]) => [id,
+        state.onboardingDone ? { ...value } : { ...value, mode: 'unused', lockedPercent: null }
+      ])),
+      commitments: state.services.map(item => state.onboardingDone ? { ...item } : { ...item, mode: 'unused', lockedPercent: null }),
       debts: state.debts.filter(item => item.active).map(item => ({
         ...item, paymentAmount: item.paymentAmount ?? item.amount, paymentDate: commitmentDate(item),
         paymentCadence: item.paymentCadence || 'monthly'
