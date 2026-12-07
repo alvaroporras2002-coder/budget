@@ -1,3 +1,4 @@
+import { editAmount, fmtInput, parseNum } from '../domain/format.js?v=fondo-emergencia';
 import { todayDate } from '../domain/calendar.js';
 import { expenseCategories, normalizeExpense } from '../domain/expenses.js';
 
@@ -11,13 +12,12 @@ export const expenseMarkup = `
         <button class="icon-control" type="button" id="closeExpenseDialog" aria-label="Cerrar">×</button>
       </header>
       <label>Monto <span id="expenseCurrency"></span>
-        <input class="input-box" id="expenseAmount" type="number" inputmode="decimal" min="0.01"
-          max="999999999999" step="0.01" placeholder="0" required />
+        <input class="input-box" id="expenseAmount" type="text" inputmode="decimal" placeholder="0" required />
       </label>
       <label>Categoría <select class="input-box" id="expenseCategory" required></select></label>
       <div id="expenseDebtFields" hidden>
         <label>Deuda <select class="input-box" id="expenseDebt"></select></label>
-        <label>Abono al capital de la deuda <input class="input-box" id="expensePrincipal" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" /></label>
+        <label>Abono al capital de la deuda <input class="input-box" id="expensePrincipal" type="text" inputmode="decimal" placeholder="0" /></label>
         <p class="txt-sec">El gasto se registra completo. Solo el abono al capital reduce el saldo de la deuda.</p>
       </div>
       <details class="expense-options" id="expenseOptions">
@@ -49,8 +49,18 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
   let categories = [];
   const debtField = get('expenseDebt');
   const principalField = get('expensePrincipal');
-  const syncDebtFields = () => { get('expenseDebtFields').hidden = categoryField.value !== 'debts'; };
+  const syncDebtFields = () => {
+    const hidden = categoryField.value !== 'debts';
+    get('expenseDebtFields').hidden = hidden;
+    principalField.disabled = hidden;
+  };
   categoryField.addEventListener('change', syncDebtFields);
+  for (const field of [amount, principalField]) {
+    field.addEventListener('input', () => {
+      const value = editAmount(field, state.currency);
+      field.setCustomValidity(value === null || value > 999999999999 ? 'Ingresa un monto válido.' : '');
+    });
+  }
 
   function applyPrincipal(expense, direction) {
     const debt = state.debts.find(item => item.id === expense?.debtId);
@@ -74,15 +84,16 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
     debtField.replaceChildren(new Option('Solo registrar el gasto', ''));
     state.debts.forEach(item => debtField.appendChild(new Option(item.name, item.id)));
     debtField.value = expense?.debtId || '';
-    principalField.value = expense?.principal || '';
+    principalField.value = fmtInput(expense?.principal || '', state.currency);
+    principalField.inputMode = state.currency === 'USD' ? 'decimal' : 'numeric';
+    principalField.setCustomValidity('');
     syncDebtFields();
     date.min = start;
     date.max = end;
     date.value = expense?.date ?? (today >= start && today <= end ? today : start);
-    amount.value = expense?.amount ?? '';
+    amount.value = fmtInput(expense?.amount, state.currency);
+    amount.setCustomValidity('');
     amount.inputMode = state.currency === 'USD' ? 'decimal' : 'numeric';
-    amount.step = state.currency === 'CRC' ? '1' : '0.01';
-    amount.min = amount.step;
     note.value = expense?.note ?? '';
     get('expenseOptions').open = Boolean(expense);
     get('expenseCurrency').textContent = state.currency === 'USD' ? '($)' : '(₡)';
@@ -100,15 +111,20 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
     const category = categories.find(item => item.id === categoryField.value);
     const prior = state.expenses.find(entry => entry.id === editingId);
     const debt = category?.id === 'debts' ? state.debts.find(item => item.id === debtField.value) : null;
-    const principal = debt ? (principalField.valueAsNumber || 0) : 0;
+    const total = parseNum(amount.value, state.currency);
+    if (total <= 0 || total > 999999999999) {
+      showToast('Ingresa un monto válido mayor a cero.');
+      return;
+    }
+    const principal = debt ? parseNum(principalField.value, state.currency) : 0;
     const availablePrincipal = (debt?.balance || 0) + (debt && prior?.debtId === debt.id ? prior.principal : 0);
-    if (principal < 0 || principal > amount.valueAsNumber || principal > availablePrincipal) {
+    if (principal < 0 || principal > total || principal > availablePrincipal) {
       showToast('El abono al capital no puede superar el pago ni el saldo de la deuda.');
       return;
     }
     const expense = normalizeExpense({
       id: editingId ?? (globalThis.crypto?.randomUUID?.() || `expense_${Date.now()}_${Math.random()}`),
-      amount: amount.valueAsNumber,
+      amount: total,
       category: category?.id,
       categoryName: category?.name,
       date: date.value,

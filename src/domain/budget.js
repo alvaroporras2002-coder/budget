@@ -103,7 +103,7 @@ export function computeDistribution(state, period) {
       goalRemaining: goal.target - goal.saved,
       id: 'goal:' + goal.id, goalId: goal.id, type: 'goal', name: goal.name,
       desc: 'Meta de ahorro', emoji: goal.emoji, color: goal.color || '#0EA5E9',
-      mode: 'variable', weight: 15
+      mode: 'variable', freePercent: goal.freePercent
     });
   });
 
@@ -143,7 +143,7 @@ export function computeDistribution(state, period) {
     .filter(entry => entry.envelopeId === 'savings').reduce((sum, entry) => sum + entry.income, 0) : 0;
   const availableVariable = Math.max(0, baseIncome - totalFixedRequired - heldSavings - paidInactiveSavings);
 
-  const goalTargets = goalItems.map(item => monthlyShare(item.recommendedMonthly, period, state.currency));
+  const goalTargets = goalItems.map(item => item.freePercent == null ? monthlyShare(item.recommendedMonthly, period, state.currency) : 0);
   const totalGoalTargets = goalTargets.reduce((sum, value) => sum + value, 0);
   const discretionaryGoalLimit = Math.floor(availableVariable * 0.15 * scale) / scale;
   const goalBudget = Math.min(totalGoalTargets,
@@ -190,9 +190,43 @@ export function computeDistribution(state, period) {
     allocated = position;
   }
 
+  const customGoals = goalItems.filter(item => item.freePercent != null);
+  const requestedPercent = customGoals.reduce((sum, item) => sum + item.freePercent, 0);
   const paidByEnvelope = Object.create(null);
   for (const payment of payments) {
     paidByEnvelope[payment.envelopeId] = Math.round(((paidByEnvelope[payment.envelopeId] || 0) + payment.income) * scale) / scale;
+  }
+  let remainingFreePercent = freePercent;
+  if (requestedPercent > 0) {
+    const autoUnits = freeItems.reduce((sum, item) => sum + Math.round(amounts[item.id] * scale), 0);
+    const unassignedUnits = Math.max(0, Math.round((ordinaryBudget - allocated) * scale));
+    const freeUnits = autoUnits + unassignedUnits;
+    let assigned = 0;
+    let previous = 0;
+    let percent = 0;
+    for (const item of customGoals) {
+      percent += item.freePercent;
+      const position = Math.round(freeUnits * percent / Math.max(100, requestedPercent));
+      const capacity = Math.round((Math.max(0, item.goalRemaining) + (paidByEnvelope[item.id] || 0)) * scale);
+      const units = Math.min(position - previous, capacity);
+      amounts[item.id] = units / scale;
+      assigned += units;
+      previous = position;
+    }
+    // Assign from the unclaimed part first and reduce only the unlocked shares.
+    const takenFromAuto = Math.max(0, assigned - unassignedUnits);
+    let running = 0;
+    let previousReduction = 0;
+    for (const item of freeItems) {
+      running += Math.round(amounts[item.id] * scale);
+      const reduction = autoUnits > 0 ? Math.round(takenFromAuto * running / autoUnits) : 0;
+      amounts[item.id] = (Math.round(amounts[item.id] * scale) - (reduction - previousReduction)) / scale;
+      previousReduction = reduction;
+      normalizedShare[item.id] *= autoUnits > 0 ? (autoUnits - takenFromAuto) / autoUnits : 1;
+    }
+    if (freeUnits > 0) remainingFreePercent = autoUnits > 0
+      ? freePercent * (autoUnits - takenFromAuto) / autoUnits : freePercent * (freeUnits - assigned) / freeUnits;
+    allocated += (assigned - takenFromAuto) / scale;
   }
   const reservedSavings = amounts.savings || 0;
   let fixedFunding = 0;
@@ -294,16 +328,19 @@ export function computeDistribution(state, period) {
   const emergencyTarget = monthlyBasics * 3;
   const savingsConfig = state.core.savings;
   const transfersFromSavings = goalTransfersForPeriod(state.history, period).savings || 0;
+  const emergencyBalance = Math.round(((savingsConfig.emergencyBalance || 0) + state.history
+    .reduce((sum, entry) => sum + (entry.kind === 'envelopePayment' && entry.envelopeId === 'savings'
+      && Number.isFinite(entry.emergencyCredit) ? Math.max(0, entry.emergencyCredit) : 0), 0)) * scale) / scale;
   const currentSavings = Math.max(0, Math.round(((amounts.savings || 0) - (paidByEnvelope.savings || 0) - transfersFromSavings) * scale));
   const emergencyGap = emergencyTarget > 0
-    ? Math.max(0, Math.round((emergencyTarget - (savingsConfig.emergencyBalance || 0)) * scale))
+    ? Math.max(0, Math.round((emergencyTarget - emergencyBalance) * scale))
     : currentSavings;
   const preferredEmergency = savingsConfig.savingsStrategy === 'emergency' ? currentSavings : Math.round(currentSavings * 0.8);
   const emergencyUnits = Math.min(emergencyGap, preferredEmergency);
   const emergencySuggestion = emergencyUnits / scale;
   const riskSuggestion = (currentSavings - emergencyUnits) / scale;
   return {
-    emergencyTarget, emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
+    emergencyTarget, emergencyBalance, remainingFreePercent, emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
     activeDebts, totalDebtsPeriod, totalDebtsMonthly, totalDebtBalance, totalDebtInterestMonth,
     allItems, activeItems: allItems.filter(it => it.mode !== 'unused'),
     fixedItems, variableItems, unusedItems,

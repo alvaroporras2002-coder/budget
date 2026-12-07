@@ -1,25 +1,25 @@
 import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
-import { createOnboarding } from './components/onboarding.js?v=moni-design';
+import { createOnboarding } from './components/onboarding.js?v=fondo-emergencia';
 import { formatDate, getPayPeriod, monthlyShare } from './domain/calendar.js';
 import { activatePeriod, convertReportedIncome, rememberPeriod, reportedIncomeForPeriod, syncIncome } from './state/pay-periods.js?v=moni-design';
 import { createCalendarControls } from './components/pay-calendar.js?v=moni-design';
-import { createExpenseLog } from './components/expense-log.js?v=moni-design';
+import { createExpenseLog } from './components/expense-log.js?v=fondo-emergencia';
 import { themes } from './components/appearance.js';
 import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
 import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js?v=moni-design';
-import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=ahorro';
-import { computeDistribution as distribute, proposeGoalAllocation } from './domain/budget.js?v=ahorro';
+import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=fondo-emergencia';
+import { computeDistribution as distribute, proposeGoalAllocation } from './domain/budget.js?v=fondo-emergencia';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js';
-import { editColones, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js';
-import * as split from './views/split.js?v=ahorro';
-import * as extras from './views/extras.js?v=moni-design';
-import * as goals from './views/goals.js?v=moni-design';
-import * as advice from './views/advice.js?v=moni-design';
-import * as history from './views/history.js?v=moni-design';
+import { editAmount, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js?v=fondo-emergencia';
+import * as split from './views/split.js?v=fondo-emergencia';
+import * as extras from './views/extras.js?v=fondo-emergencia';
+import * as goals from './views/goals.js?v=fondo-emergencia';
+import * as advice from './views/advice.js?v=fondo-emergencia';
+import * as history from './views/history.js?v=fondo-emergencia';
 import * as settings from './views/settings.js?v=moni-design';
 
 const state = createFreshZeroState();
@@ -30,8 +30,7 @@ const parseNum = value => {
   return amount;
 };
 const editMoney = field => {
-  if (state.currency === 'USD') return parseNum(field.value);
-  const amount = editColones(field);
+  const amount = editAmount(field, state.currency);
   field.setCustomValidity(amount === null ? 'Ingresa un monto válido.' : '');
   return amount;
 };
@@ -53,7 +52,7 @@ document.querySelectorAll('.tab-btn').forEach(button => {
 const renderCalendar = createCalendarControls({ state, getPeriod: () => activePayPeriod, changePeriod, previewPaySchedule });
 const renderSplitView = split.createView({
   renderCalendar, toggleEnvelopePayment,
-  analyzeDebt, computeDistribution, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI
+  analyzeDebt, computeDistribution, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI
 });
 const { openExpense } = createExpenseLog({
   state, computeDistribution, fmtMoney, saveState, showToast, renderSplitView
@@ -62,7 +61,7 @@ const renderExtrasView = extras.createView({
   computeDistribution, computeExtraPlan, allocateExtra: dist => allocateExtraIncome(state, dist), copyAmount, esc, fmtInput, fmtMoney, saveState, setSegmentedIndex, state
 });
 const renderGoalsView = goals.createView({
-  computeDistribution, esc, fmtMoney, openGoalSheet, parseNum, saveState, showToast, state
+  computeDistribution, esc, fmtInput, fmtMoney, openGoalSheet, saveState, showToast, state
 });
 const renderAdviceView = advice.createView({
   computeDistribution, fmtMoney, parseNum, saveState, state
@@ -267,6 +266,11 @@ function applyTheme() {
 
 function syncCurrencyUI() {
   const sym = getSym();
+  const inputMode = state.currency === 'USD' ? 'decimal' : 'numeric';
+  for (const id of ['extraAmountInput', 'sheetFixedInput', 'inlineCustomAmount',
+    'debtAmountInput', 'debtBalanceInput', 'goalTargetInput', 'goalSavedInput']) {
+    document.getElementById(id).inputMode = inputMode;
+  }
   document.getElementById('salaryCurrencyPrefix').textContent = sym;
   document.getElementById('extraCurrencyPrefix').textContent = sym;
   document.getElementById('sheetCurrSym').textContent = sym;
@@ -350,9 +354,9 @@ function syncItemSheet() {
   const editingSavings = editingItemRef.id === 'savings';
   const otherLocks = dist.variableItems.filter(item => item.id !== editingItemRef.id)
     .reduce((sum, item) => sum + (Number(item.lockedPercent) || 0), 0);
-  slider.min = editingSavings ? 1 : 0;
-  slider.max = editingSavings ? Math.max(0, 100 - otherLocks) : 100;
-  slider.disabled = editingSavings ? Number(slider.max) <= 0 : Boolean(obj.data.lockedPercent) ||
+  slider.min = editingSavings && obj.data.lockedPercent ? 1 : 0;
+  slider.max = obj.data.lockedPercent && editingSavings ? Math.max(0, 100 - otherLocks) : Math.max(0, Math.ceil(dist.remainingFreePercent));
+  slider.disabled = (editingSavings && obj.data.lockedPercent) ? Number(slider.max) <= 0 : Boolean(obj.data.lockedPercent) || Number(slider.max) <= 0 ||
     dist.variableItems.filter(item => item.type !== 'goal' && !item.lockedPercent).length < 2;
   slider.setAttribute('aria-valuetext', `${percent}% del remanente`);
   document.getElementById('sheetWeightBadge').textContent = `${percent}% del remanente${obj.data.lockedPercent ? ' · Fijado' : ''}${editingSavings ? ` · Tope ${slider.max}%` : ''}`;
@@ -435,7 +439,7 @@ function closeGoalSheet() {
 function openCurrencySheet() {
   currencyDraft = state.currency;
   setSegmentedIndex(document.getElementById('currencyTargetControl'), currencyDraft === 'USD' ? 1 : 0);
-  document.getElementById('exchangeRateInput').value = state.exchangeRate;
+  document.getElementById('exchangeRateInput').value = inputMoney(state.exchangeRate, 'CRC');
   document.getElementById('currencySheet').classList.add('open');
 }
 
@@ -444,7 +448,7 @@ function closeCurrencySheet() {
 }
 
 function applyCurrencyChange(convertAmounts) {
-  const rate = Math.max(1, Number(document.getElementById('exchangeRateInput').value) || 510);
+  const rate = Math.max(1, parseMoney(document.getElementById('exchangeRateInput').value, 'CRC') || 510);
   state.exchangeRate = rate;
 
   if (currencyDraft !== state.currency && convertAmounts) {
@@ -494,6 +498,7 @@ function applyCurrencyChange(convertAmounts) {
     state.history.forEach(h => {
       h.income = conv(h.income);
       if (h.savingsAmount) h.savingsAmount = conv(h.savingsAmount);
+      if (h.emergencyCredit) h.emergencyCredit = conv(h.emergencyCredit);
       if (h.amounts) Object.keys(h.amounts).forEach(k => { h.amounts[k] = conv(h.amounts[k]); });
       if (Array.isArray(h.allocations)) h.allocations.forEach(a => { a.amount = conv(a.amount); });
       if (Array.isArray(h.buckets) && h.buckets !== h.allocations) h.buckets.forEach(b => { b.amount = conv(b.amount); });
@@ -643,7 +648,7 @@ function toggleEnvelopePayment(dist, key) {
     history.unshift({
       id: 'envelope_' + (globalThis.crypto?.randomUUID?.() || Date.now()), kind: 'envelopePayment',
       date: new Date().toISOString(), budgetDate: movementDate(dist.period), paymentPeriodKey: dist.period.key,
-      envelopeId: key, creditedGoalId, income: amount, concept: envelope?.name || 'Deudas'
+      envelopeId: key, creditedGoalId, ...(key === 'savings' && { emergencyCredit: dist.emergencySuggestion }), income: amount, concept: envelope?.name || 'Deudas'
     });
   }
   if (!changeEnvelopePayments(history, { ...state.checkedKeys, [key]: !checked }, goalChanges)) return;
@@ -674,6 +679,8 @@ function clearExtraDraft() {
 }
 
 function initEvents() {
+  const exchangeRate = document.getElementById('exchangeRateInput');
+  exchangeRate.addEventListener('input', () => editAmount(exchangeRate, 'CRC'));
   document.addEventListener('click', event => {
     const dateField = event.target.closest('input[type="date"]');
     if (!dateField?.showPicker) return;
@@ -861,13 +868,29 @@ function initEvents() {
 
   document.getElementById('envelopesList').addEventListener('change', event => {
     const { id, value } = event.target;
-    const field = id === 'savingsStrategy' ? 'savingsStrategy' : id === 'emergencyBalance' ? 'emergencyBalance' : null;
-    if (!field) return;
+    const field = id === 'savingsStrategy' ? 'savingsStrategy' : null;
+    if (!field) {
+      if (!event.target.matches('[data-goal-free-percent]')) return;
+      const goal = state.goals.find(item => item.id === event.target.dataset.goal);
+      if (!goal) return;
+      const before = goal.freePercent;
+      const used = state.goals.reduce((sum, item) => sum + (item !== goal ? item.freePercent || 0 : 0), 0);
+      const percent = event.target.valueAsNumber;
+      if (value !== '' && (!Number.isInteger(percent) || percent < 0 || percent > Math.max(0, 100 - used))) {
+        showToast('Ingresa un porcentaje dentro del disponible');
+        event.target.value = before ?? '';
+        return;
+      }
+      goal.freePercent = value === '' ? null : percent;
+      if (!saveState()) goal.freePercent = before;
+      renderSplitView();
+      return;
+    }
     const prior = state.core.savings[field];
-    state.core.savings[field] = field === 'savingsStrategy' ? (value === 'emergency' ? 'emergency' : 'balanced') : parseNum(value);
+    state.core.savings[field] = value === 'emergency' ? 'emergency' : 'balanced';
     if (!saveState()) state.core.savings[field] = prior;
     renderSplitView();
-    if (field === 'savingsStrategy') document.getElementById(id)?.focus();
+    document.getElementById(id)?.focus();
   });
 
   const surplusDialog = document.getElementById('surplusDialog');
@@ -1191,7 +1214,7 @@ function initEvents() {
     if (!editingItemRef) return;
     const obj = getItemObj(editingItemRef.type, editingItemRef.id);
     if (!obj) return;
-    if (editingItemRef.id === 'savings') {
+    if (editingItemRef.id === 'savings' && obj.data.lockedPercent) {
       obj.data.lockedPercent = Number(e.target.value);
       obj.data.weight = Math.max(1, obj.data.lockedPercent);
       saveState();
@@ -1202,10 +1225,10 @@ function initEvents() {
     if (obj.data.lockedPercent) return;
     const dist = computeDistribution();
     const locked = dist.variableItems.filter(item => item.lockedPercent);
-    const free = Math.max(0, 100 - locked.reduce((sum, item) => sum + item.lockedPercent, 0));
-    if (!free) return;
+    const free = dist.remainingFreePercent;
+    if (free <= 0) return;
     const weights = Object.fromEntries(Object.entries(dist.autoWeights).filter(([key]) => !locked.some(item => item.id === key)));
-    const weight = weightForShare(weights, editingItemRef.id, Number(e.target.value) * 100 / free);
+    const weight = weightForShare(weights, editingItemRef.id, Math.min(free, Number(e.target.value)) * 100 / free);
     if (weight === null) return;
     obj.data.weight = weight;
     saveState();
