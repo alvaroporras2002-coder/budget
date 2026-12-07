@@ -1,7 +1,8 @@
+import { createTour } from './components/tour.js';
 import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
-import { createOnboarding } from './components/onboarding.js?v=guia-desde-cero';
+import { createOnboarding } from './components/onboarding.js?v=recorrido';
 import { formatDate, getPayPeriod, monthlyShare } from './domain/calendar.js';
 import { activatePeriod, convertReportedIncome, rememberPeriod, reportedIncomeForPeriod, syncIncome } from './state/pay-periods.js?v=moni-design';
 import { createCalendarControls } from './components/pay-calendar.js?v=moni-design';
@@ -143,8 +144,9 @@ function applySetup(setup) {
   return true;
 }
 
-const { openOnboarding, openGuide } = createOnboarding({
-  state, setBodyLocked, esc, applySetup
+const openGuide = createTour({ state, switchTab });
+const { openOnboarding } = createOnboarding({
+  state, setBodyLocked, esc, applySetup, startTour: openGuide
 });
 
 const TABS_ORDER = ['split', 'extras', 'goals', 'advice', 'history', 'settings'];

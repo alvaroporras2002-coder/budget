@@ -1,0 +1,26 @@
+#appTour {
+  position: fixed;
+  z-index: 90;
+  inset-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  width: auto;
+  max-width: 32rem;
+  margin-inline: auto;
+  max-height: 42dvh;
+  overflow: auto;
+  padding: .9rem 1rem;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  border: 1px solid var(--ios-blue);
+  border-radius: 1rem;
+  box-shadow: 0 12px 40px #192b4844;
+}
+#appTour h2 { font-size: 1.1rem; margin: .35rem 0; }
+#appTour p { margin: 0 0 .6rem; }
+.app-tour-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.app-tour-actions [data-tour="next"] { margin-inline-start: auto; }
+.app-tour-target { outline: 3px solid var(--ios-blue); outline-offset: 3px; }
+body:has(dialog[open], .sheet-backdrop.open, #onboardingModal.open) #appTour { visibility: hidden; }
+@media (max-height: 510px) {
+  #appTour { bottom: 1rem; max-width: 22rem; margin-inline-end: 0; }
+}
