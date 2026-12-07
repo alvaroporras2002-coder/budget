@@ -27,16 +27,20 @@ export function createTour({ switchTab, state }) {
   panel.setAttribute('aria-label', 'Recorrido de MONI');
   panel.innerHTML = `
     <div aria-live="polite">
-      <small></small>
+      <div class="app-tour-top"><small></small><button type="button" class="app-tour-close" data-tour="stop" aria-label="Salir del recorrido">×</button></div>
+      <progress aria-label="Progreso del recorrido"></progress>
       <h2 tabindex="-1"></h2>
       <p></p>
     </div>
     <div class="app-tour-actions">
-      <button type="button" class="btn-secondary" data-tour="stop">Salir</button>
-      <button type="button" class="btn-secondary" data-tour="back">Anterior</button>
+      <button type="button" class="btn-secondary" data-tour="back">‹ Anterior</button>
       <button type="button" class="btn-primary" data-tour="next">Siguiente</button>
     </div>`;
-  document.body.append(panel);
+  const spotlight = document.createElement('div');
+  spotlight.id = 'appTourSpotlight';
+  spotlight.hidden = true;
+  spotlight.setAttribute('aria-hidden', 'true');
+  document.body.append(spotlight, panel);
   const title = panel.querySelector('h2');
   const counter = panel.querySelector('small');
   const copy = panel.querySelector('p');
@@ -45,19 +49,69 @@ export function createTour({ switchTab, state }) {
   let index = -1;
   let target;
   let opener;
+  let frame;
+  const progress = panel.querySelector("progress");
+  progress.max = steps.length;
 
   const visible = node => node.getClientRects().length > 0;
   function clearTarget() { target?.classList.remove('app-tour-target'); }
+  function positionBubble() {
+    if (index < 0) return;
+    const gutter = 12;
+    const gap = 16;
+    const viewportX = document.documentElement.clientWidth;
+    const viewportY = window.innerHeight;
+    const bounds = target?.isConnected && visible(target) ? target.getBoundingClientRect() : null;
+    const near = bounds && bounds.bottom > 0 && bounds.top < viewportY;
+    spotlight.hidden = !near;
+    panel.dataset.anchor = 'none';
+    if (!near) {
+      panel.style.left = Math.max(gutter, (viewportX - panel.offsetWidth) / 2) + 'px';
+      panel.style.top = Math.max(gutter, viewportY - panel.offsetHeight - 82) + 'px';
+      return;
+    }
+    const left = Math.max(3, bounds.left - 5);
+    const top = Math.max(3, bounds.top - 5);
+    const right = Math.min(viewportX - 3, bounds.right + 5);
+    const bottom = Math.min(viewportY - 3, bounds.bottom + 5);
+    Object.assign(spotlight.style, {
+      left: left + 'px', top: top + 'px', width: right - left + 'px', height: bottom - top + 'px'
+    });
+    const width = panel.offsetWidth;
+    const height = panel.offsetHeight;
+    const middle = (left + right) / 2;
+    const clamp = (value, min, max) => Math.min(Math.max(min, max), Math.max(min, value));
+    const panelX = clamp(middle - width / 2, gutter, viewportX - width - gutter);
+    const above = top - gap - gutter;
+    const below = viewportY - bottom - gap - gutter;
+    const placeBelow = below >= height || below >= above;
+    const space = placeBelow ? below : above;
+    const panelY = placeBelow ? bottom + gap : top - height - gap;
+    panel.dataset.anchor = space >= height ? (placeBelow ? 'below' : 'above') : 'none';
+    panel.style.setProperty('--tour-pointer', clamp(middle - panelX, 21, width - 21) + 'px');
+    panel.style.left = panelX + 'px';
+    panel.style.top = clamp(panelY, gutter, viewportY - height - gutter) + 'px';
+  }
+  function schedulePosition() {
+    if (index < 0 || frame) return;
+    frame = requestAnimationFrame(() => { frame = null; positionBubble(); });
+  }
+  window.addEventListener('resize', schedulePosition);
+  document.addEventListener('scroll', schedulePosition, { passive: true, capture: true });
   function pointAt() {
     clearTarget();
     target = Array.from(document.querySelectorAll(steps[index][1])).find(visible);
-    if (!target) return;
-    target.classList.add('app-tour-target');
-    target.scrollIntoView({ block: 'center', inline: 'nearest' });
+    if (target) {
+      target.classList.add('app-tour-target');
+      target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    }
+    positionBubble();
+    schedulePosition();
   }
   function display() {
     const [tab, , heading, help] = steps[index];
     switchTab(tab);
+    progress.value = index + 1;
     counter.textContent = `Paso ${index + 1} de ${steps.length}`;
     title.textContent = heading;
     copy.textContent = help;
@@ -68,12 +122,14 @@ export function createTour({ switchTab, state }) {
     if (!target && steps[index][1] === '#unassignedCard') {
       copy.textContent += ' La tarjeta aparece cuando hay un sobrante.';
     }
+    positionBubble();
     title.focus({ preventScroll: true });
   }
   function stop() {
     index = -1;
     clearTarget();
     panel.hidden = true;
+    spotlight.hidden = true;
     const focus = opener?.isConnected && visible(opener) ? opener : document.getElementById('headerTitle');
     focus?.focus({ preventScroll: true });
   }

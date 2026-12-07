@@ -1,26 +1,45 @@
 #appTour {
   position: fixed;
-  z-index: 90;
-  inset-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
-  bottom: calc(5.5rem + env(safe-area-inset-bottom));
-  width: auto;
-  max-width: 32rem;
-  margin-inline: auto;
-  max-height: 42dvh;
-  overflow: auto;
-  padding: .9rem 1rem;
+  z-index: 92;
+  width: min(23rem, calc(100vw - 24px));
+  max-height: 52dvh;
+  box-sizing: border-box;
+  padding: 1rem;
   background: var(--bg-base);
   color: var(--text-primary);
-  border: 1px solid var(--ios-blue);
-  border-radius: 1rem;
-  box-shadow: 0 12px 40px #192b4844;
+  border: 1px solid var(--glass-border);
+  border-radius: 1.1rem;
+  box-shadow: 0 12px 32px #10182855;
 }
-#appTour h2 { font-size: 1.1rem; margin: .35rem 0; }
-#appTour p { margin: 0 0 .6rem; }
-.app-tour-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
-.app-tour-actions [data-tour="next"] { margin-inline-start: auto; }
-.app-tour-target { outline: 3px solid var(--ios-blue); outline-offset: 3px; }
-body:has(dialog[open], .sheet-backdrop.open, #onboardingModal.open) #appTour { visibility: hidden; }
-@media (max-height: 510px) {
-  #appTour { bottom: 1rem; max-width: 22rem; margin-inline-end: 0; }
+#appTour > div:first-child { max-height: calc(52dvh - 5.5rem); overflow: auto; }
+#appTour::after {
+  position: absolute;
+  left: var(--tour-pointer);
+  width: .85rem;
+  height: .85rem;
+  background: var(--bg-base);
+  content: "";
+  transform: translateX(-50%) rotate(45deg);
+}
+#appTour[data-anchor="none"]::after { display: none; }
+#appTour[data-anchor="below"]::after { top: -.45rem; border-top: 1px solid var(--glass-border); border-left: 1px solid var(--glass-border); }
+#appTour[data-anchor="above"]::after { bottom: -.45rem; border-bottom: 1px solid var(--glass-border); border-right: 1px solid var(--glass-border); }
+.app-tour-top, .app-tour-actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.app-tour-close { border: 0; border-radius: 50%; background: var(--fill-soft); color: inherit; min-width: 44px; min-height: 44px; font-size: 1.3rem; cursor: pointer; }
+.app-tour-actions button { width: auto; min-height: 44px; padding-inline: .8rem; }
+.app-tour-actions button:disabled { visibility: hidden; }
+#appTour progress { display: block; width: 100%; height: .28rem; accent-color: var(--ios-blue); }
+#appTour h2 { font-size: 1.12rem; line-height: 1.25; margin: .6rem 0 .35rem; }
+#appTour p { margin: 0 0 .7rem; font-size: .9rem; line-height: 1.45; }
+#appTourSpotlight {
+  position: fixed;
+  z-index: 91;
+  border-radius: .8rem;
+  pointer-events: none;
+  box-shadow: 0 0 0 3px var(--ios-blue), 0 0 0 200vmax #10182888;
+}
+.app-tour-target { outline: 2px solid var(--ios-blue); outline-offset: 2px; }
+body:has(dialog[open], .sheet-backdrop.open, #onboardingModal.open) :is(#appTour, #appTourSpotlight) { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  #appTourSpotlight { transition: top .18s ease-out, left .18s ease-out, width .18s ease-out, height .18s ease-out; }
 }
