@@ -520,7 +520,6 @@ html.dark .product-dialog::backdrop { background: #000b; }
 .ob-fields, .ob-category { display: grid; gap: .65rem; }
 .ob-fields label { display: block; font-weight: 650; }
 .ob-fields label .input-box { margin-top: .25rem; }
-.ob-fields .ob-inline { display: flex; align-items: center; gap: .5rem; }
 .ob-category { border: 1px solid var(--glass-border); border-radius: .6rem; padding: .55rem; min-width: 0; }
 .ob-category legend { padding-inline: .25rem; }
 @media (prefers-reduced-motion: reduce) {
