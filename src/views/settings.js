@@ -1,5 +1,6 @@
 import { themes } from '../components/appearance.js';
-import { paymentReminder } from '../domain/commitments.js';
+import { formatDate, todayDate } from '../domain/calendar.js';
+import { nextPaymentDate, paymentReminder } from '../domain/commitments.js';
 import { icon, iconChoices, savedIconName } from '../components/icons.js';
 
 export const sections = {
@@ -75,6 +76,7 @@ export const markup = `
   </div>
 
   <div class="settings-section" data-settings-panel="calendar" hidden>
+    <section class="glass-card p-16" id="settingsUpcomingPayments"></section>
     <section class="glass-card p-16" id="settingsCalendarFields"></section>
   </div>
 
@@ -124,12 +126,8 @@ export const markup = `
   </div>
 
   <div class="settings-section" data-settings-panel="categories" hidden>
-  <!-- Sección Dedicada: Añadir Otro Gasto Personalizado -->
-  <section class="glass-card p-16">
-    <div class="text-center mb-10">
-      <h2 style="font-size:1rem;font-weight:800;margin:0;">Añadir gasto personalizado</h2>
-      <p class="txt-sec" style="font-size:0.75rem;margin:0.2rem 0 0;">Crea cualquier rubro con título, ícono y modo (Fijo, Auto o No uso)</p>
-    </div>
+  <details class="glass-card p-16 compact-section" id="customCategoryForm">
+    <summary>Añadir categoría</summary>
 
     <div class="flex flex-col gap-10">
       <div>
@@ -168,7 +166,7 @@ export const markup = `
         + Añadir a mi lista de gastos
       </button>
     </div>
-  </section>
+  </details>
 
   <!-- Mis Deudas Detalladas -->
   <section class="glass-card p-16">
@@ -243,6 +241,16 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
     applyFontScale();
     renderInlineEmojiPicker();
 
+    const upcoming = [...dist.fixedItems, ...state.debts.filter(debt => debt.active)]
+      .map(item => ({ name: item.name, date: nextPaymentDate(item) }))
+      .filter(item => item.date && item.date >= todayDate())
+      .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
+    document.getElementById('settingsUpcomingPayments').innerHTML = `
+      <h2>Próximos pagos</h2>
+      <p>Próximo cobro del período: <strong>${formatDate(dist.period.next)}</strong></p>
+      <p>Fijos por reservar en este cobro: <strong>${fmtMoney(dist.totalFixedRequired)}</strong></p>
+      ${upcoming.length ? `<ul>${upcoming.map(item => `<li>${esc(item.name)} · ${formatDate(item.date)}</li>`).join('')}</ul>`
+        : '<p class="txt-sec">Añade fechas de vencimiento a tus compromisos para verlos aquí.</p>'}`;
     const pNameEl = document.getElementById('profileNameInput');
     const pAgeEl = document.getElementById('profileAgeInput');
     const pGoalEl = document.getElementById('profileGoalSelect');
@@ -278,25 +286,19 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
     dEl.querySelectorAll('.set-edit-debt').forEach(b => b.addEventListener('click', () => openDebtSheet(b.dataset.id)));
 
     function buildModeRow(type, id, emoji, name, cfg) {
-      const idx = cfg.mode === 'fixed' ? 0 : (cfg.mode === 'variable' ? 1 : 2);
       const pct = (dist.normalizedShare[id] || 0).toFixed(0);
-      const rightTxt = cfg.mode === 'fixed' ? fmtMoney(cfg.fixedAmount) : (cfg.mode === 'variable' ? `${pct}% Auto` : 'No uso');
+      const rightTxt = cfg.mode === 'fixed' ? fmtMoney(cfg.fixedAmount) : (cfg.mode === 'variable' ? `${pct} % automático` : 'Inactivo');
       return `
         <div class="flex flex-col gap-6">
-          <div class="flex items-center justify-between gap-8">
-            <div class="flex items-center gap-8 min-w-0">
+          <button type="button" class="category-row set-open-item" data-type="${type}" data-id="${id}">
+            <span class="flex items-center gap-8 min-w-0">
               <span style="font-size:1.0625rem;">${icon(savedIconName(emoji))}</span>
               <span class="truncate" style="font-size:0.875rem;font-weight:700;">${esc(name)}</span>
-            </div>
-            <button type="button" class="mini-pill-btn set-open-item shrink-0" data-type="${type}" data-id="${id}">${rightTxt}</button>
-          </div>
+            </span>
+            <span class="category-mode">${rightTxt} ›</span>
+          </button>
           ${cfg.mode === 'fixed' && cfg.dueDay ? `<small class="txt-sec">${paymentReminder(cfg, dist.period)}</small>` : ''}
-          <div class="segmented cols-3 compact" data-index="${idx}">
-            <div class="segmented-thumb"></div>
-            <button type="button" class="segmented-btn set-mode-btn ${idx === 0 ? 'is-active' : ''}" data-type="${type}" data-id="${id}" data-mode="fixed">${icon('lock')} Fijo</button>
-            <button type="button" class="segmented-btn set-mode-btn ${idx === 1 ? 'is-active' : ''}" data-type="${type}" data-id="${id}" data-mode="variable">${icon('bolt')} Auto</button>
-            <button type="button" class="segmented-btn set-mode-btn ${idx === 2 ? 'is-active' : ''}" data-type="${type}" data-id="${id}" data-mode="unused">${icon('ban')} No uso</button>
-          </div>
+
         </div>
       `;
     }
@@ -304,25 +306,6 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
     document.getElementById('settingsCoreList').innerHTML = CORE_CATEGORIES.map(c => buildModeRow('core', c.key, c.emoji, c.name, state.core[c.key])).join('');
     document.getElementById('settingsServicesList').innerHTML = state.services.map(s => buildModeRow('service', s.id, s.emoji, s.name, s)).join('');
     document.getElementById('settingsFixedTotal').textContent = fmtMoney(dist.totalFixedMonthly);
-
-    document.querySelectorAll('.set-mode-btn').forEach(b => {
-      b.addEventListener('click', () => {
-        const { type, id, mode } = b.dataset;
-        if (type === 'core') {
-          state.core[id].mode = mode;
-          if (mode !== 'variable') state.core[id].lockedPercent = null;
-        }
-        else {
-          const s = state.services.find(x => x.id === id);
-          if (s) {
-            s.mode = mode;
-            if (mode !== 'variable') s.lockedPercent = null;
-          }
-        }
-        saveState();
-        renderSettingsView();
-      });
-    });
 
     document.querySelectorAll('.set-open-item').forEach(b => {
       b.addEventListener('click', () => openItemSheet(b.dataset.type, b.dataset.id));

@@ -2,7 +2,7 @@ import { formatDate, todayDate } from '../domain/calendar.js';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon } from '../components/icons.js';
 
-const filters = { all: 'Todos', salary: 'Pagos', extra: 'Extras', goal: 'Aportes' };
+const filters = { all: 'Todos', salary: 'Pagos', extra: 'Extras', goal: 'Aportes', expense: 'Gastos' };
 const dateHeading = new Intl.DateTimeFormat('es-CR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const typeIcon = { salary: 'calendar', extra: 'clock', goal: 'savings' };
 
@@ -21,7 +21,7 @@ export const markup = `
 </main>
 `;
 
-export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm, openExpenseFromHistory, saveState, showToast, state }) {
+export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm, openExpenseFromHistory, addExpense, saveState, showToast, state }) {
   const view = document.getElementById('view-history');
   const list = document.getElementById('historyList');
   let filter = 'all';
@@ -37,6 +37,7 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
   });
 
   list.addEventListener('click', event => {
+    if (event.target.closest('[data-history-add]')) { addExpense(); return; }
     const expenseButton = event.target.closest('[data-open-expense]');
     if (expenseButton) {
       const expense = state.expenses.find(item => item.id === expenseButton.dataset.openExpense);
@@ -88,6 +89,7 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
           <strong class="${isGoal || isPayment ? '' : 'txt-green'}">${isPayment ? '−' : isGoal ? '' : '+'}${fmtMoney(entry.income)}</strong>
         </summary>
         <div class="row-detail">
+          ${entry.sourceName ? `<p class="txt-sec">Desde ${esc(entry.sourceName)}</p>` : ''}
           ${spending !== null ? `<p class="txt-sec">${formatDate(entry.periodStart)} – ${formatDate(entry.periodEnd)}</p>` : ''}
           ${rows.map(row => `<div class="history-detail-row"><span>${esc(row.name?.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, ''))}</span><strong>${fmtMoney(row.amount)}</strong></div>`).join('')}
           ${isPayment ? '<p>Sobre marcado como listo</p>' : entry.allocations ? '<p>Aplicado al presupuesto del período</p>' : entry.connected ? '<p>Reparto propuesto como referencia</p>' : `<p>Ahorro o meta <strong>${fmtMoney(saved || 0)}</strong></p>`}
@@ -99,8 +101,8 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
 
   function renderHistoryView() {
     document.getElementById('totalSavedHero').textContent = fmtMoney(getTotalSavedInHistory());
-    const total = state.history.reduce((sum, entry) => sum + (entry.kind === 'envelopePayment' ? 0 : (entry.income || 0)), 0);
-    document.getElementById('totalIncomeHero').textContent = `Total de registros: ${fmtMoney(total)}`;
+    const total = state.history.reduce((sum, entry) => sum + (entry.kind === 'envelopePayment' || entry.kind === 'goal' ? 0 : (entry.income || 0)), 0);
+    document.getElementById('totalIncomeHero').textContent = `Ingresos registrados: ${fmtMoney(total)}`;
     document.getElementById('historyCountText').textContent =
       `${state.history.length} ${state.history.length === 1 ? 'registro' : 'registros'}`;
 
@@ -115,12 +117,12 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
       });
     }
 
-    if (filter === 'all') {
+    if (filter === 'all' || filter === 'expense') {
       for (const expense of state.expenses) {
         movements.push({
           date: expense.date,
           html: `<button type="button" class="ledger-row" data-open-expense="${esc(expense.id)}">
-            ${icon(envelopeIcons[expense.category])}<span>${esc(expense.note || expense.categoryName)}</span>
+            ${icon(envelopeIcons[expense.category])}<span>${esc(expense.note || expense.categoryName)}${expense.note ? `<small>${esc(expense.categoryName)}</small>` : ''}</span>
             <strong>−${fmtMoney(expense.amount)}</strong>
           </button>`
         });
@@ -141,6 +143,7 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
       <section class="glass-card empty-state">
         ${icon('clock')}<h2>${filter === 'all' ? 'Todavía no hay movimientos' : 'No hay movimientos de este tipo'}</h2>
         ${filter === 'all' ? '<p class="txt-sec">Aquí verás los pagos, extras, aportes y gastos que registres.</p>' : ''}
+        ${filter === 'all' || filter === 'expense' ? '<button type="button" class="btn-primary" data-history-add>Registrar gasto</button>' : ''}
       </section>`;
   }
 

@@ -1,0 +1,81 @@
+/* Mobile controls share the active theme's surface and accent colors. */
+.app-shell {
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
+
+body:has(.app-shell:not([hidden]))::before { opacity: .32; }
+
+.tab-view .glass-card, .budget-totals, .period-trigger {
+  background-color: var(--glass-bg-strong);
+  border-color: color-mix(in srgb, var(--glass-border) 60%, transparent);
+  box-shadow: none;
+}
+
+.balance-hero strong, .budget-totals strong, .envelope-numbers, .ledger-row strong {
+  font-variant-numeric: tabular-nums;
+}
+#nextBudgetPayday { font-size: .86rem; font-weight: 600; }
+#budgetPrimaryAction, #closeIncomeEditorBtn { width: 100%; }
+.pay-calendar { margin-block: .25rem; }
+.period-trigger, .icon-control, .text-control, .tab-btn { min-height: 44px; }
+.icon-control { min-width: 44px; }
+.input-box { min-height: 44px; font-size: max(16px, 1rem); }
+button:disabled { opacity: .52; cursor: default; }
+.header-title:focus, .ob-intro h2:focus, .settings-section h2:focus { outline: none; }
+
+.ios-tabbar {
+  background: var(--glass-bg-strong);
+  background: color-mix(in srgb, var(--glass-bg-strong) 92%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.tab-btn { min-height: 52px; }
+.tab-btn span { font-size: clamp(.63rem, 2.7vw, .78rem); }
+.history-filters { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; }
+.history-filters button { min-height: 44px; padding-inline: .1rem; }
+.ledger-row small { display: block; color: var(--text-secondary); margin-top: .2rem; }
+
+.category-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  min-height: 44px;
+  padding: .45rem 0;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--separator);
+  text-align: start;
+}
+.category-mode, .local-access-note { color: var(--text-secondary); font-size: .83rem; }
+.local-access-note { margin: .2rem 0 0; text-align: center; }
+#settingsUpcomingPayments ul { padding: 0; list-style: none; }
+#settingsUpcomingPayments li { padding-block: .45rem; border-bottom: 1px solid var(--separator); }
+
+@media (max-width: 600px) {
+  #expenseDialog {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-radius: 1.35rem 1.35rem 0 0;
+  }
+  .app-shell:has(input:not([type="radio"], [type="checkbox"], [type="range"]):focus) .tabbar-wrap {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #expenseDialog[open] { animation: expense-sheet-in 220ms ease-out both; }
+  @keyframes expense-sheet-in {
+    from { opacity: .75; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@media (forced-colors: active) {
+  .category-row, .ios-tabbar { border-color: ButtonText; }
+}

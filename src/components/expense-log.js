@@ -20,7 +20,8 @@ export const expenseMarkup = `
       <label>Categoría <select class="input-box" id="expenseCategory" required></select></label>
       <div id="expenseDebtFields" hidden>
         <label>Deuda <select class="input-box" id="expenseDebt"></select></label>
-        <label>Abono al capital <input class="input-box" id="expensePrincipal" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" /></label>
+        <label>Abono al capital de la deuda <input class="input-box" id="expensePrincipal" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" /></label>
+        <p class="txt-sec">El gasto se registra completo. Solo el abono al capital reduce el saldo de la deuda.</p>
       </div>
       <details class="expense-options" id="expenseOptions">
         <summary>Fecha y nota</summary>
@@ -69,6 +70,7 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
     if (expense && !categories.some(item => item.id === expense.category)) {
       categories.push({ id: expense.category, name: expense.categoryName });
     }
+    if (!categories.length) { showToast('Activa al menos un sobre para registrar un gasto'); return; }
     categoryField.textContent = '';
     categories.forEach(item => categoryField.appendChild(new Option(item.name, item.id)));
     categoryField.value = category ?? expense?.category ?? categories[0].id;
@@ -81,6 +83,7 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
     date.max = end;
     date.value = expense?.date ?? (today >= start && today <= end ? today : start);
     amount.value = expense?.amount ?? '';
+    amount.inputMode = state.currency === 'USD' ? 'decimal' : 'numeric';
     amount.step = state.currency === 'CRC' ? '1' : '0.01';
     amount.min = amount.step;
     note.value = expense?.note ?? '';
