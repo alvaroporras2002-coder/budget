@@ -1,4 +1,4 @@
-import { activeInvestmentsMarkup, createActiveInvestments } from './active-investments.js?v=conversion';
+import { activeInvestmentsMarkup, createActiveInvestments } from './active-investments.js?v=bosque-ux';
 import { editAmount } from '../domain/format.js?v=fondo-emergencia';
 import { calculatePosition, projectInterest } from '../domain/investment.js?v=lotaje';
 
@@ -11,7 +11,7 @@ const symbols = [
 const frequency = '<option value="1">Anual</option><option value="4">Trimestral</option><option value="12" selected>Mensual</option><option value="52">Semanal</option>';
 const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 });
 const forex = new Set(['EUR/USD', 'GBP/USD']);
-const accountCurrencies = { USD: 'Dólar estadounidense', CRC: 'Colón costarricense', EUR: 'Euro', GBP: 'Libra esterlina' };
+const accountCurrencies = { USD: 'Dólar', CRC: 'Colón', EUR: 'Euro', GBP: 'Libra esterlina' };
 function readNumber(value) {
   const text = value.replaceAll(',', '').trim();
   return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text) ? Number(text) : NaN;
@@ -31,24 +31,24 @@ export const markup = `
     <form id="interestForm" class="investment-grid">
       <label>Monto inicial<input name="principal" class="input-box" inputmode="decimal" placeholder="0"></label>
       <label id="contributionLabel"><span>Aporte mensual</span><input name="contribution" class="input-box" inputmode="decimal" placeholder="0"></label>
+      <button id="useMonthlySavings" type="button" class="text-control ux-use-savings">Usar mi ahorro mensual estimado</button>
       <label>Tasa anual nominal (%)<input name="rate" class="input-box" type="number" min="0" max="100" step="any" value="5"></label>
       <label>Plazo en años<input name="years" class="input-box" type="number" min="1" max="60" value="5"></label>
       <label>Frecuencia de aporte<select name="deposits" class="input-box">${frequency}</select></label>
-      <label>Capitalización<select name="compounding" class="input-box">${frequency}</select></label>
+      <label>Capitalización<select name="compounding" class="input-box">${frequency}</select><small class="txt-sec">Si eliges mensual, el interés se suma al saldo cada mes.</small></label>
     </form>
-    <button id="useMonthlySavings" type="button" class="btn-secondary">Usar mi ahorro mensual estimado</button>
   </section>
   <section class="glass-card p-16 investment-tool design-invest-tool" data-invest-panel="position" hidden>
     <h2>Calculadora de riesgo y volumen</h2>
     <label>Instrumento<select name="instrument" id="marketSymbol" class="input-box">${symbols.map(([id, name]) => `<option value="${id}" ${id === 'EUR/USD' ? 'selected' : ''}>${id} · ${name}</option>`).join('')}</select></label>
     <form id="positionForm" class="investment-grid">
-      <label>Divisa de depósito<select name="currency" class="input-box">${Object.entries(accountCurrencies).map(([id, name]) => `<option value="${id}">${name} (${id})</option>`).join('')}</select></label>
-      <label>Stop loss (en pips)<input name="stopPips" class="input-box" inputmode="decimal" value="200" required></label>
+      <label>Divisa de depósito<select name="currency" class="input-box">${Object.entries(accountCurrencies).map(([id, name]) => `<option value="${id}">${id} · ${name}</option>`).join('')}</select></label>
       <label>Saldo de la cuenta<input name="balance" class="input-box" inputmode="decimal" value="100,000" required></label>
       <div class="position-risk">
         <label>Riesgo<input name="riskInput" class="input-box" inputmode="decimal" value="2" required></label>
         <label>Modo<select name="riskMode" class="input-box"><option value="percent">%</option><option value="amount">Monto fijo</option></select></label>
       </div>
+      <label>Stop loss (en pips)<input name="stopPips" class="input-box" inputmode="decimal" value="200" required><small class="txt-sec">Distancia a la que cerrarías si el precio va en tu contra.</small></label>
       <details class="design-contract"><summary>Datos del contrato</summary>
         <label>Tamaño de 1 pip<input name="pipSize" class="input-box" inputmode="decimal" value="0.0001" required></label>
         <label>Unidades por lote<input name="unitsPerLot" class="input-box" inputmode="decimal" value="100,000" required></label>
@@ -113,6 +113,11 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
       1: 'Aporte anual', 4: 'Aporte trimestral', 12: 'Aporte mensual', 52: 'Aporte semanal'
     }[projection.deposits];
     const result = projectInterest(projection);
+    get('interestChart').hidden = !result.contributed;
+    if (!result.contributed) {
+      get('interestResults').textContent = 'Ingresa un monto para ver la proyección.';
+      return;
+    }
     get('interestResults').innerHTML = `<span>Monto final estimado</span><strong>${fmtMoney(result.total)}</strong>
       <div class="design-interest-breakdown"><span>Aportes <b>${fmtMoney(result.contributed)}</b></span>
       <span>Intereses <b>${fmtMoney(result.interest)}</b></span></div>`;

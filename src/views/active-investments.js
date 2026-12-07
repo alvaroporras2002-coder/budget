@@ -6,12 +6,13 @@ const types = savingsProducts.risk;
 
 export const activeInvestmentsMarkup = `
   <section class="investment-tool" data-invest-panel="active" hidden>
-    <div class="glass-card p-16">
-      <strong>Tipo de cambio</strong>
+    <div class="balance-hero investment-total">
+      <span>Total invertido por moneda</span>
+      <div id="investmentTotals"></div>
       <p id="investmentFx" class="txt-sec" aria-live="polite"></p>
       <p id="investmentSettlement" class="txt-sec"></p>
     </div>
-    <button type="button" id="addInvestmentBtn" class="btn-primary">Añadir inversión</button>
+    <div class="section-row"><h2>Mis inversiones</h2><button type="button" id="addInvestmentBtn" class="text-control">+ Añadir inversión</button></div>
     <div id="activeInvestmentList" class="flex flex-col gap-12"></div>
     <dialog id="activeInvestmentDialog" class="product-dialog" aria-labelledby="activeInvestmentTitle">
       <form class="product-form">
@@ -47,18 +48,16 @@ export function createActiveInvestments({ state, saveState, computeDistribution 
     const rows = state.investments;
     const totals = { CRC: 0, USD: 0 };
     for (const row of rows) totals[row.currency] += row.amount;
-    list.innerHTML = rows.length ? `
-      <section class="glass-card p-16">
-        <strong>Total invertido por moneda</strong>
-        <p>${Object.entries(totals).filter(([, value]) => value > 0)
-          .map(([unit, value]) => `${fmtMoney(value, unit)} ${unit}`).join(' · ')}</p>
-        ${quote && totals.USD ? `<small>Total aproximado en colones: ${fmtMoney(totals.CRC + totals.USD * quote.rate, 'CRC')}</small>` : ''}
-      </section>
-      ${rows.map(row => `<article class="glass-card p-16 goal-card">
-        <div class="goal-heading"><div><h2>${esc(row.title)}</h2><p>${types[row.type]} · ${row.currency}</p></div></div>
-        <strong>${fmtMoney(row.amount, row.currency)}</strong>
-        <button type="button" class="btn-secondary" data-edit-investment="${esc(row.id)}">Editar</button>
-      </article>`).join('')}` : '<p class="txt-sec">Agrega una inversión para llevar el registro de tu capital invertido.</p>';
+    get('investmentTotals').innerHTML = rows.length ? `
+      <strong>${Object.entries(totals).filter(([, value]) => value > 0)
+        .map(([unit, value]) => `${fmtMoney(value, unit)} ${unit}`).join(' · ')}</strong>
+      ${quote && totals.USD ? `<small>≈ ${fmtMoney(totals.CRC + totals.USD * quote.rate, 'CRC')}</small>` : ''}
+    ` : '';
+    list.innerHTML = rows.length ? rows.map(row => `
+      <button type="button" class="investment-row" data-edit-investment="${esc(row.id)}">
+        <span><strong>${esc(row.title)}</strong><small>${types[row.type]} · ${row.currency}</small></span>
+        <strong>${fmtMoney(row.amount, row.currency)} <span aria-hidden="true">›</span></strong>
+      </button>`).join('') : '<p class="txt-sec">Agrega una inversión para llevar el registro de tu capital invertido.</p>';
   }
 
   function renderQuote() {

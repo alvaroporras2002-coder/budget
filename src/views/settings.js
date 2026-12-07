@@ -32,7 +32,7 @@ export const markup = `
         <h2>${title}</h2>
         <div class="glass-card row-list">
           ${keys.map(key => key === 'guide' ? `<button id="openAppGuideBtn" type="button" class="ledger-row settings-row">
-            ${icon('book')}<span>Cómo funciona</span>${icon('chevron')}
+            ${icon('book')}<span>Recorrido guiado</span>${icon('chevron')}
           </button>` : `<button type="button" class="ledger-row settings-row" data-settings-section="${key}">
             ${icon(sections[key].icon)}<span>${sections[key].label}</span>
             <small id="settingsPreview-${key}"></small>${icon('chevron')}
@@ -258,6 +258,7 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
 
   function renderSettingsView() {
     const dist = computeDistribution();
+    document.getElementById('settingsPreview-categories').textContent = `${dist.activeItems.length} sobres · ${dist.activeDebts.length} ${dist.activeDebts.length === 1 ? 'deuda' : 'deudas'}`;
     syncCurrencyUI();
     applyFontScale();
     renderInlineEmojiPicker();

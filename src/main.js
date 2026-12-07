@@ -1,4 +1,4 @@
-import { createTour } from './components/tour.js?v=foco-ajustado';
+import { createTour } from './components/tour.js?v=bosque-ux';
 import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
@@ -16,12 +16,12 @@ import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/d
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js?v=reparto-manual';
 import { editAmount, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js?v=fondo-emergencia';
-import * as split from './views/split.js?v=limpieza';
-import * as extras from './views/extras.js?v=fondo-emergencia';
-import * as goals from './views/goals.js?v=inversiones-activas';
-import * as advice from './views/advice.js?v=limpieza';
-import * as history from './views/history.js?v=reparto-manual';
-import * as settings from './views/settings.js?v=moni-design';
+import * as split from './views/split.js?v=bosque-ux';
+import * as extras from './views/extras.js?v=bosque-ux';
+import * as goals from './views/goals.js?v=bosque-ux';
+import * as advice from './views/advice.js?v=bosque-ux';
+import * as history from './views/history.js?v=bosque-ux';
+import * as settings from './views/settings.js?v=bosque-ux';
 
 const state = createFreshZeroState();
 const fmtInput = amount => inputMoney(amount, state.currency);
@@ -760,6 +760,14 @@ function initEvents() {
     });
   });
 
+  document.getElementById('budgetViewToggle').addEventListener('click', event => {
+    const button = event.target.closest('[data-view-frequency]');
+    if (!button) return;
+    const select = document.getElementById('budgetViewFrequency');
+    if (select.value === button.dataset.viewFrequency) return;
+    select.value = button.dataset.viewFrequency;
+    select.dispatchEvent(new Event('change'));
+  });
   document.getElementById('budgetViewFrequency').addEventListener('change', event => {
     const frequency = event.target.value;
     if (['monthly', 'biweekly', 'weekly'].includes(frequency) && frequency !== state.period) {

@@ -5,7 +5,7 @@ const sections = {
 
 const steps = [
   ['split', '#editAvailableBtn', 'Empieza con tu cobro', 'Toca Pago reportado para anotar lo que realmente recibiste. Presupuestar es decidir qué harás con ese dinero antes de gastarlo.'],
-  ['split', '#budgetViewFrequency', 'Elige qué período ver', 'Toca Vista. 1M es mes, 1Q es quincena y 1S es semana. Así puedes revisar tu presupuesto en otra frecuencia.'],
+  ['split', '#budgetViewToggle', 'Elige qué período ver', 'Elige una frecuencia. 1M es mes, 1Q es quincena y 1S es semana. Así puedes revisar tu presupuesto en otra frecuencia.'],
   ['split', '#budgetPrimaryAction', 'Registra lo que sucede', 'Toca el botón principal. Si aún falta reportar el cobro, podrás anotarlo. Cuando ya lo hayas reportado, aquí podrás registrar un gasto y elegir de qué sobre sale.'],
   ['split', '#sumFixedAmt', 'Entiende cómo se repartió', 'Los pagos fijos son montos que ya conoces, como el alquiler. Mira el detalle para ver qué se apartó para fijos, sobres automáticos, ahorro y metas.'],
   ['split', '#quickAddCustomBtn', 'Separa dinero en sobres', 'Un sobre agrupa dinero para un propósito, como comida o transporte. Toca Añadir sobre para crear el tuyo. Abre un sobre existente para revisar su monto, editarlo o marcarlo como listo cuando realmente apartes el dinero.'],
@@ -28,7 +28,7 @@ const steps = [
   ['settings', '#settingsAddEnvelopeBtn', 'Configura tus sobres', 'Toca Añadir sobre y elige un nombre. Usa Pago fijo si ya conoces el monto y Automático si quieres asignarle una parte del dinero que quede.', 'categories'],
   ['settings', '#settingsAddDebtBtn', 'Registra una deuda', 'Anota cuánto debes, cuánto pagas por cuota y con qué frecuencia. Así MONI puede reservar parte del cobro para ese pago.', 'categories'],
   ['settings', '#fontScaleControl', 'Adapta la vista a tu gusto', 'En Apariencia puedes probar distintos tamaños de letra y elegir los colores que prefieras. La vista de ejemplo te ayuda a revisar cómo se verá.', 'appearance'],
-  ['settings', '#exportBackupBtn', 'Conserva una copia', 'Toca Exportar respaldo para guardar una copia de tus datos. En esta pantalla también puedes restaurar un respaldo, exportar el calendario o volver a editar tu configuración. Puedes volver al recorrido desde Ajustes → Cómo funciona.', 'data']
+  ['settings', '#exportBackupBtn', 'Conserva una copia', 'Toca Exportar respaldo para guardar una copia de tus datos. En esta pantalla también puedes restaurar un respaldo, exportar el calendario o volver a editar tu configuración. Puedes volver al recorrido desde Ajustes → Recorrido guiado.', 'data']
 ];
 
 export function createTour({ switchTab, setSettingsSection, state }) {
