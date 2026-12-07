@@ -272,6 +272,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     renderDebtsCard(dist);
 
     const listEl = document.getElementById('envelopesList');
+    const savingsOptionsOpen = listEl.querySelector('#savingsOptions')?.open;
     const expanded = new Set([...listEl.querySelectorAll('details[open]')].map(card => card.dataset.cardKey));
     const savingsTargets = savingsRemainderTargets(state, dist);
     const savingsPayment = dist.savingsPayment;
@@ -319,20 +320,31 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
           </summary>
           <div class="envelope-actions">
             ${envelopeExpenses.length ? `<ul class="design-envelope-movements">${envelopeExpenses.map(expense => `<li><span>${esc(expense.note || formatDate(expense.date))}</span><strong>${fmtMoney(expense.amount)}</strong></li>`).join('')}</ul>` : ''}
-            ${it.id === 'savings' ? `<div class="savings-suggestion">
-              <strong>Cómo repartir el ahorro de este cobro</strong>
+            ${it.id === 'savings' ? `<div class="savings-suggestion savings-compact">
+              <strong>${savingsPayment ? 'Reparto registrado' : 'Reparto de este cobro'}</strong>
+              <div class="savings-allocation">
+                <div><span>Fondo de emergencia</span><strong>${fmtMoney(savingsPayment?.emergencyCredit ?? dist.emergencySuggestion)}</strong></div>
+                <div><span>Inversión con riesgo</span><strong>${fmtMoney(savingsPayment?.riskCredit ?? dist.riskSuggestion)}</strong></div>
+                ${savingsPayment?.savingsRemainder > 0 ? `<div><span>Sobrante · ${esc(savingsPayment.savingsDestinationName)}</span><strong>${fmtMoney(savingsPayment.savingsRemainder)}</strong></div>` : ''}
+              </div>
+              ${dist.emergencyTarget > 0 ? `<div class="savings-progress">
+                <div><span>Avance del fondo</span><small>${fmtMoney(dist.emergencyBalance)} de ${fmtMoney(dist.emergencyTarget)}</small></div>
+                <progress value="${Math.min(dist.emergencyBalance, dist.emergencyTarget)}" max="${dist.emergencyTarget}" aria-label="Avance del fondo de emergencia"></progress>
+              </div>` : ''}
+              <div class="savings-actions">
+                ${it.mode !== 'unused' || isDone ? `<button type="button" class="${isDone ? 'btn-secondary' : 'btn-primary'}" data-check="savings" aria-pressed="${isDone}">${isDone ? 'Deshacer confirmación' : 'Confirmar ahorro'}</button>` : ''}
+                ${pillHtml}
+                ${it.mode === 'unused' ? '<button type="button" class="btn-secondary edit-item-btn" data-type="core" data-id="savings">Editar sobre</button>' : ''}
+              </div>
+              <details id="savingsOptions" class="secondary-details" ${savingsOptionsOpen ? 'open' : ''}>
+                <summary>Cambiar reparto</summary>
               <label for="savingsStrategy">Estrategia de reparto
                 <select id="savingsStrategy" class="input-box">
                   <option value="balanced" ${state.core.savings.savingsStrategy !== 'emergency' ? 'selected' : ''}>Reparto sugerido · 80 % / 20 %</option>
                   <option value="emergency" ${state.core.savings.savingsStrategy === 'emergency' ? 'selected' : ''}>Completar el fondo primero</option>
                 </select>
               </label>
-              <div class="savings-allocation" aria-live="polite">
-                <div><span>Fondo de emergencias</span><strong>${fmtMoney(dist.emergencySuggestion)}</strong></div>
-                <div><span>Inversión con riesgo</span><strong>${fmtMoney(dist.riskSuggestion)}</strong></div>
-              </div>
-              ${savingsPayment?.savingsRemainder != null ? `<p>Aporte registrado: ${fmtMoney(savingsPayment.emergencyCredit || 0)} a emergencias y ${fmtMoney(savingsPayment.riskCredit || 0)} a inversión.</p>
-                ${savingsPayment.savingsRemainder > 0 ? `<p>Sobrante enviado a ${esc(savingsPayment.savingsDestinationName)}: ${fmtMoney(savingsPayment.savingsRemainder)}</p>` : ''}` : ''}
+
               ${it.mode !== 'unused' && dist.savingsManualLimit > 0 ? `<details class="secondary-details">
                 <summary>${savingsPayment ? 'Editar montos confirmados' : 'Registrar montos manuales'}</summary>
                 <form id="manualSavingsForm" class="goal-contribution-controls">
@@ -351,18 +363,14 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
                   <button class="btn-primary" type="submit" name="saveManual">Guardar reparto manual</button>
                 </form>
               </details>` : ''}
-              <p>Fondo de emergencia acumulado <strong>${fmtMoney(dist.emergencyBalance)}</strong></p>
-              <p>Ahorro destinado a inversión <strong>${fmtMoney(dist.riskBalance)}</strong></p>
-              <small>Al confirmar, el fondo se actualiza en Metas y el aporte de inversión queda registrado en Inversiones activas. Puedes desmarcar el ahorro para corregirlo.</small>
-              <small>${dist.emergencyTarget > 0 ? 'Meta de emergencia: ' + fmtMoney(dist.emergencyTarget) + (state.core.savings.emergencyTarget ? ' (objetivo personalizado).' : ' (3 meses de gastos básicos).') : 'Configura tus gastos básicos para calcular la meta de emergencia.'}</small>
-              <small>${state.core.savings.savingsStrategy === 'emergency'
-                ? 'Se cubre primero lo que falta del fondo.'
-                : 'El 80 % va al fondo y el 20 % a inversión. Cuando completas la meta del fondo, el resto queda disponible para invertir.'} Es una sugerencia.</small>
+
+              </details>
             </div>` : ''}
             ${goal ? `<label>Aporte del remanente libre (%)
               <input class="input-box" type="number" data-goal-free-percent data-goal="${esc(goal.id)}"
                 min="0" max="${freeLimit}" step="1" placeholder="Sugerido" value="${goal.freePercent ?? ''}" />
             </label><p class="txt-sec">Disponible para esta meta: hasta ${freeLimit} %. Borra el valor para usar el aporte sugerido. El cambio solo afecta el reparto automático libre.</p>` : ''}
+            ${it.id !== 'savings' ? `
             <p class="txt-sec">${isGoal ? `Aporte mensual estimado: ${fmtMoney(it.projectedMonthly)} · Para tu plazo original: ${fmtMoney(it.recommendedMonthly)} al mes` : esc(it.desc)}</p>
             <div class="flex items-center gap-8 flex-wrap">
               ${it.mode === 'unused' && !isDone ? '' : `<button type="button" class="check-circle ${isDone ? 'checked' : ''}" data-check="${esc(it.id)}" aria-pressed="${isDone}" aria-label="${isDone ? 'Desmarcar' : 'Marcar'} ${esc(it.name)}">
@@ -370,9 +378,9 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
               </button>`}
               ${it.id === 'savings' && it.mode !== 'unused' ? `<small>${isDone ? 'Ahorro confirmado' : 'Confirmar ahorro'}</small>` : ''}
               ${pillHtml}
-              ${it.id === 'savings' ? '<button type="button" class="btn-secondary edit-item-btn" data-type="core" data-id="savings">Editar ahorro</button>' : ''}
               ${isGoal || it.id === 'savings' ? '' : `<button type="button" class="btn-secondary" data-envelope-expense="${esc(it.id)}">Registrar gasto</button>`}
             </div>
+            ` : ''}
           </div>
         </details>
         `;
@@ -410,7 +418,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
       unCard.classList.add('hidden');
     }
 
-    listEl.querySelectorAll('.check-circle').forEach(btn => {
+    listEl.querySelectorAll('[data-check]').forEach(btn => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.check;
         toggleEnvelopePayment(dist, key);

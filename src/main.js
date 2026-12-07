@@ -16,7 +16,7 @@ import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/d
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js?v=reparto-manual';
 import { editAmount, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js?v=fondo-emergencia';
-import * as split from './views/split.js?v=orden-vista';
+import * as split from './views/split.js?v=ahorro-compacto';
 import * as extras from './views/extras.js?v=fondo-emergencia';
 import * as goals from './views/goals.js?v=inversiones-activas';
 import * as advice from './views/advice.js?v=conversion';

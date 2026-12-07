@@ -341,3 +341,12 @@ body:has(.app-shell:not([hidden]))::before { opacity: .16; }
     100% { left: 83%; opacity: 0; }
   }
 }
+
+.savings-compact { margin: 0; gap: .65rem; }
+.savings-compact .savings-allocation > div { padding: .5rem .65rem; }
+.savings-progress > div, .savings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; }
+.savings-progress > div { justify-content: space-between; color: var(--text-secondary); }
+.savings-progress progress { display: block; width: 100%; height: .55rem; margin-top: .3rem; accent-color: var(--ios-blue); }
+.savings-actions > :is(.btn-primary, .btn-secondary) { width: auto; }
+.savings-compact #savingsOptions > summary { cursor: pointer; min-height: 44px; align-content: center; }
+.savings-compact #savingsOptions > details { margin-top: .55rem; }
