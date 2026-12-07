@@ -7,18 +7,10 @@ const symbols = [
   ['SOL/USD', 'Solana'], ['AAPL', 'Apple'], ['NVDA', 'NVIDIA'], ['MSFT', 'Microsoft'],
   ['SPY', 'ETF S&P 500'], ['QQQ', 'ETF Nasdaq 100'], ['DIA', 'ETF Dow Jones']
 ];
-const publicCrypto = new Set(['BTC/USD', 'ETH/USD', 'SOL/USD']);
 const frequency = '<option value="1">Anual</option><option value="4">Trimestral</option><option value="12" selected>Mensual</option><option value="52">Semanal</option>';
 const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 });
 const forex = new Set(['EUR/USD', 'GBP/USD']);
 const accountCurrencies = { USD: 'Dólar estadounidense', CRC: 'Colón costarricense', EUR: 'Euro', GBP: 'Libra esterlina' };
-const charts = {
-  'EUR/USD': 'FX-EURUSD', 'GBP/USD': 'FX-GBPUSD', 'XAU/USD': 'OANDA-XAUUSD', 'XAG/USD': 'OANDA-XAGUSD',
-  'BTC/USD': 'COINBASE-BTCUSD', 'ETH/USD': 'COINBASE-ETHUSD', 'SOL/USD': 'COINBASE-SOLUSD',
-  AAPL: 'NASDAQ-AAPL', NVDA: 'NASDAQ-NVDA', MSFT: 'NASDAQ-MSFT',
-  SPY: 'AMEX-SPY', QQQ: 'NASDAQ-QQQ', DIA: 'AMEX-DIA'
-};
-
 function readNumber(value, grouped = false) {
   const text = value.trim().replace(/[\s\u00a0\u202f]/g, '');
   if (grouped && /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(text)) return Number(text.replaceAll(',', ''));
@@ -48,15 +40,6 @@ export const markup = `
   <section class="glass-card p-16 investment-tool">
     <h2>Calculadora de riesgo y volumen</h2>
     <label>Instrumento<select name="instrument" id="marketSymbol" class="input-box">${symbols.map(([id, name]) => `<option value="${id}" ${id === 'EUR/USD' ? 'selected' : ''}>${id} · ${name}</option>`).join('')}</select></label>
-    <section class="market-chart" aria-labelledby="marketChartTitle">
-      <h3 id="marketChartTitle">Precio y gráfico del instrumento</h3>
-      <iframe id="marketChart" loading="lazy"
-        title="Precio y gráfico de mercado" referrerpolicy="no-referrer"></iframe>
-      <p id="marketChartStatus" class="txt-sec" role="status"></p>
-      <details id="marketFallback" hidden><summary>Ver referencia diaria de Forex</summary><p id="marketReference"></p><svg id="marketReferenceLine" viewBox="0 0 240 55" width="100%" height="75" role="img" aria-label="Evolución de la referencia diaria"></svg></details>
-      <p class="txt-sec">Forex y cripto en tiempo real según el proveedor. Algunas bolsas suministran datos con retraso.</p>
-      <div class="position-links"><a id="marketLiveChart" target="_blank" rel="noopener">Abrir gráfico en TradingView</a><a id="marketHistoryChart" target="_blank" rel="noopener">Histórico del instrumento</a></div>
-    </section>
     <form id="positionForm" class="investment-grid">
       <label>Divisa de depósito<select name="currency" class="input-box">${Object.entries(accountCurrencies).map(([id, name]) => `<option value="${id}">${name} (${id})</option>`).join('')}</select></label>
       <label>Stop loss (en pips)<input name="stopPips" class="input-box" inputmode="decimal" value="200" required></label>
@@ -70,15 +53,7 @@ export const markup = `
       <label id="positionConversion" hidden><span id="positionConversionLabel"></span><input name="conversion" class="input-box" inputmode="decimal" disabled></label>
       <button type="submit" class="btn-primary position-submit">Calcular</button>
     </form>
-    <div id="positionResults" class="investment-results" aria-live="polite">Pulsa Calcular para ver lotes, unidades y dinero en riesgo.</div>
-    <p class="txt-sec">Tamaño teórico antes de costos, deslizamiento y redondeo del bróker. Verifica el pip y las unidades por lote de tu contrato.</p>
-    <details>
-      <summary>Cotización de referencia</summary>
-      <p class="txt-sec">Oro, plata, forex y acciones requieren una clave personal de Twelve Data y cobertura para el símbolo.</p>
-      <label>Clave personal<input id="marketKey" class="input-box" type="password" autocomplete="off" spellcheck="false"></label>
-      <button id="refreshQuote" type="button" class="btn-secondary">Actualizar cotización</button>
-      <p id="marketQuote" class="txt-sec" aria-live="polite">La cotización es opcional para calcular.</p>
-    </details>
+    <div id="positionResults" class="investment-results" aria-live="polite" hidden></div>
   </section>
 </main>`;
 
@@ -88,12 +63,8 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
   const position = get('positionForm');
   const moneyFields = [interest.elements.principal, interest.elements.contribution];
   const selectedMarket = get('marketSymbol');
-  const quoteOutput = get('marketQuote');
-  const refresh = get('refreshQuote');
   const conversionField = position.elements.conversion;
-  const quotes = new Map();
   let initialized = false;
-  let quoteRequest;
 
   function grouped(field) {
     if (state.currency !== 'USD') { editColones(field); return; }
@@ -141,77 +112,12 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
   }
 
   const positionOutput = get('positionResults');
-  const resetPosition = () => { positionOutput.textContent = 'Pulsa Calcular para actualizar los resultados.'; };
-  const chartFrame = get('marketChart');
-  let activeChart;
-
-  function renderMarketChart() {
-    const instrument = selectedMarket.value;
-    const chart = charts[instrument];
-    if (!chart) return;
-    const theme = state.darkMode ? 'dark' : 'light';
-    const chartKey = chart + ':' + theme;
-    if (chartKey === activeChart) return;
-    activeChart = chartKey;
-    const symbol = chart.replace('-', ':');
-    const url = new URL('https://s.tradingview.com/widgetembed/');
-    url.search = new URLSearchParams({
-      symbol, interval: '15', theme, style: '1', locale: 'es',
-      timezone: 'America/Costa_Rica', hideideas: '1', hide_side_toolbar: '1'
-    });
-    chartFrame.title = `Precio y gráfico de ${instrument}`;
-    chartFrame.src = url.href;
-    loadMarketReference(instrument, chartKey);
-  }
-
-  async function loadMarketReference(instrument, chartKey) {
-    const panel = get('marketFallback');
-    panel.hidden = !forex.has(instrument);
-    panel.open = false;
-    const output = get('marketReference');
-    const plot = get('marketReferenceLine');
-    const status = get('marketChartStatus');
-    status.textContent = 'Si el gráfico en vivo no carga, puedes abrirlo en TradingView.';
-    plot.replaceChildren();
-    output.textContent = '';
-    if (panel.hidden) return;
-    output.textContent = 'Consultando la referencia diaria…';
-    const [base, quote] = instrument.split('/');
-    const from = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
-    const url = new URL(`https://api.frankfurter.dev/v1/${from}..`);
-    url.search = new URLSearchParams({ base, symbols: quote });
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
-      if (!response.ok) throw new Error('Referencia indisponible');
-      const data = await response.json();
-      if (activeChart !== chartKey) return;
-      const rates = Object.entries(data.rates || {}).sort().map(([date, row]) => [date, row[quote]])
-        .filter(([, rate]) => Number.isFinite(rate) && rate > 0);
-      if (rates.length < 2) throw new Error('Serie incompleta');
-      const [date, rate] = rates.at(-1);
-      output.textContent = `1 ${base} = ${decimal.format(rate)} ${quote} · ${date} · Frankfurter, dato diario.`;
-      const min = Math.min(...rates.map(([, value]) => value));
-      const max = Math.max(...rates.map(([, value]) => value));
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      line.setAttribute('points', rates.map(([, value], index) =>
-        `${4 + index * 232 / (rates.length - 1)},${max === min ? 27.5 : 49 - (value - min) * 43 / (max - min)}`).join(' '));
-      line.setAttribute('fill', 'none');
-      line.setAttribute('stroke', 'currentColor');
-      line.setAttribute('stroke-width', '2');
-      plot.replaceChildren(line);
-    } catch {
-      if (activeChart === chartKey) output.textContent = 'La referencia diaria no está disponible en este momento.';
-    }
-  }
-
+  const resetPosition = () => { positionOutput.hidden = true; };
   function updatePositionInstrument() {
     const symbol = selectedMarket.value;
     const isForex = forex.has(symbol);
     position.elements.pipSize.value = isForex ? '0,0001' : '';
     position.elements.unitsPerLot.value = isForex ? '100000' : '';
-    const chart = charts[symbol];
-    get('marketLiveChart').href = `https://www.tradingview.com/chart/?symbol=${chart.replace('-', '%3A')}`;
-    get('marketHistoryChart').href = `https://www.tradingview.com/symbols/${chart}/`;
   }
 
   function updatePositionCurrency() {
@@ -233,6 +139,7 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
       pipSize: readNumber(pipSize.value), unitsPerLot: readNumber(unitsPerLot.value, true),
       conversion: conversionField.disabled ? 1 : readNumber(conversionField.value)
     });
+    positionOutput.hidden = false;
     if (!result) {
       positionOutput.textContent = 'Revisa que los valores sean positivos y que el riesgo no supere el saldo de la cuenta.';
       return;
@@ -247,54 +154,9 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
   updatePositionInstrument();
   updatePositionCurrency();
 
-  function renderQuote(message = '') {
-    const quote = quotes.get(selectedMarket.value);
-    if (!quote) { quoteOutput.textContent = message || 'La cotización es opcional para calcular.'; return; }
-    const status = quote.closed ? 'Mercado cerrado' : !quote.time ? 'Hora sin verificar'
-      : Date.now() - quote.time > 120000 ? 'Con retraso'
-      : quote.publicCrypto ? 'En vivo (última operación)' : 'Reciente · latencia del proveedor sin verificar';
-    quoteOutput.textContent = [`$${decimal.format(quote.price)} · ${quote.source} · ${status}`,
-      quote.time ? new Date(quote.time).toLocaleString('es-CR') : '', message].filter(Boolean).join(' · ');
-  }
-
   selectedMarket.addEventListener('change', () => {
     updatePositionInstrument();
-    renderMarketChart();
     resetPosition();
-    quoteRequest?.abort();
-    refresh.disabled = false;
-    renderQuote();
-  });
-  refresh.addEventListener('click', async () => {
-    const symbol = selectedMarket.value;
-    const isCrypto = publicCrypto.has(symbol);
-    const key = get('marketKey').value.trim();
-    if (!isCrypto && !key) { renderQuote('Ingresa tu clave personal de Twelve Data o usa un precio manual.'); return; }
-    const url = isCrypto ? new URL(`https://api.exchange.coinbase.com/products/${symbol.replace('/', '-')}/ticker`)
-      : new URL('https://api.twelvedata.com/quote');
-    if (!isCrypto) url.search = new URLSearchParams({ symbol, interval: '1min', apikey: key });
-    const request = new AbortController();
-    quoteRequest = request;
-    const timeout = setTimeout(() => request.abort(), 10000);
-    refresh.disabled = true;
-    renderQuote('Consultando…');
-    try {
-      const response = await fetch(url, { signal: request.signal, referrerPolicy: 'no-referrer' });
-      const data = await response.json();
-      const price = Number(isCrypto ? data.price : data.close);
-      if (!response.ok || data.status === 'error' || !Number.isFinite(price) || price <= 0) throw new Error('Cotización indisponible');
-      quotes.set(symbol, {
-        price, source: isCrypto ? 'Coinbase Exchange' : 'Twelve Data',
-        time: isCrypto ? Date.parse(data.time) : Number(data.timestamp) * 1000,
-        closed: data.is_market_open === false, publicCrypto: isCrypto
-      });
-      if (selectedMarket.value === symbol) renderQuote();
-    } catch {
-      if (selectedMarket.value === symbol) renderQuote('Cotización indisponible. Puedes usar el último dato o ingresar el precio manual.');
-    } finally {
-      clearTimeout(timeout);
-      if (quoteRequest === request) refresh.disabled = false;
-    }
   });
   interest.addEventListener('submit', event => event.preventDefault());
   interest.addEventListener('input', event => {
@@ -328,7 +190,5 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
     const dist = computeDistribution();
     get('investmentBudgetSummary').innerHTML = `<h2>Tu presupuesto</h2><p>Ahorro e inversión en este cobro <strong>${fmtMoney(dist.amounts.savings || 0)}</strong></p>`;
     renderProjection();
-    renderMarketChart();
-    renderQuote();
   };
 }
