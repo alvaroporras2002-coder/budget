@@ -1,3 +1,4 @@
+import { activeInvestmentsMarkup, createActiveInvestments } from './active-investments.js';
 import { editAmount } from '../domain/format.js?v=fondo-emergencia';
 import { calculatePosition, projectInterest } from '../domain/investment.js?v=lotaje';
 
@@ -21,6 +22,7 @@ export const markup = `
   <div class="design-switch design-invest-switch" role="group" aria-label="Herramienta de inversión">
     <button type="button" data-invest="interest" aria-pressed="true">Interés compuesto</button>
     <button type="button" data-invest="position" aria-pressed="false">Lotaje</button>
+    <button type="button" data-invest="active" aria-pressed="false">Inversiones activas</button>
   </div>
   <section class="investment-tool design-invest-tool" data-invest-panel="interest">
     <div class="balance-hero design-interest-summary" id="interestResults" aria-live="polite"></div>
@@ -56,10 +58,12 @@ export const markup = `
     </form>
     <div id="positionResults" class="investment-results" aria-live="polite" hidden></div>
   </section>
+  ${activeInvestmentsMarkup}
 </main>`;
 
 export function createView({ computeDistribution, fmtMoney, parseNum, saveState, state }) {
   const get = id => document.getElementById(id);
+  const renderInvestments = createActiveInvestments({ state, saveState, computeDistribution });
   const interest = get('interestForm');
   const position = get('positionForm');
   const moneyFields = [interest.elements.principal, interest.elements.contribution];
@@ -71,6 +75,7 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
   switches.forEach(button => button.addEventListener('click', () => {
     switches.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
     panels.forEach(panel => { panel.hidden = panel.dataset.investPanel !== button.dataset.invest; });
+    if (button.dataset.invest === 'active') renderInvestments();
   }));
   position.addEventListener('invalid', event => {
     const details = event.target.closest('details');
@@ -191,6 +196,7 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
   });
 
   return function renderAdviceView() {
+    if (!get('activeInvestmentList').closest('section[data-invest-panel]').hidden) renderInvestments();
     const sim = state.marketSim;
     if (!initialized || !interest.contains(document.activeElement)) {
       moneyFields[0].value = sim.initialSum ? String(sim.initialSum) : '';

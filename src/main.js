@@ -8,17 +8,17 @@ import { createCalendarControls } from './components/pay-calendar.js?v=moni-desi
 import { createExpenseLog } from './components/expense-log.js?v=fondo-emergencia';
 import { themes } from './components/appearance.js';
 import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
-import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js?v=moni-design';
-import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=productos-ahorro';
+import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js?v=inversiones-activas';
+import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=inversiones-activas';
 import { computeDistribution as distribute, proposeGoalAllocation, savingsRemainderTargets } from './domain/budget.js?v=reparto-manual';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js?v=reparto-manual';
 import { editAmount, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js?v=fondo-emergencia';
-import * as split from './views/split.js?v=reparto-manual';
+import * as split from './views/split.js?v=inversiones-activas';
 import * as extras from './views/extras.js?v=fondo-emergencia';
-import * as goals from './views/goals.js?v=productos-ahorro';
-import * as advice from './views/advice.js?v=fondo-emergencia';
+import * as goals from './views/goals.js?v=inversiones-activas';
+import * as advice from './views/advice.js?v=inversiones-activas';
 import * as history from './views/history.js?v=reparto-manual';
 import * as settings from './views/settings.js?v=moni-design';
 

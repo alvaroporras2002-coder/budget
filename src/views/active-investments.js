@@ -1,0 +1,147 @@
+import { editAmount, esc, fmtInput, fmtMoney } from '../domain/format.js?v=fondo-emergencia';
+import { formatDate } from '../domain/calendar.js';
+import { savingsProducts } from '../domain/savings.js';
+import { cachedExchangeRate, refreshExchangeRate } from '../domain/exchange-rate.js';
+
+const types = savingsProducts.risk;
+
+export const activeInvestmentsMarkup = `
+  <section class="investment-tool" data-invest-panel="active" hidden>
+    <div class="glass-card p-16">
+      <strong>Tipo de cambio de referencia</strong>
+      <p id="investmentFx" class="txt-sec" aria-live="polite"></p>
+      <p id="investmentSettlement" class="txt-sec"></p>
+    </div>
+    <button type="button" id="addInvestmentBtn" class="btn-primary">Añadir inversión</button>
+    <div id="activeInvestmentList" class="flex flex-col gap-12"></div>
+    <dialog id="activeInvestmentDialog" class="product-dialog" aria-labelledby="activeInvestmentTitle">
+      <form class="product-form">
+        <header class="dialog-heading"><h2 id="activeInvestmentTitle">Añadir inversión</h2>
+          <button type="button" class="icon-control" data-close-investment aria-label="Cerrar">×</button></header>
+        <label>Nombre o instrumento<input class="input-box" name="title" maxlength="80" required placeholder="Ej. ETF S&P 500"></label>
+        <label>Tipo<select class="input-box" name="type">
+          ${Object.entries(types).map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}
+        </select></label>
+        <label>Moneda<select class="input-box" name="currency">
+          <option value="CRC">Colones (CRC)</option><option value="USD">Dólares (USD)</option>
+        </select></label>
+        <label>Monto invertido<input class="input-box" name="amount" inputmode="decimal" required></label>
+        <div class="expense-actions">
+          <button type="button" class="btn-secondary txt-red" data-remove-investment hidden>Eliminar</button>
+          <button type="submit" class="btn-primary">Guardar inversión</button>
+        </div>
+      </form>
+    </dialog>
+  </section>`;
+
+export function createActiveInvestments({ state, saveState, computeDistribution }) {
+  const get = id => document.getElementById(id);
+  const dialog = get('activeInvestmentDialog');
+  const form = dialog.querySelector('form');
+  const { title, type, currency, amount } = form.elements;
+  const list = get('activeInvestmentList');
+  const remove = form.querySelector('[data-remove-investment]');
+  let editingId = null;
+  let quote = cachedExchangeRate();
+
+  function renderList() {
+    const rows = state.investments;
+    const totals = { CRC: 0, USD: 0 };
+    for (const row of rows) totals[row.currency] += row.amount;
+    list.innerHTML = rows.length ? `
+      <section class="glass-card p-16">
+        <strong>Total invertido por moneda</strong>
+        <p>${Object.entries(totals).filter(([, value]) => value > 0)
+          .map(([unit, value]) => `${fmtMoney(value, unit)} ${unit}`).join(' · ')}</p>
+        ${quote && totals.USD ? `<small>Total aproximado en colones: ${fmtMoney(totals.CRC + totals.USD * quote.rate, 'CRC')}</small>` : ''}
+      </section>
+      ${rows.map(row => `<article class="glass-card p-16 goal-card">
+        <div class="goal-heading"><div><h2>${esc(row.title)}</h2><p>${types[row.type]} · ${row.currency}</p></div></div>
+        <strong>${fmtMoney(row.amount, row.currency)}</strong>
+        <button type="button" class="btn-secondary" data-edit-investment="${esc(row.id)}">Editar</button>
+      </article>`).join('')}` : '<p class="txt-sec">Agrega una inversión para llevar el registro de tu capital invertido.</p>';
+  }
+
+  function renderQuote() {
+    get('investmentFx').textContent = quote
+      ? `US$1 = ${fmtMoney(quote.rate, 'CRC')} · BCCR vía Frankfurter · ${formatDate(quote.date)}`
+      : 'Tipo de cambio no disponible. Se consultará de nuevo automáticamente.';
+    renderList();
+  }
+
+  async function refresh() {
+    quote = await refreshExchangeRate() || quote;
+    renderQuote();
+  }
+
+  function open(row) {
+    editingId = row?.id ?? null;
+    get('activeInvestmentTitle').textContent = row ? 'Editar inversión' : 'Añadir inversión';
+    title.value = row?.title ?? '';
+    title.setCustomValidity('');
+    type.value = row?.type ?? 'other';
+    currency.value = row?.currency ?? state.currency;
+    amount.value = row ? fmtInput(row.amount, row.currency) : '';
+    amount.setCustomValidity('');
+    remove.hidden = !row;
+    remove.textContent = 'Eliminar';
+    dialog.showModal();
+  }
+
+  get('addInvestmentBtn').addEventListener('click', () => open());
+  form.querySelector('[data-close-investment]').addEventListener('click', () => dialog.close());
+  const validateAmount = () => {
+    const value = editAmount(amount, currency.value);
+    amount.setCustomValidity(value > 0 ? '' : 'Ingresa un monto mayor a cero.');
+    return value;
+  };
+  amount.addEventListener('input', validateAmount);
+  title.addEventListener('input', () => title.setCustomValidity(''));
+  currency.addEventListener('change', () => {
+    // Changing the currency changes the label. It leaves the typed number available for correction.
+    const match = amount.value.match(/^([\d,]+)(?:\.\d*)?$/);
+    if (currency.value === 'CRC' && match) amount.value = match[1];
+    validateAmount();
+  });
+  list.addEventListener('click', event => {
+    const id = event.target.closest('[data-edit-investment]')?.dataset.editInvestment;
+    const row = state.investments.find(item => item.id === id);
+    if (row) open(row);
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const value = validateAmount();
+    const name = title.value.trim();
+    title.setCustomValidity(name ? '' : 'Ingresa un nombre.');
+    if (!form.reportValidity()) return;
+    const before = state.investments;
+    const record = { id: editingId ?? globalThis.crypto.randomUUID(), title: name, type: type.value,
+      currency: currency.value, amount: value };
+    state.investments = editingId ? before.map(row => row.id === editingId ? record : row) : [...before, record];
+    if (!saveState()) { state.investments = before; return; }
+    dialog.close();
+    renderList();
+  });
+  remove.addEventListener('click', () => {
+    if (remove.textContent === 'Eliminar') { remove.textContent = 'Confirmar eliminación'; return; }
+    const before = state.investments;
+    state.investments = before.filter(row => row.id !== editingId);
+    if (!saveState()) { state.investments = before; return; }
+    dialog.close();
+    renderList();
+  });
+
+  const refreshIfVisible = () => {
+    if (!document.hidden && state.activeTab === 'advice' && !list.closest('section[data-invest-panel]').hidden) refresh();
+  };
+  document.addEventListener('visibilitychange', refreshIfVisible);
+  setInterval(refreshIfVisible, 15 * 60 * 1000);
+  return () => {
+    const dist = computeDistribution();
+    const budgetContributions = Math.max(0, dist.riskBalance - (state.core.savings.riskBalance || 0));
+    get('investmentSettlement').textContent = budgetContributions > 0
+      ? `Aportes registrados desde Presupuesto: ${fmtMoney(budgetContributions, state.currency)}. El total invertido usa únicamente tus posiciones registradas.` : '';
+    renderQuote();
+    refreshIfVisible();
+  };
+}

@@ -23,10 +23,10 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
       })).filter(item => item.available > 0);
   }
 
-  function savingsCard(kind, balance, target) {
+  function emergencyCard(balance, target) {
     const config = state.core.savings;
-    const isEmergency = kind === 'emergency';
-    const title = isEmergency ? 'Fondo de emergencia' : 'Inversión de riesgo';
+    const kind = 'emergency';
+    const title = 'Fondo de emergencia';
     const product = normalizeSavingsProduct(config[kind + 'Product'], kind);
     const projection = annualSavingsProjection(balance, product);
     const customTarget = config[kind + 'Target'];
@@ -35,12 +35,12 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
     return `
       <article class="glass-card goal-card" data-savings-card="${kind}">
         <div class="goal-heading">
-          <span class="goal-icon">${icon(isEmergency ? 'savings' : 'target')}</span>
+          <span class="goal-icon">${icon('savings')}</span>
           <div><h2>${title}</h2><p><strong>${fmtMoney(balance)}</strong> acumulados</p></div>
         </div>
         ${target > 0 ? `<progress class="money-progress" max="100" value="${pct}" aria-label="Avance de ${title}"></progress>
           <p class="txt-sec">${customTarget ? 'Objetivo' : 'Objetivo sugerido'}: ${fmtMoney(target)}${customTarget ? '' : ' · 3 meses de gastos básicos'}</p>`
-          : isEmergency ? '<p class="txt-sec">Define tu objetivo o agrega gastos básicos para ver una sugerencia.</p>' : ''}
+          : '<p class="txt-sec">Define tu objetivo o agrega gastos básicos para ver una sugerencia.</p>'}
         <p class="txt-sec">Dónde lo tienes: <strong>${savingsProducts[kind][product.type] || 'Sin indicar'}</strong></p>
         ${projection ? `<div class="savings-allocation">
           <div><span>Rendimiento estimado en 1 año</span><strong>${fmtMoney(projection.earnings)}</strong></div>
@@ -48,11 +48,11 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
         </div><p class="txt-sec">Estimación al ${product.annualRate.toLocaleString('es-CR')} % anual sobre el saldo actual, sin nuevos aportes. Tasas variables, impuestos y comisiones pueden cambiar el resultado.</p>`
           : product.type && product.type !== 'cash' ? '<p class="txt-sec">Indica una tasa anual para calcular el rendimiento estimado.</p>' : ''}
         <details class="secondary-details">
-          <summary>${isEmergency ? 'Editar fondo de emergencia' : 'Editar inversión de riesgo'}</summary>
+          <summary>Editar fondo de emergencia</summary>
           <form class="goal-contribution-controls" data-savings-form="${kind}">
             <label>Objetivo (opcional)
               <input class="input-box" name="target" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}"
-                value="${fmtInput(customTarget)}" placeholder="${isEmergency ? 'Usar objetivo sugerido' : 'Sin objetivo'}" />
+                value="${fmtInput(customTarget)}" placeholder="Usar objetivo sugerido" />
             </label>
             <label>Saldo inicial
               <input class="input-box" name="initialBalance" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}"
@@ -82,10 +82,10 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
     const dist = computeDistribution();
     const sources = fundingSources(dist);
     const distributionGoals = new Map(dist.activeItems.filter(item => item.type === 'goal').map(item => [item.goalId, item]));
-    const totalTarget = state.goals.reduce((s, g) => s + g.target, dist.emergencyTarget + dist.riskTarget);
-    const totalSaved = state.goals.reduce((s, g) => s + g.saved, dist.emergencyBalance + dist.riskBalance);
+    const totalTarget = state.goals.reduce((s, g) => s + g.target, dist.emergencyTarget);
+    const totalSaved = state.goals.reduce((s, g) => s + g.saved, dist.emergencyBalance);
     const progressSaved = state.goals.reduce((s, g) => s + Math.min(g.saved, g.target),
-      Math.min(dist.emergencyBalance, dist.emergencyTarget) + Math.min(dist.riskBalance, dist.riskTarget));
+      Math.min(dist.emergencyBalance, dist.emergencyTarget));
     const overallPct = totalTarget > 0 ? Math.min(100, Math.round((progressSaved / totalTarget) * 100)) : 0;
 
     const cardsHtml = state.goals.map(g => {
@@ -137,10 +137,9 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
     document.getElementById('goalsContainer').innerHTML = `
       ${totalSaved || state.goals.length ? `<section class="balance-hero goals-hero">
         <strong>${fmtMoney(totalSaved)}</strong>
-        <p>en ahorro, inversión y metas</p>
+        <p>en ahorro y metas</p>
       </section>` : ''}
-      ${savingsCard('emergency', dist.emergencyBalance, dist.emergencyTarget)}
-      ${savingsCard('risk', dist.riskBalance, dist.riskTarget)}
+      ${emergencyCard(dist.emergencyBalance, dist.emergencyTarget)}
       ${cardsHtml || `
         <section class="empty-state design-goal-empty">
           <span class="design-empty-icon">${icon('target')}</span>
