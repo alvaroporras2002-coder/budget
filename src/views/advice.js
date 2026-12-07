@@ -50,8 +50,10 @@ export const markup = `
     <label>Instrumento<select name="instrument" id="marketSymbol" class="input-box">${symbols.map(([id, name]) => `<option value="${id}" ${id === 'EUR/USD' ? 'selected' : ''}>${id} · ${name}</option>`).join('')}</select></label>
     <section class="market-chart" aria-labelledby="marketChartTitle">
       <h3 id="marketChartTitle">Precio y gráfico del instrumento</h3>
-      <iframe id="marketChart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+      <iframe id="marketChart" loading="lazy"
         title="Precio y gráfico de mercado" referrerpolicy="no-referrer"></iframe>
+      <p id="marketChartStatus" class="txt-sec" role="status"></p>
+      <details id="marketFallback" hidden><summary>Ver referencia diaria de Forex</summary><p id="marketReference"></p><svg id="marketReferenceLine" viewBox="0 0 240 55" width="100%" height="75" role="img" aria-label="Evolución de la referencia diaria"></svg></details>
       <p class="txt-sec">Forex y cripto en tiempo real según el proveedor. Algunas bolsas suministran datos con retraso.</p>
       <div class="position-links"><a id="marketLiveChart" target="_blank" rel="noopener">Abrir gráfico en TradingView</a><a id="marketHistoryChart" target="_blank" rel="noopener">Histórico del instrumento</a></div>
     </section>
@@ -151,34 +153,55 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
     const chartKey = chart + ':' + theme;
     if (chartKey === activeChart) return;
     activeChart = chartKey;
-    const config = JSON.stringify({
-      autosize: true, symbol: chart.replace('-', ':'), interval: '15',
-      timezone: 'America/Costa_Rica', theme, style: '1', locale: 'es',
-      allow_symbol_change: false, hide_side_toolbar: true, support_host: 'https://www.tradingview.com'
+    const symbol = chart.replace('-', ':');
+    const url = new URL('https://s.tradingview.com/widgetembed/');
+    url.search = new URLSearchParams({
+      symbol, interval: '15', theme, style: '1', locale: 'es',
+      timezone: 'America/Costa_Rica', hideideas: '1', hide_side_toolbar: '1'
     });
-    const quoteConfig = JSON.stringify({
-      symbol: chart.replace('-', ':'), width: '100%', locale: 'es',
-      colorTheme: theme, isTransparent: true
-    });
-    chartFrame.title = `Gráfico de mercado de ${instrument}`;
-    chartFrame.srcdoc = `<!doctype html><html lang="es"><head><meta charset="utf-8">
-      <style>html,body,.tradingview-widget-container{height:100%;margin:0}
-      .chart-panel{height:calc(100% - 98px)}
-      .chart-panel .tradingview-widget-container__widget{height:calc(100% - 24px)}
-      .quote-panel{min-height:98px}
-      .tradingview-widget-copyright{padding:3px 8px;font:12px system-ui}
-      a{color:inherit}body{color-scheme:${theme}}</style></head><body>
-      <div class="tradingview-widget-container quote-panel" style="height:auto">
-        <div class="tradingview-widget-container__widget"></div>
-        <script async src="https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js">${quoteConfig}</script>
-      </div>
-      <div class="tradingview-widget-container chart-panel">
-        <div class="tradingview-widget-container__widget"></div>
-        <div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/symbols/${chart}/"
-          target="_blank" rel="noopener nofollow">Gráfico de ${instrument} en TradingView</a></div>
-        <script async src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js"
-          onerror="document.querySelector('.chart-panel .tradingview-widget-container__widget').textContent='No se pudo cargar el gráfico.'">${config}</script>
-      </div></body></html>`;
+    chartFrame.title = `Precio y gráfico de ${instrument}`;
+    chartFrame.src = url.href;
+    loadMarketReference(instrument, chartKey);
+  }
+
+  async function loadMarketReference(instrument, chartKey) {
+    const panel = get('marketFallback');
+    panel.hidden = !forex.has(instrument);
+    panel.open = false;
+    const output = get('marketReference');
+    const plot = get('marketReferenceLine');
+    const status = get('marketChartStatus');
+    status.textContent = 'Si el gráfico en vivo no carga, puedes abrirlo en TradingView.';
+    plot.replaceChildren();
+    output.textContent = '';
+    if (panel.hidden) return;
+    output.textContent = 'Consultando la referencia diaria…';
+    const [base, quote] = instrument.split('/');
+    const from = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
+    const url = new URL(`https://api.frankfurter.dev/v1/${from}..`);
+    url.search = new URLSearchParams({ base, symbols: quote });
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new Error('Referencia indisponible');
+      const data = await response.json();
+      if (activeChart !== chartKey) return;
+      const rates = Object.entries(data.rates || {}).sort().map(([date, row]) => [date, row[quote]])
+        .filter(([, rate]) => Number.isFinite(rate) && rate > 0);
+      if (rates.length < 2) throw new Error('Serie incompleta');
+      const [date, rate] = rates.at(-1);
+      output.textContent = `1 ${base} = ${decimal.format(rate)} ${quote} · ${date} · Frankfurter, dato diario.`;
+      const min = Math.min(...rates.map(([, value]) => value));
+      const max = Math.max(...rates.map(([, value]) => value));
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      line.setAttribute('points', rates.map(([, value], index) =>
+        `${4 + index * 232 / (rates.length - 1)},${max === min ? 27.5 : 49 - (value - min) * 43 / (max - min)}`).join(' '));
+      line.setAttribute('fill', 'none');
+      line.setAttribute('stroke', 'currentColor');
+      line.setAttribute('stroke-width', '2');
+      plot.replaceChildren(line);
+    } catch {
+      if (activeChart === chartKey) output.textContent = 'La referencia diaria no está disponible en este momento.';
+    }
   }
 
   function updatePositionInstrument() {
