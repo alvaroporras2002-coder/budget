@@ -184,6 +184,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       ];
       const inactive = rows.filter(row => row.item.mode === 'unused' && !row.item.custom);
       const active = rows.filter(row => !inactive.includes(row));
+      const customFirst = [...active.filter(row => row.item.custom).reverse(), ...active.filter(row => !row.item.custom)];
       const card = row => envelope(`${icon(savedIconName(row.emoji))} ${esc(row.name || 'Nuevo gasto')}`, row.key, row.item, row.id, row.item.custom);
       return [
         '¿En qué gastas cada mes?',
@@ -195,7 +196,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
           </div>` : ''}
         </section>
         <h3 class="ob-envelope-title">Tus sobres (${active.length})</h3>
-        ${active.map(card).join('') || '<p class="txt-sec">Puedes agregar tu primer gasto ahora o hacerlo después.</p>'}
+        ${customFirst.map(card).join('') || '<p class="txt-sec">Puedes agregar tu primer gasto ahora o hacerlo después.</p>'}
         ${inactive.length ? `<details data-envelope="inactive" class="ob-inactive" ${openEnvelopes.has('inactive') ? 'open' : ''}>
           <summary>Ver sobres sin activar (${inactive.length})</summary>
           ${inactive.map(card).join('')}
