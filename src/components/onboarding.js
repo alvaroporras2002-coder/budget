@@ -38,9 +38,11 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   let step;
   let startedWithGuide;
   let opener;
+  const openEnvelopes = new Set();
   const shell = document.querySelector('.app-shell');
 
   function open(stageName) {
+    openEnvelopes.clear();
     draft = {
       currency: state.currency, period: state.period, salary: state.incomeByFrequency[state.period] ?? state.salary,
       schedule: { ...state.paySchedule },
@@ -155,11 +157,15 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
         money('Monto fijo por pago', key + '.paymentAmount', item.paymentAmount ?? item.fixedAmount ?? '') +
         options('Frecuencia de pago', key + '.paymentCadence', item.paymentCadence || 'monthly', paymentCadences) +
         field('Fecha de pago (opcional)', key + '.paymentDate', commitmentDate(item), 'date', 'min="1900-02-01" max="9998-11-30"');
-      const envelope = (name, key, item, id) => {
+      const envelope = (name, key, item, id, custom = false) => {
         const locked = item.lockedPercent > 0;
         const exhausted = !locked && lockedTotal() === 100;
         const percent = item.lockedPercent || item.weight;
-        return `<fieldset class="ob-category"><legend>${name}</legend>
+        const status = item.mode === 'fixed' ? 'Pago fijo' : item.mode === 'variable' ? (locked ? 'Fijado · ' + percent + '%' : 'Automático') : 'Sin activar';
+        return `<details class="ob-envelope" data-envelope="${esc(id)}" ${openEnvelopes.has(id) ? 'open' : ''}>
+          <summary><span>${name}</span><small>${status} ›</small></summary>
+          <div class="ob-envelope-fields">
+          ${custom ? field('Nombre del gasto', key + '.name', item.name, 'text', 'maxlength="32" required') : ''}
           ${options('Tipo de sobre', key + '.mode', item.mode, modes)}
           ${item.mode === 'fixed' ? fixed(key, item) : item.mode === 'variable'
             ? `<label>Porcentaje deseado <output data-share-for="${esc(id)}">${percent}%</output>
@@ -169,19 +175,35 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
               <button type="button" class="btn-secondary" name="${key}.lock" data-lock-share="${key}"
                 aria-pressed="${locked}" ${exhausted ? 'disabled' : ''}>${locked ? 'Liberar %' : 'Fijar %'}</button>
               ${exhausted ? '<p class="txt-red">Libera % para poder continuar.</p>' : ''}` : ''}
-        </fieldset>`;
+          </div>
+        </details>`;
       };
+      const rows = [
+        ...CORE_CATEGORIES.map(item => ({ item: draft.core[item.key], id: item.key, key: 'core.' + item.key, name: item.name, emoji: item.emoji })),
+        ...draft.commitments.map((item, index) => ({ item, id: item.id, key: 'commitments.' + index, name: item.name, emoji: item.emoji }))
+      ];
+      const inactive = rows.filter(row => row.item.mode === 'unused' && !row.item.custom);
+      const active = rows.filter(row => !inactive.includes(row));
+      const card = row => envelope(`${icon(savedIconName(row.emoji))} ${esc(row.name || 'Nuevo gasto')}`, row.key, row.item, row.id, row.item.custom);
       return [
-        'Configura tus sobres',
-        'Los fijos se apartan primero. Si el mes es más corto, la fecha mensual se ajusta al último día. En Automático, mueve la barra para elegir qué porcentaje del remanente recibe el sobre. Usa Fijar % para reservar ese porcentaje. Los sobres sin fijar comparten lo que quede. No uso desactiva el sobre.',
-        `<p class="txt-sec">Fijado: ${lockedTotal()}% · Disponible para otros sobres: ${100 - lockedTotal()}%</p>` +
-        CORE_CATEGORIES.map(category => envelope(esc(category.name), 'core.' + category.key, draft.core[category.key], category.key)).join('') +
-        draft.commitments.map((item, index) => {
-          const key = 'commitments.' + index;
-          return (item.custom ? field('Nombre del compromiso', key + '.name', item.name, 'text', 'maxlength="32" required') : '') +
-            envelope(`${icon(savedIconName(item.emoji))} ${item.custom ? 'Compromiso adicional' : esc(item.name)}`, key, item, item.id);
-        }).join('') +
-        '<button type="button" class="btn-secondary" data-add-commitment>Añadir otro compromiso</button>'
+        '¿En qué gastas cada mes?',
+        'Empieza por los gastos que ya conoces. Toca un sobre para editarlo.',
+        `<section class="ob-expense-start">
+          <button type="button" class="btn-primary" data-add-commitment>+ Agregar gasto</button>
+          ${inactive.length ? `<small>Gastos frecuentes</small><div class="ob-expense-shortcuts">
+            ${inactive.slice(0, 6).map(row => `<button type="button" class="btn-secondary" data-ob-quick="${esc(row.key)}" data-envelope-id="${esc(row.id)}">+ ${esc(row.name)}</button>`).join('')}
+          </div>` : ''}
+        </section>
+        <h3 class="ob-envelope-title">Tus sobres (${active.length})</h3>
+        ${active.map(card).join('') || '<p class="txt-sec">Puedes agregar tu primer gasto ahora o hacerlo después.</p>'}
+        ${inactive.length ? `<details data-envelope="inactive" class="ob-inactive" ${openEnvelopes.has('inactive') ? 'open' : ''}>
+          <summary>Ver sobres sin activar (${inactive.length})</summary>
+          ${inactive.map(card).join('')}
+        </details>` : ''}
+        <details class="ob-inactive"><summary>Cómo funciona el reparto</summary>
+          <p>Primero se apartan los gastos fijos. Los sobres automáticos comparten el resto. Puedes fijar un porcentaje para reservarlo.</p>
+          <p>Fijado: ${lockedTotal()}% · Disponible para repartir: ${100 - lockedTotal()}%</p>
+        </details>`
       ];
     }
     if (step === 2) return [
@@ -282,6 +304,8 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
 
   function updateField(event) {
     const field = event.target;
+    const envelope = field.closest('details[data-envelope]');
+    if (envelope?.open) openEnvelopes.add(envelope.dataset.envelope);
     const { name, value, checked } = field;
     if (!name) return;
     const discrete = field.tagName === 'SELECT' || field.type === 'checkbox';
@@ -325,9 +349,20 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     }
     target[key] = name === 'hasDebt' ? checked : name === 'schedule.monthlyDay' ? Number(value) : value;
     if (key === 'mode' && value !== 'variable') target.lockedPercent = null;
+    if (key === 'mode' && value === 'unused') openEnvelopes.add('inactive');
     if (name === 'period' && state.onboardingDone) draft.salary = state.incomeByFrequency[draft.period] ?? '';
     if (name === 'period' || name === 'hasDebt' || name === 'schedule.fortnightMode' || key === 'mode') render(name);
   }
+  content.addEventListener('toggle', event => {
+    const id = event.target.dataset.envelope;
+    if (!id || !content.contains(event.target)) return;
+    if (event.target.open) openEnvelopes.add(id);
+    else openEnvelopes.delete(id);
+  }, true);
+  content.addEventListener('invalid', event => {
+    const envelope = event.target.closest('.ob-envelope');
+    if (envelope) envelope.open = true;
+  }, true);
   content.addEventListener('input', updateField);
   content.addEventListener('change', updateField);
 
@@ -370,8 +405,20 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       }
       return;
     }
+    const quick = event.target.closest('[data-ob-quick]');
+    if (quick) {
+      const key = quick.dataset.obQuick;
+      const [group, index] = key.split('.');
+      draft[group][index].mode = 'fixed';
+      openEnvelopes.add(quick.dataset.envelopeId);
+      render(key + '.paymentAmount');
+      document.activeElement?.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
     if (!event.target.closest('[data-add-commitment]')) return;
-    draft.commitments.push({ id: 'srv_' + uid(), name: '', emoji: 'wallet', color: '#5856D6', mode: 'fixed', fixedAmount: 0, weight: 4, custom: true });
+    const id = 'srv_' + uid();
+    openEnvelopes.add(id);
+    draft.commitments.push({ id, name: '', emoji: 'wallet', color: '#5856D6', mode: 'fixed', fixedAmount: 0, weight: 4, custom: true });
     render(`commitments.${draft.commitments.length - 1}.name`);
     document.activeElement?.scrollIntoView?.({ block: 'nearest' });
   });

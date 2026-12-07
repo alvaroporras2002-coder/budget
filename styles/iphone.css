@@ -105,3 +105,16 @@ button:disabled { opacity: .52; cursor: default; }
 .market-chart { display: grid; gap: .55rem; min-width: 0; }
 .market-chart h3 { margin: 0; }
 .market-chart iframe { display: block; width: 100%; height: clamp(310px, 55vh, 520px); border: 1px solid var(--glass-border); border-radius: .75rem; background: var(--glass-bg-strong); }
+
+.ob-expense-start, .ob-envelope-fields, .ob-inactive[open] { display: grid; gap: .7rem; }
+.ob-expense-start { padding: .75rem; border-radius: .85rem; background: var(--fill-soft); }
+.ob-expense-shortcuts { display: flex; flex-wrap: wrap; gap: .35rem; }
+.ob-expense-shortcuts button { padding-inline: .65rem; font-size: .83rem; }
+.ob-envelope-title { margin: .35rem 0 0; font-size: 1rem; }
+.ob-envelope { border: 1px solid var(--glass-border); border-radius: .75rem; }
+.ob-envelope summary { display: flex; align-items: center; justify-content: space-between; gap: .4rem; min-height: 48px; padding: .5rem .7rem; cursor: pointer; list-style: none; }
+.ob-envelope summary::-webkit-details-marker { display: none; }
+.ob-envelope summary > span { display: flex; align-items: center; gap: .4rem; }
+.ob-envelope summary small { color: var(--text-secondary); white-space: nowrap; }
+.ob-envelope-fields { padding: .6rem .7rem .8rem; border-top: 1px solid var(--separator); }
+.ob-inactive > summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
