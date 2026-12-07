@@ -100,6 +100,7 @@ export function loadState(state, backup) {
             lockedPercent: Math.max(0, Math.min(100, Number(sc.lockedPercent) || 0)),
             ...(c.key === 'savings' ? {
               emergencyBalance: Math.max(0, Number(sc.emergencyBalance) || 0),
+              savingsStrategy: sc.savingsStrategy === 'emergency' ? 'emergency' : 'balanced',
               previousSavingsMode: sc.previousSavingsMode === 'fixed' ? 'fixed' : 'variable'
             } : {})
           };

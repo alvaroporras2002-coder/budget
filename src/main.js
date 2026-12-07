@@ -9,13 +9,13 @@ import { createExpenseLog } from './components/expense-log.js?v=moni-design';
 import { themes } from './components/appearance.js';
 import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
 import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js?v=moni-design';
-import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=moni-design';
-import { computeDistribution as distribute, proposeGoalAllocation } from './domain/budget.js';
+import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=ahorro';
+import { computeDistribution as distribute, proposeGoalAllocation } from './domain/budget.js?v=ahorro';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js';
 import { editColones, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js';
-import * as split from './views/split.js?v=moni-design';
+import * as split from './views/split.js?v=ahorro';
 import * as extras from './views/extras.js?v=moni-design';
 import * as goals from './views/goals.js?v=moni-design';
 import * as advice from './views/advice.js?v=moni-design';
@@ -860,10 +860,14 @@ function initEvents() {
   });
 
   document.getElementById('envelopesList').addEventListener('change', event => {
-    if (event.target.id !== 'emergencyBalance') return;
-    state.core.savings.emergencyBalance = parseNum(event.target.value);
-    saveState();
+    const { id, value } = event.target;
+    const field = id === 'savingsStrategy' ? 'savingsStrategy' : id === 'emergencyBalance' ? 'emergencyBalance' : null;
+    if (!field) return;
+    const prior = state.core.savings[field];
+    state.core.savings[field] = field === 'savingsStrategy' ? (value === 'emergency' ? 'emergency' : 'balanced') : parseNum(value);
+    if (!saveState()) state.core.savings[field] = prior;
     renderSplitView();
+    if (field === 'savingsStrategy') document.getElementById(id)?.focus();
   });
 
   const surplusDialog = document.getElementById('surplusDialog');

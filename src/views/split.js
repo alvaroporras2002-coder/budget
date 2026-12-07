@@ -1,5 +1,5 @@
 import { paymentReminder } from '../domain/commitments.js';
-import { goalTransfersForPeriod } from '../domain/budget.js';
+import { goalTransfersForPeriod } from '../domain/budget.js?v=ahorro';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon, savedIconName, goalIconName } from '../components/icons.js';
 import { formatDate, getPayPeriod, monthlyShare } from '../domain/calendar.js';
@@ -312,13 +312,24 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
             <div class="envelope-actions">
               ${envelopeExpenses.length ? `<ul class="design-envelope-movements">${envelopeExpenses.map(expense => `<li><span>${esc(expense.note || formatDate(expense.date))}</span><strong>${fmtMoney(expense.amount)}</strong></li>`).join('')}</ul>` : ''}
               ${it.id === 'savings' ? `<div class="savings-suggestion">
-                <strong>Sugerencia para este cobro</strong>
-                <span>Fondo de emergencias · ${fmtMoney(dist.emergencySuggestion)}</span>
-                <span>Inversión con riesgo · ${fmtMoney(dist.riskSuggestion)}</span>
+                <strong>Cómo repartir el ahorro de este cobro</strong>
+                <label for="savingsStrategy">Estrategia de reparto
+                  <select id="savingsStrategy" class="input-box">
+                    <option value="balanced" ${state.core.savings.savingsStrategy !== 'emergency' ? 'selected' : ''}>Reparto sugerido · 80 % / 20 %</option>
+                    <option value="emergency" ${state.core.savings.savingsStrategy === 'emergency' ? 'selected' : ''}>Completar el fondo primero</option>
+                  </select>
+                </label>
+                <div class="savings-allocation" aria-live="polite">
+                  <div><span>Fondo de emergencias</span><strong>${fmtMoney(dist.emergencySuggestion)}</strong></div>
+                  <div><span>Inversión con riesgo</span><strong>${fmtMoney(dist.riskSuggestion)}</strong></div>
+                </div>
                 <label>Fondo de emergencia acumulado
                   <input id="emergencyBalance" class="input-box" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}" value="${fmtInput(state.core.savings.emergencyBalance || 0)}" />
                 </label>
-                <small>Meta de emergencia: ${fmtMoney(dist.monthlyBasics * 3)}. Se cubre primero lo que falta.</small>
+                <small>${dist.emergencyTarget > 0 ? 'Meta de emergencia: ' + fmtMoney(dist.emergencyTarget) + ' (3 meses de gastos básicos).' : 'Configura tus gastos básicos para calcular la meta de emergencia.'}</small>
+                <small>${state.core.savings.savingsStrategy === 'emergency'
+                  ? 'Se cubre primero lo que falta del fondo.'
+                  : 'El 80 % va al fondo y el 20 % a inversión. Cuando completas la meta del fondo, el resto queda disponible para invertir.'} Es una sugerencia.</small>
               </div>` : ''}
               <p class="txt-sec">${isGoal ? `Aporte mensual estimado: ${fmtMoney(it.projectedMonthly)} · Para tu plazo original: ${fmtMoney(it.recommendedMonthly)} al mes` : esc(it.desc)}</p>
               <div class="flex items-center gap-8 flex-wrap">

@@ -292,11 +292,18 @@ export function computeDistribution(state, period) {
   const isEnvelopeDone = key => amounts[key] > 0
     ? (paidByEnvelope[key] || 0) >= amounts[key] : Boolean(state.checkedKeys[key] || paidByEnvelope[key]);
   const emergencyTarget = monthlyBasics * 3;
-  const currentSavings = Math.max(0, (amounts.savings || 0) - (paidByEnvelope.savings || 0));
-  const emergencySuggestion = Math.min(currentSavings, Math.max(0, emergencyTarget - (state.core.savings.emergencyBalance || 0)));
-  const riskSuggestion = currentSavings - emergencySuggestion;
+  const savingsConfig = state.core.savings;
+  const transfersFromSavings = goalTransfersForPeriod(state.history, period).savings || 0;
+  const currentSavings = Math.max(0, Math.round(((amounts.savings || 0) - (paidByEnvelope.savings || 0) - transfersFromSavings) * scale));
+  const emergencyGap = emergencyTarget > 0
+    ? Math.max(0, Math.round((emergencyTarget - (savingsConfig.emergencyBalance || 0)) * scale))
+    : currentSavings;
+  const preferredEmergency = savingsConfig.savingsStrategy === 'emergency' ? currentSavings : Math.round(currentSavings * 0.8);
+  const emergencyUnits = Math.min(emergencyGap, preferredEmergency);
+  const emergencySuggestion = emergencyUnits / scale;
+  const riskSuggestion = (currentSavings - emergencyUnits) / scale;
   return {
-    emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
+    emergencyTarget, emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
     activeDebts, totalDebtsPeriod, totalDebtsMonthly, totalDebtBalance, totalDebtInterestMonth,
     allItems, activeItems: allItems.filter(it => it.mode !== 'unused'),
     fixedItems, variableItems, unusedItems,

@@ -251,3 +251,8 @@ body:has(.app-shell:not([hidden]))::before { opacity: .16; }
 @media (max-width: 600px) {
   .design-envelope-dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: 1.35rem 1.35rem 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
 }
+
+.savings-allocation { overflow: hidden; border: 1px solid var(--glass-border); border-radius: .75rem; background: var(--glass-bg-strong); }
+.savings-allocation > div { display: flex; justify-content: space-between; align-items: start; gap: .5rem; padding: .62rem .75rem; }
+.savings-allocation > div + div { border-top: 1px solid var(--separator); }
+.savings-allocation strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
