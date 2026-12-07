@@ -1,25 +1,26 @@
 import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
-import { createOnboarding } from './components/onboarding.js?v=bienvenida-simple';
+import { createOnboarding } from './components/onboarding.js?v=moni-design';
 import { formatDate, getPayPeriod, monthlyShare } from './domain/calendar.js';
-import { activatePeriod, rememberPeriod, reportedIncomeForPeriod, syncIncome } from './state/pay-periods.js?v=vista';
-import { createCalendarControls } from './components/pay-calendar.js?v=vista';
-import { createExpenseLog } from './components/expense-log.js';
+import { activatePeriod, convertReportedIncome, rememberPeriod, reportedIncomeForPeriod, syncIncome } from './state/pay-periods.js?v=moni-design';
+import { createCalendarControls } from './components/pay-calendar.js?v=moni-design';
+import { createExpenseLog } from './components/expense-log.js?v=moni-design';
+import { themes } from './components/appearance.js';
 import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
-import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js';
-import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js';
+import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js?v=moni-design';
+import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=moni-design';
 import { computeDistribution as distribute, proposeGoalAllocation } from './domain/budget.js';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js';
 import { editColones, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js';
-import * as split from './views/split.js?v=vista';
-import * as extras from './views/extras.js';
-import * as goals from './views/goals.js';
-import * as advice from './views/advice.js?v=lotaje-limpio';
-import * as history from './views/history.js';
-import * as settings from './views/settings.js';
+import * as split from './views/split.js?v=moni-design';
+import * as extras from './views/extras.js?v=moni-design';
+import * as goals from './views/goals.js?v=moni-design';
+import * as advice from './views/advice.js?v=moni-design';
+import * as history from './views/history.js?v=moni-design';
+import * as settings from './views/settings.js?v=moni-design';
 
 const state = createFreshZeroState();
 const fmtInput = amount => inputMoney(amount, state.currency);
@@ -67,7 +68,7 @@ const renderAdviceView = advice.createView({
   computeDistribution, fmtMoney, parseNum, saveState, state
 });
 const renderHistoryView = history.createView({
-  esc, fmtMoney, getTotalSavedInHistory, openConfirm, openExpenseFromHistory, saveState, showToast, state,
+  esc, fmtMoney, getTotalSavedInHistory, openConfirm, openExpenseFromHistory, openIncomeFromHistory, saveState, showToast, state,
   addExpense: () => {
     switchTab('split', true);
     openExpense(null, null, document.getElementById('budgetPrimaryAction'));
@@ -97,13 +98,18 @@ function changePeriod({ date = '', frequency = state.period, schedule } = {}) {
   if (state.activeTab === 'settings') renderSettingsView();
 }
 
-function previewPaySchedule({ frequency = state.period, schedule } = {}) {
+function previewPaySchedule({ frequency = state.payFrequency, schedule } = {}) {
   const period = getPayPeriod(frequency, { ...state.paySchedule, ...schedule });
   const reserve = monthlyShare(computeDistribution().totalFixedMonthly, period, state.currency);
   renderCalendar(activePayPeriod);
   openConfirm('¿Cambiar calendario de cobros?',
     `Con el nuevo calendario, el próximo cobro será el ${formatDate(period.next)}. Reserva estimada por cobro: ${fmtMoney(reserve)}.`,
-    'Aplicar cambio', () => changePeriod({ frequency, schedule }));
+    'Aplicar cambio', () => {
+      state.incomeForecast = convertReportedIncome({ ...state, paySchedule: { ...state.paySchedule, ...schedule } },
+        { frequency: state.payFrequency, amount: state.incomeForecast }, frequency);
+      state.payFrequency = frequency;
+      changePeriod({ date: state.selectedPeriodDate, schedule });
+    });
 }
 
 function setSalary(amount) {
@@ -122,6 +128,8 @@ function applySetup(setup) {
   rememberPeriod(state);
   Object.assign(state, setup, {
     selectedPeriodDate: '',
+    payFrequency: setup.period,
+    incomeForecast: setup.salary,
     incomeSource: { frequency: setup.period, amount: setup.salary },
     onboardingDone: true
   });
@@ -148,6 +156,7 @@ let editingGoalId = null;
 let currencyDraft = 'CRC';
 let inlineCustomMode = 'fixed';
 let pendingConfirmFn = null;
+let settingsOrigin = 'split';
 
 let accountAccess;
 let activeAccountUid;
@@ -243,10 +252,16 @@ function animateThemeChange() {
 
 function applyTheme() {
   const root = document.documentElement;
-  root.classList.toggle('dark', state.darkMode);
+  const dark = state.colorMode === 'system' ? window.matchMedia('(prefers-color-scheme: dark)').matches : state.colorMode === 'dark';
+  state.darkMode = dark;
+  root.classList.toggle('dark', dark);
   root.dataset.theme = state.colorTheme;
   document.querySelectorAll('[name=colorTheme]').forEach(input => { input.checked = input.value === state.colorTheme; });
-  document.getElementById('darkModeToggle').checked = state.darkMode;
+  document.querySelectorAll('[data-color-mode]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.colorMode === state.colorMode));
+  });
+  document.getElementById('appearanceSampleAmount').textContent = fmtMoney(state.currency === 'USD' ? 400 : 240000);
+  document.getElementById('settingsPreview-appearance').textContent = themes[state.colorTheme];
   document.getElementById('theme-color-meta').setAttribute('content', getComputedStyle(root).getPropertyValue('--bg-base').trim());
 }
 
@@ -259,6 +274,7 @@ function syncCurrencyUI() {
   const currencyLabel = state.currency === 'USD' ? 'USD · Dólar estadounidense' : 'CRC · Colón costarricense';
   document.getElementById('settingsCurrencyLabel').textContent = currencyLabel;
   document.getElementById('settingsProfileCurrency').textContent = currencyLabel;
+  document.getElementById('appearanceSampleAmount').textContent = fmtMoney(state.currency === 'USD' ? 400 : 240000);
 
 }
 
@@ -437,6 +453,7 @@ function applyCurrencyChange(convertAmounts) {
 
     state.salary = conv(state.salary);
     if (state.incomeSource) state.incomeSource.amount = conv(state.incomeSource.amount);
+    state.incomeForecast = conv(state.incomeForecast);
     Object.keys(state.incomeByFrequency).forEach(key => {
       state.incomeByFrequency[key] = conv(state.incomeByFrequency[key]);
     });
@@ -511,7 +528,9 @@ function switchTab(tabName, focusHeading = false) {
   state.prevTabIndex = nextIdx;
 
   setSettingsSection('', false);
-  document.getElementById('openNewGoalBtn').hidden = tabName !== 'goals';
+  document.getElementById('openNewGoalBtn').hidden = tabName !== 'goals' || !state.goals.length;
+  document.querySelector('.app-shell').classList.toggle('viewing-settings', tabName === 'settings');
+  document.querySelector('.tabbar-wrap').hidden = tabName === 'settings';
 
   const titles = {
     split: 'Presupuesto',
@@ -547,16 +566,14 @@ function switchTab(tabName, focusHeading = false) {
 
 function setSettingsSection(section, focusHeading = true) {
   const back = document.getElementById('settingsBackBtn');
-  back.hidden = !section;
+  back.hidden = state.activeTab !== 'settings';
+  back.dataset.section = section;
+  const sourceLabels = { split: 'Presupuesto', extras: 'Extras', goals: 'Metas', advice: 'Inversión', history: 'Historial' };
+  back.textContent = '‹ ' + (section ? 'Ajustes' : sourceLabels[settingsOrigin]);
   document.getElementById('settingsMenu').hidden = Boolean(section);
   document.querySelectorAll('[data-settings-panel]').forEach(panel => {
     panel.hidden = panel.dataset.settingsPanel !== section;
   });
-
-  const calendarTarget = section === 'calendar' ? 'settingsCalendarFields' : 'budgetCalendarFields';
-  const fields = document.querySelector('.calendar-fields');
-  const target = document.getElementById(calendarTarget);
-  if (fields.parentElement !== target) target.append(fields);
 
   if (state.activeTab === 'settings') {
     const heading = document.getElementById('headerTitle');
@@ -566,6 +583,19 @@ function setSettingsSection(section, focusHeading = true) {
       heading.focus({ preventScroll: true });
     }
   }
+}
+
+function openIncomeFromHistory(entry) {
+  const frequency = entry.period || entry.periodKey?.split(':')[0];
+  const date = entry.periodStart || entry.periodKey?.split(':')[1];
+  if (!date || !['monthly', 'biweekly', 'weekly'].includes(frequency)
+      || getPayPeriod(frequency, state.paySchedule, date).key !== entry.periodKey) {
+    showToast('Este cobro corresponde a un calendario anterior.');
+    return;
+  }
+  changePeriod({ date, frequency });
+  switchTab('split', true);
+  document.getElementById('editAvailableBtn').click();
 }
 
 function openExpenseFromHistory(expense) {
@@ -649,8 +679,6 @@ function initEvents() {
     if (!dateField?.showPicker) return;
     try { dateField.showPicker(); } catch { /* El selector nativo sigue disponible. */ }
   });
-  document.getElementById('budgetOverviewBtn').addEventListener('click', () => switchTab('advice', true));
-  document.getElementById('backToBudgetBtn').addEventListener('click', () => switchTab('split', true));
   document.querySelectorAll('.tab-btn').forEach(b => {
     b.addEventListener('click', () => {
       if (b.dataset.tab !== state.activeTab) switchTab(b.dataset.tab);
@@ -660,8 +688,14 @@ function initEvents() {
   document.querySelectorAll('[data-settings-section]').forEach(button => {
     button.addEventListener('click', () => setSettingsSection(button.dataset.settingsSection));
   });
-  document.getElementById('openSettingsBtn').addEventListener('click', () => switchTab('settings', true));
-  document.getElementById('settingsBackBtn').addEventListener('click', () => setSettingsSection(''));
+  document.getElementById('openSettingsBtn').addEventListener('click', () => {
+    settingsOrigin = state.activeTab;
+    switchTab('settings', true);
+  });
+  document.getElementById('settingsBackBtn').addEventListener('click', event => {
+    if (event.currentTarget.dataset.section) setSettingsSection('');
+    else switchTab(settingsOrigin, true);
+  });
   document.getElementById('openNewGoalBtn').addEventListener('click', () => openGoalSheet(null));
 
   document.querySelectorAll('[name=colorTheme]').forEach(input => {
@@ -672,10 +706,13 @@ function initEvents() {
       saveState();
     });
   });
-  document.getElementById('darkModeToggle').addEventListener('change', e => {
-    state.darkMode = e.target.checked;
+  document.querySelectorAll('[data-color-mode]').forEach(button => button.addEventListener('click', () => {
+    state.colorMode = button.dataset.colorMode;
     animateThemeChange();
     saveState();
+  }));
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+    if (state.colorMode === 'system') applyTheme();
   });
   document.getElementById('settingsCurrencyBtn').addEventListener('click', openCurrencySheet);
 
@@ -731,10 +768,25 @@ function initEvents() {
     document.getElementById('editIncomeBtn')
   ];
   let incomeOpener = null;
+  let incomeReturnView = null;
   incomeTriggers.forEach(button => {
     button.addEventListener('click', () => {
+      const reported = reportedIncomeForPeriod(state, activePayPeriod);
+      if (reported && !reported.exact) {
+        const { record, frequency } = reported;
+        const date = record.periodStart || record.periodKey.split(':')[1];
+        if (!date || getPayPeriod(frequency, state.paySchedule, date).key !== record.periodKey) {
+          showToast('Corrige el cobro original desde Historial.');
+          return;
+        }
+        incomeReturnView = { date: state.selectedPeriodDate, frequency: state.period };
+        changePeriod({ date, frequency });
+      }
       incomeOpener = button;
-      incomeEditor.open = true;
+      document.getElementById('incomeEditorLabel').textContent = state.history.some(entry => entry.periodKey === activePayPeriod.key)
+        ? 'Editar cobro' : 'Registrar cobro';
+      if (!incomeEditor.open) incomeEditor.showModal();
+      incomeTriggers.forEach(trigger => trigger.setAttribute('aria-expanded', 'true'));
       salIn.focus();
       salIn.select();
     });
@@ -751,26 +803,25 @@ function initEvents() {
     const trigger = event.target.closest('[data-envelope-expense]');
     if (trigger) openExpense(trigger.dataset.envelopeExpense, null, trigger);
   });
-  incomeEditor.addEventListener('toggle', () => {
-    incomeTriggers.forEach(button => {
-      button.setAttribute('aria-expanded', String(incomeEditor.open));
-    });
-    if (!incomeEditor.open) incomeOpener = null;
+  incomeEditor.addEventListener('close', () => {
+    incomeTriggers.forEach(button => button.setAttribute('aria-expanded', 'false'));
+    const opener = incomeOpener;
+    incomeOpener = null;
+    const originalView = incomeReturnView;
+    incomeReturnView = null;
+    if (originalView) changePeriod(originalView);
+    else renderSplitView();
+    opener?.focus();
   });
-  const closeIncomeEditor = () => {
+  document.getElementById('cancelIncomeEditorBtn').addEventListener('click', () => incomeEditor.close());
+  document.getElementById('incomeEditorForm').addEventListener('submit', event => {
+    event.preventDefault();
     const amount = parseNum(salIn.value);
     if (amount <= 0) { showToast('Ingresa el monto recibido'); return; }
     const previous = { salary: state.salary, incomeSource: state.incomeSource, incomeByFrequency: { ...state.incomeByFrequency } };
     setSalary(amount);
     if (!saveBudgetRecord()) { Object.assign(state, previous); rememberPeriod(state); return; }
-    incomeEditor.open = false;
-    (incomeOpener || document.getElementById('incomeEditorLabel')).focus();
-  };
-  document.getElementById('closeIncomeEditorBtn').addEventListener('click', closeIncomeEditor);
-  salIn.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' || event.isComposing) return;
-    event.preventDefault();
-    closeIncomeEditor();
+    incomeEditor.close();
   });
   salIn.addEventListener('input', event => editMoney(event.target));
 
@@ -802,10 +853,10 @@ function initEvents() {
   });
 
   document.getElementById('quickAddCustomBtn').addEventListener('click', () => {
+    settingsOrigin = 'split';
     switchTab('settings');
     setSettingsSection('categories', false);
-    document.getElementById('customCategoryForm').open = true;
-    document.getElementById('inlineCustomTitle').focus();
+    document.getElementById('settingsAddEnvelopeBtn').click();
   });
 
   document.getElementById('envelopesList').addEventListener('change', event => {
@@ -866,9 +917,6 @@ function initEvents() {
     renderSplitView();
     showToast('Sobrante asignado en este período');
   });
-
-  // Guardar en Historial
-  document.getElementById('saveHistoryBtn').addEventListener('click', saveBudgetRecord);
 
   function saveBudgetRecord() {
     const dist = computeDistribution();
@@ -995,14 +1043,21 @@ function initEvents() {
     if (added.mode === 'variable') {
       added.weight = weightForShare(computeDistribution().autoWeights, added.id, weight) ?? weight;
     }
+    if (!saveState()) { state.services.pop(); return; }
     document.getElementById('inlineCustomPaymentDueDay').value = '';
     document.getElementById('inlineCustomTitle').value = '';
     document.getElementById('inlineCustomAmount').value = '';
-    saveState();
+    document.getElementById('customCategoryForm').close();
     renderSettingsView();
     showToast(`"${title}" añadido a tus gastos ✓`);
   });
 
+  const categoryDialog = document.getElementById('customCategoryForm');
+  document.getElementById('settingsAddEnvelopeBtn').addEventListener('click', () => {
+    if (!categoryDialog.open) categoryDialog.showModal();
+    document.getElementById('inlineCustomTitle').focus();
+  });
+  document.getElementById('cancelCategoryBtn').addEventListener('click', () => categoryDialog.close());
   document.getElementById('settingsAddDebtBtn').addEventListener('click', () => openDebtSheet(null));
   document.getElementById('openAppGuideBtn').addEventListener('click', openGuide);
   document.getElementById('restartOnboardingBtn').addEventListener('click', openOnboarding);
@@ -1041,7 +1096,8 @@ function initEvents() {
         throw new Error('Respaldo inválido');
       }
       const period = activatePeriod(restored);
-      openConfirm('¿Restaurar respaldo?', 'Se reemplazarán los datos actuales de este dispositivo.', 'Restaurar', () => {
+      const details = `${restored.history.length} registros, ${restored.goals.length} metas y ${restored.debts.length} deudas.`;
+      openConfirm('¿Restaurar respaldo?', `${file.name} · ${details} Este archivo reemplazará los datos de MONI en este dispositivo.`, 'Restaurar', () => {
         rememberPeriod(restored);
         if (!persistState(restored)) { showToast('No se pudo restaurar el respaldo'); return; }
         Object.assign(state, restored);

@@ -23,6 +23,7 @@ export function createView({ computeDistribution, esc, fmtMoney, openGoalSheet, 
   }
 
   function renderGoalsView() {
+    document.getElementById('openNewGoalBtn').hidden = state.activeTab !== 'goals' || !state.goals.length;
     const dist = computeDistribution();
     const sources = fundingSources(dist);
     const distributionGoals = new Map(dist.activeItems.filter(item => item.type === 'goal').map(item => [item.goalId, item]));
@@ -82,10 +83,10 @@ export function createView({ computeDistribution, esc, fmtMoney, openGoalSheet, 
         <p>ahorrados</p>
       </section>` : ''}
       ${cardsHtml || `
-        <section class="glass-card empty-state">
-          ${icon('flag')}
-          <h2>Todavía no tienes metas</h2>
-          <p class="txt-sec">Crea una meta con el monto que quieres alcanzar y el plazo que tienes.</p>
+        <section class="empty-state design-goal-empty">
+          <span class="design-empty-icon">${icon('target')}</span>
+          <h2>Aún no tienes metas</h2>
+          <p class="txt-sec">Elige un monto objetivo y empieza a ahorrar.</p>
           <button class="btn-primary create-first-goal" type="button">Crear primera meta</button>
         </section>
       `}

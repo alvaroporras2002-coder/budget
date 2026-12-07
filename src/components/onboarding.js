@@ -1,9 +1,9 @@
 import { commitmentDate, paymentCadences, paymentDetails } from '../domain/commitments.js';
 import { icon, savedIconName } from './icons.js';
-import { getPayPeriod, normalizeSchedule } from '../domain/calendar.js';
+import { formatDate, getPayPeriod, monthlyShare, normalizeSchedule } from '../domain/calendar.js';
 import { computeDistribution } from '../domain/budget.js';
 import { editColones, fmtMoney, parseNum } from '../domain/format.js';
-import { syncIncome } from '../state/pay-periods.js';
+import { convertReportedIncome, syncIncome } from '../state/pay-periods.js?v=moni-design';
 import { CORE_CATEGORIES } from '../state/defaults.js';
 
 const guide = [
@@ -38,13 +38,17 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   let step;
   let startedWithGuide;
   let opener;
+  let debtEditor = null;
+  let creatingGoal = false;
   const openEnvelopes = new Set();
   const shell = document.querySelector('.app-shell');
 
   function open(stageName) {
     openEnvelopes.clear();
+    debtEditor = null;
+    creatingGoal = false;
     draft = {
-      currency: state.currency, period: state.period, salary: state.incomeByFrequency[state.period] ?? state.salary,
+      currency: state.currency, period: state.payFrequency, salary: state.incomeForecast,
       schedule: { ...state.paySchedule },
       core: Object.fromEntries(Object.entries(state.core).map(([id, value]) => [id,
         state.onboardingDone ? { ...value } : { ...value, mode: 'unused', lockedPercent: null }
@@ -96,7 +100,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     if (draft.goalName.trim() && moneyValue(draft.goalTarget) > 0) {
       goals.push({
         id: 'goal_' + uid(), name: draft.goalName.trim(), emoji: 'target',
-        saved: moneyValue(draft.goalSaved), target: moneyValue(draft.goalTarget), months: Number(draft.goalMonths),
+        saved: moneyValue(draft.goalSaved), target: moneyValue(draft.goalTarget), months: Number(draft.goalMonths) || 12,
         color: '#0EA5E9'
       });
     }
@@ -143,15 +147,17 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     if (step === 0) {
       const anchored = draft.period === 'weekly' || (draft.period === 'biweekly' && draft.schedule.fortnightMode !== 'semimonthly');
       return [
-        '¿Cómo cobras?', 'Usaremos este ingreso como referencia para los próximos cobros.',
+        '¿Cómo cobras?', '',
         options('Moneda', 'currency', draft.currency, { CRC: 'Colones (₡)', USD: 'Dólares ($)' }, state.onboardingDone) +
         options('Frecuencia', 'period', draft.period, { monthly: 'Mensual', biweekly: 'Quincenal', weekly: 'Semanal' }) +
-        (draft.period === 'monthly' ? field('Día de cobro (31 para el último día)', 'schedule.monthlyDay', draft.schedule.monthlyDay, 'number', 'min="1" max="31" required') : '') +
+        (draft.period === 'monthly' ? options('Día de cobro', 'schedule.monthlyDay', draft.schedule.monthlyDay,
+          Object.fromEntries(Array.from({length: 31}, (_, index) => [index + 1, index === 30 ? 'Último día del mes' : 'Día ' + (index + 1)]))) : '') +
         (draft.period === 'biweekly' ? options('Calendario quincenal', 'schedule.fortnightMode', draft.schedule.fortnightMode,
           { semimonthly: '15 y último día del mes', every14: 'Cada 14 días', every15: 'Cada 15 días' }) : '') +
         (anchored ? field('Fecha de un cobro', `schedule.${draft.period === 'weekly' ? 'weeklyAnchor' : 'fortnightAnchor'}`,
           draft.period === 'weekly' ? draft.schedule.weeklyAnchor : draft.schedule.fortnightAnchor, 'date', 'required min="1900-02-01" max="9998-11-30"') : '') +
-        money('Ingreso neto por cobro (opcional)', 'salary', draft.salary || '')
+        money('Ingreso estimado por cobro (opcional)', 'salary', draft.salary || '') +
+        `<p class="design-equivalent">${icon('calendar')} Próximo cobro · ${formatDate(getPayPeriod(draft.period, normalizeSchedule(draft.schedule)).next)}</p>`
       ];
     }
     if (step === 1) {
@@ -198,51 +204,80 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
           </div>` : ''}
         </section>
         <h3 class="ob-envelope-title">Tus sobres (${active.length})</h3>
-        ${customFirst.map(card).join('') || '<p class="txt-sec">Puedes agregar tu primer gasto ahora o hacerlo después.</p>'}
+        ${customFirst.map(card).join('') || '<p class="design-equivalent">Todavía no tienes sobres. Puedes agregarlos ahora o después.</p>'}
         `
       ];
     }
-    if (step === 2) return [
-      'Mis deudas', 'Registra cada deuda por separado para calcular cuánto reservar en cada cobro.',
-      draft.debts.map((item, index) => {
-        const key = 'debts.' + index;
-        return `<fieldset class="ob-category">
-          <legend>Deuda ${index + 1}</legend>
-          ${field('Nombre', key + '.name', item.name, 'text', 'required maxlength="48"')}
-          ${money('Saldo pendiente', key + '.balance', item.balance)}
-          ${money('Cuota', key + '.paymentAmount', item.paymentAmount)}
-          ${options('Frecuencia de la cuota', key + '.paymentCadence', item.paymentCadence, paymentCadences)}
-          ${field('Vencimiento (opcional)', key + '.paymentDate', item.paymentDate, 'date')}
-          ${field('Tasa anual % (opcional)', key + '.apr', item.apr, 'number', 'min="0" max="120" step="0.01"')}
-          ${field('Plazo en meses (opcional)', key + '.termMonths', item.termMonths, 'number', 'min="1" max="360"')}
-          <button type="button" class="btn-secondary" data-remove-debt="${index}">Quitar deuda</button>
-        </fieldset>`;
-      }).join('') + `<button type="button" class="btn-primary" data-add-debt>${draft.debts.length ? 'Añadir otra deuda' : 'Añadir deuda'}</button>` +
-      (!draft.debts.length ? '<button type="button" class="btn-secondary" data-skip-debts>Continuar sin deudas</button>' : '')
-    ];
+    if (step === 2) {
+      if (!debtEditor) return [
+        'Mis deudas', '',
+        (draft.debts.length ? `<div class="glass-card row-list">${draft.debts.map((item, index) =>
+          `<button type="button" class="ledger-row settings-row" data-edit-debt="${index}">${icon('wallet')}<span>${esc(item.name)}
+            <small>Cuota ${fmtMoney(item.paymentAmount, draft.currency)} · ${paymentCadences[item.paymentCadence]}</small></span>${icon('chevron')}</button>`).join('')}</div>`
+          : `<div class="design-onboarding-empty"><span class="design-empty-icon">${icon('wallet')}</span>
+            <h3>Aún no hay deudas</h3><p class="txt-sec">Agrega una cuota para calcular cuánto reservar.</p></div>`) +
+        `<button type="button" class="btn-secondary" data-add-debt>${draft.debts.length ? 'Añadir otra deuda' : 'Añadir deuda'}</button>`
+      ];
+      const { index } = debtEditor;
+      const item = draft.debts[index];
+      const key = 'debts.' + index;
+      return [
+        debtEditor.previous ? 'Editar deuda' : 'Añadir deuda', '',
+        field('Nombre', key + '.name', item.name, 'text', 'required maxlength="48"') +
+        money('Saldo pendiente', key + '.balance', item.balance) +
+        money('Cuota', key + '.paymentAmount', item.paymentAmount) +
+        options('Frecuencia de la cuota', key + '.paymentCadence', item.paymentCadence, paymentCadences) +
+        '<div id="obDebtReserve" class="design-equivalent" aria-live="polite" hidden></div>' +
+        `<details class="glass-card design-ob-optional"><summary>Detalles opcionales</summary>
+          ${field('Vencimiento', key + '.paymentDate', item.paymentDate, 'date')}
+          ${field('Tasa anual %', key + '.apr', item.apr, 'number', 'min="0" max="120" step="0.01"')}
+          ${field('Plazo en meses', key + '.termMonths', item.termMonths, 'number', 'min="1" max="360"')}
+        </details>` +
+        (debtEditor.previous ? `<button type="button" class="btn-secondary txt-red" data-remove-debt="${index}">Quitar deuda</button>` : '')
+      ];
+    }
     if (step === 3) return [
-      '¿Tienes una meta?', 'Puedes seguir con estos campos vacíos y añadir una meta más adelante.',
-      field('Nombre de la meta', 'goalName', draft.goalName, 'text', 'maxlength="34"') +
-      money('Monto objetivo', 'goalTarget', draft.goalTarget) +
-      money('Ya ahorrado', 'goalSaved', draft.goalSaved) +
-      field('Plazo deseado en meses', 'goalMonths', draft.goalMonths, 'number', 'min="1" max="240" required')
+      '¿Tienes una meta?', 'Separa dinero para algo que te importa.',
+      creatingGoal
+        ? field('Nombre de la meta', 'goalName', draft.goalName, 'text', 'required maxlength="34"') +
+          money('Monto objetivo', 'goalTarget', draft.goalTarget) +
+          money('Ya ahorrado (opcional)', 'goalSaved', draft.goalSaved) +
+          field('Plazo deseado en meses (opcional)', 'goalMonths', draft.goalMonths, 'number', 'min="1" max="240"')
+        : `<div class="design-onboarding-empty"><span class="design-empty-icon">${icon('target')}</span></div>
+          <button type="button" class="btn-primary" data-create-goal>Crear una meta</button>`
     ];
 
+  }
+
+  function renderDebtReserve() {
+    if (!debtEditor) return;
+    const output = document.getElementById('obDebtReserve');
+    const item = draft.debts[debtEditor.index];
+    const payment = paymentDetails(item.paymentAmount, item.paymentCadence, item.paymentDate, draft.currency);
+    const period = getPayPeriod(draft.period, normalizeSchedule(draft.schedule));
+    output.hidden = !payment.fixedAmount;
+    output.textContent = `Reserva por cobro · ${fmtMoney(monthlyShare(payment.fixedAmount, period, draft.currency), draft.currency)}`;
   }
 
   function render(fieldName) {
     const previousScroll = content.scrollTop;
     content.querySelector('video')?.pause?.();
     const inGuide = stage === 'guide';
+    modal.classList.toggle('design-setup-mode', !inGuide);
     const setupSteps = 4;
     const totalSteps = setupSteps + (startedWithGuide ? guide.length : 0);
     const position = step + 1 + (!inGuide && startedWithGuide ? guide.length : 0);
     document.getElementById('obStepCounter').textContent = `Paso ${position} de ${totalSteps}`;
     document.getElementById('obProgressFill').style.width = `${position * 100 / totalSteps}%`;
     back.classList.toggle('hidden', position === 1);
-    skip.hidden = !state.onboardingDone;
-    skip.textContent = 'Cerrar';
-    next.textContent = !inGuide && step === setupSteps - 1 ? 'Empezar a usar la app' : 'Siguiente';
+    skip.hidden = !state.onboardingDone && (inGuide || step !== 0);
+    skip.textContent = state.onboardingDone ? 'Cerrar' : 'Más tarde';
+    const deferGoal = !inGuide && step === 3 && !creatingGoal;
+    next.classList.toggle('btn-primary', !deferGoal);
+    next.classList.toggle('btn-secondary', deferGoal);
+    next.textContent = inGuide ? 'Siguiente' : step === 2 && debtEditor ? 'Guardar deuda'
+      : step === 2 && !draft.debts.length ? 'Continuar sin deudas'
+      : step === 3 ? (creatingGoal ? 'Guardar meta y empezar' : 'Ahora no') : 'Continuar';
     const scene = guide[inGuide ? step : step + 1];
     const isBugy = inGuide && step === 0;
     const [title, copy, body] = isBugy ? [
@@ -261,11 +296,12 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     ] : setupPage();
     content.innerHTML = `
       <div class="ob-intro">
-        ${isBugy ? '' : icon(scene.icon)}
+        ${isBugy || !inGuide ? '' : icon(scene.icon)}
         <h2 tabindex="-1">${title}</h2>
         ${copy ? `<p class="txt-sec">${copy}</p>` : ''}
       </div>
       ${inGuide ? body : `<form id="obSetupForm" class="ob-fields">${body}<p id="obError" class="txt-red" role="alert" hidden></p></form>`}`;
+    renderDebtReserve();
     const video = content.querySelector('video');
     if (video) {
       const sound = content.querySelector('.ob-bugy-sound');
@@ -322,6 +358,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
         const amount = editColones(field);
         field.setCustomValidity?.(amount === null ? 'Ingresa un monto válido.' : '');
         if (amount !== null) target[key] = field.value ? amount : '';
+        renderDebtReserve();
         return;
       }
       const amount = parseNum(value, draft.currency);
@@ -329,6 +366,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       field.setCustomValidity?.(valid ? '' : 'Ingresa un monto válido.');
       if (!valid) return;
       target[key] = value ? amount : '';
+      renderDebtReserve();
       const decimals = value.match(/\.([0-9]{0,2})$/);
       const count = decimals?.[1].length || 0;
       if (value) {
@@ -345,8 +383,14 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     }
     target[key] = name === 'hasDebt' ? checked : name === 'schedule.monthlyDay' ? Number(value) : value;
     if (key === 'mode' && value !== 'variable') target.lockedPercent = null;
-    if (name === 'period' && state.onboardingDone) draft.salary = state.incomeByFrequency[draft.period] ?? '';
-    if (name === 'period' || name === 'hasDebt' || name === 'schedule.fortnightMode' || key === 'mode') render(name);
+    if (name === 'period' && state.onboardingDone) {
+      draft.salary = convertReportedIncome(state, { frequency: state.payFrequency, amount: state.incomeForecast }, draft.period);
+    }
+    if (name === 'period' || name === 'schedule.monthlyDay' || name === 'schedule.fortnightMode' || key === 'mode') render(name);
+    else if (name === 'schedule.weeklyAnchor' || name === 'schedule.fortnightAnchor') {
+      const preview = content.querySelector('.design-equivalent');
+      if (preview && field.validity.valid && field.value) preview.textContent = 'Próximo cobro · ' + formatDate(getPayPeriod(draft.period, normalizeSchedule(draft.schedule)).next);
+    } else renderDebtReserve();
   }
   content.addEventListener('toggle', event => {
     const id = event.target.dataset.envelope;
@@ -363,13 +407,21 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
 
   content.addEventListener('click', event => {
     if (event.target.closest('[data-add-debt]')) {
+      debtEditor = { index: draft.debts.length };
       draft.debts.push({ id: 'debt_' + uid(), name: '', balance: '', paymentAmount: '', paymentCadence: 'monthly' });
-      render(`debts.${draft.debts.length - 1}.name`);
+      render(`debts.${debtEditor.index}.name`);
+      return;
+    }
+    const editDebt = event.target.closest('[data-edit-debt]');
+    if (editDebt) {
+      const index = Number(editDebt.dataset.editDebt);
+      debtEditor = { index, previous: { ...draft.debts[index] } };
+      render(`debts.${index}.name`);
       return;
     }
     const removeDebt = event.target.closest('[data-remove-debt]');
-    if (removeDebt) { draft.debts.splice(Number(removeDebt.dataset.removeDebt), 1); render(); return; }
-    if (event.target.closest('[data-skip-debts]')) { next.click(); return; }
+    if (removeDebt) { draft.debts.splice(Number(removeDebt.dataset.removeDebt), 1); debtEditor = null; render(); return; }
+    if (event.target.closest('[data-create-goal]')) { creatingGoal = true; render('goalName'); return; }
     const lock = event.target.closest('[data-lock-share]');
     if (lock) {
       const item = lock.dataset.lockShare.split('.').reduce((value, part) => value[part], draft);
@@ -425,7 +477,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       if (form.reportValidity && !form.reportValidity()) return;
       if (step === 1) {
         if (lockedTotal() === 100 && autoItems().some(item => !item.lockedPercent)) {
-          const error = document.getElementById('obError');
+            const error = document.getElementById('obError');
           error.textContent = 'Libera % para poder continuar o cambia a No uso los sobres automáticos que no necesitan asignación.';
           error.hidden = false;
           error.scrollIntoView?.({ block: 'nearest' });
@@ -446,14 +498,21 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
           used.add(name);
         }
       }
-      if (step === 2 && draft.debts.some(item => !item.name.trim() || item.balance == null || item.balance === '' || moneyValue(item.paymentAmount) <= 0)) {
+      if (step === 2 && debtEditor) {
+        const item = draft.debts[debtEditor.index];
+        if (!item.name.trim() || item.balance == null || item.balance === '' || moneyValue(item.paymentAmount) <= 0) {
         const error = document.getElementById('obError');
-        error.textContent = 'Completa el nombre, el saldo pendiente y una cuota mayor que cero para cada deuda.';
-        error.hidden = false;
+          error.textContent = 'Completa el nombre, el saldo pendiente y una cuota mayor que cero.';
+          error.hidden = false;
+          error.scrollIntoView({ block: 'nearest' });
+          return;
+        }
+        debtEditor = null;
+        render();
         return;
       }
       const goalStarted = draft.goalName.trim() || moneyValue(draft.goalTarget) || moneyValue(draft.goalSaved);
-      if (step === 3 && goalStarted && (!draft.goalName.trim() || moneyValue(draft.goalTarget) <= 0 ||
+      if (step === 3 && (goalStarted || creatingGoal) && (!draft.goalName.trim() || moneyValue(draft.goalTarget) <= 0 ||
           moneyValue(draft.goalSaved) > moneyValue(draft.goalTarget))) {
         const error = document.getElementById('obError');
         error.textContent = 'Completa el nombre y el monto objetivo. El ahorro inicial debe ser igual o menor que el objetivo.';
@@ -477,6 +536,19 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     render();
   });
   back.addEventListener('click', () => {
+    if (debtEditor) {
+      if (debtEditor.previous) draft.debts[debtEditor.index] = debtEditor.previous;
+      else draft.debts.splice(debtEditor.index, 1);
+      debtEditor = null;
+      render();
+      return;
+    }
+    if (stage === 'setup' && step === 3 && creatingGoal) {
+      creatingGoal = false;
+      Object.assign(draft, { goalName: '', goalTarget: '', goalSaved: '', goalMonths: 12 });
+      render();
+      return;
+    }
     if (step > 0) step--;
     else if (stage === 'setup' && startedWithGuide) {
       stage = 'guide';
@@ -484,7 +556,10 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     } else return;
     render();
   });
-  skip.addEventListener('click', () => { if (state.onboardingDone) close(); });
+  skip.addEventListener('click', () => {
+    if (state.onboardingDone) close();
+    else if (stage === 'setup' && step === 0 && applySetup(makeSetup())) close();
+  });
 
   return {
     openOnboarding: () => open('setup'),

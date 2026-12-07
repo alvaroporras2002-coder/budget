@@ -2,12 +2,12 @@ import { paymentReminder } from '../domain/commitments.js';
 import { goalTransfersForPeriod } from '../domain/budget.js';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon, savedIconName, goalIconName } from '../components/icons.js';
-import { formatDate, monthlyShare } from '../domain/calendar.js';
-import { calendarMarkup } from '../components/pay-calendar.js?v=vista';
-import { reportedIncomeForPeriod } from '../state/pay-periods.js?v=vista';
+import { formatDate, getPayPeriod, monthlyShare } from '../domain/calendar.js';
+import { calendarMarkup } from '../components/pay-calendar.js?v=moni-design';
+import { convertReportedIncome, reportedIncomeForPeriod } from '../state/pay-periods.js?v=moni-design';
 
 const frequencyLabel = { monthly: 'Mensual', biweekly: 'Quincenal', weekly: 'Semanal' };
-import { expenseMarkup } from '../components/expense-log.js';
+import { expenseMarkup } from '../components/expense-log.js?v=moni-design';
 
 export const markup = `
 <main id="view-split" class="tab-view active">
@@ -17,15 +17,18 @@ export const markup = `
     aria-controls="incomeEditor" aria-expanded="false" aria-describedby="incomeEditorLabel">
     <span class="editable-balance-label">Pago reportado ${icon('edit')}</span>
     <strong id="availableBudgetAmount">₡0</strong>
-    <span id="nextBudgetPayday"></span>
     <small id="reportedIncomeOrigin" hidden></small>
   </button>
   <label class="budget-view-selector">Vista<select id="budgetViewFrequency" aria-label="Vista de presupuesto" class="input-box">
     <option value="monthly">Mensual</option><option value="biweekly">Quincenal</option><option value="weekly">Semanal</option>
   </select></label>
   </div>
-  <button type="button" id="budgetPrimaryAction" class="btn-primary">Registrar cobro</button>
+  <section id="equivalentIncome" class="design-equivalent" hidden>
+    <span id="equivalentIncomeLabel"></span><strong id="equivalentIncomeAmount"></strong>
+  </section>
+  <div class="design-next-pay">${icon('calendar')}<span id="nextBudgetPayday"></span></div>
   ${calendarMarkup}
+  <button type="button" id="budgetPrimaryAction" class="btn-primary" aria-describedby="addExpenseHint">Registrar cobro</button>
 
   <section class="budget-totals" aria-label="Movimientos del período">
     <button type="button" id="editIncomeBtn" aria-controls="incomeEditor" aria-expanded="false" aria-label="Editar ingreso recibido">
@@ -37,8 +40,12 @@ export const markup = `
 
   <small id="budgetTransferNote" class="txt-sec" hidden></small>
 
-  <details id="incomeEditor" class="glass-card p-16 compact-section">
-    <summary id="incomeEditorLabel">Registrar o editar ingreso</summary>
+  <dialog id="incomeEditor" class="product-dialog" aria-labelledby="incomeEditorLabel">
+    <form id="incomeEditorForm" class="product-form">
+    <header class="dialog-heading">
+      <h2 id="incomeEditorLabel">Registrar cobro</h2>
+      <button id="cancelIncomeEditorBtn" class="icon-control" type="button" aria-label="Cerrar">×</button>
+    </header>
     <label for="salaryInput" class="txt-sec" style="font-size:0.8125rem;font-weight:700;display:block;">
       Ingreso neto del período
     </label>
@@ -74,13 +81,14 @@ export const markup = `
         Quitar
       </button>
     </div>
-    <button id="closeIncomeEditorBtn" type="button" class="btn-primary mt-12">Guardar cobro</button>
-  </details>
+    <button id="closeIncomeEditorBtn" type="submit" class="btn-primary mt-12">Guardar cobro</button>
+    </form>
+  </dialog>
 
   <section id="variableAlert" class="hidden glass-card p-14"></section>
 
-  <details class="glass-card p-16 compact-section">
-    <summary>Detalle del reparto</summary>
+  <section class="design-repartition">
+    <h2>Detalle del reparto</h2>
 
   <!-- Resumen centrado en 3 columnas: Fijo | Auto % | Ahorro -->
   <section class="budget-summary report-distribution" aria-label="Reparto previsto">
@@ -104,21 +112,19 @@ export const markup = `
       <span id="doneCounterText" class="txt-blue" style="font-size:0.75rem;font-weight:800;">0 sobres listos</span>
     </div>
 
-    <div id="stackedBar" style="width:100%;height:0.75rem;border-radius:999px;overflow:hidden;display:flex;background:var(--fill-soft);"></div>
 
     <div style="width:100%;height:0.3125rem;border-radius:999px;overflow:hidden;background:var(--fill-soft);margin-top:0.625rem;">
       <div id="doneProgressBar" style="height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,var(--ios-blue),var(--ios-green));transition:width 0.4s var(--spring);"></div>
     </div>
 
     <div class="flex items-center justify-between gap-8 mt-8" style="font-size:0.71875rem;">
-      <button id="budgetOverviewBtn" type="button" class="text-control">Resumen financiero</button>
       <button id="resetChecksBtn" type="button" class="mini-pill-btn hidden">Desmarcar</button>
     </div>
-  </details>
+  </section>
 
   <div class="section-row">
     <h2>Tus sobres</h2>
-    <button id="quickAddCustomBtn" type="button" class="text-control">+ Categoría</button>
+    <button id="quickAddCustomBtn" type="button" class="text-control">Añadir sobre</button>
   </div>
   <section id="envelopesList" class="flex flex-col gap-10"></section>
 
@@ -139,8 +145,8 @@ export const markup = `
   <button type="button" id="unassignedCard" class="hidden glass-card p-14" style="border-color:rgba(24,169,87,0.4);">
     <div class="flex items-center justify-between gap-10">
       <div>
-        <p class="txt-green" style="font-size:0.84375rem;font-weight:800;margin:0;">Sobrante libre sin asignar</p>
-        <p class="txt-sec" style="font-size:0.75rem;margin:0.125rem 0 0;">Toca para elegir cómo repartirlo.</p>
+        <p class="txt-green" style="font-size:0.84375rem;font-weight:800;margin:0;">Sobrante sin asignar</p>
+        <p class="txt-sec" style="font-size:0.75rem;margin:0.125rem 0 0;">Repartir sobrante</p>
       </div>
       <p id="unassignedAmount" class="txt-green" style="font-size:1.125rem;font-weight:900;margin:0;">₡0</p>
     </div>
@@ -158,14 +164,6 @@ export const markup = `
       <button type="button" class="btn-secondary" id="leaveSurplus">Dejar sin asignar</button>
     </form>
   </dialog>
-
-  <!-- Botón Guardar en Historial -->
-  <button id="saveHistoryBtn" type="button" class="btn-primary mt-4">
-    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-    </svg>
-    <span id="saveHistoryBtnText">Guardar este mes en Historial</span>
-  </button>
 
   ${expenseMarkup}
 </main>
@@ -191,10 +189,13 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     document.getElementById('committedBudgetAmount').textContent = fmtMoney(committed);
     document.getElementById('spentBudgetAmount').textContent = fmtMoney(spending);
     const reported = reportedIncomeForPeriod(state, dist.period);
-    document.getElementById('availableBudgetAmount').textContent = reported ? fmtMoney(reported.amount) : 'Sin reportar';
+    document.getElementById('availableBudgetAmount').textContent = reported ? fmtMoney(reported.original) : 'Sin reportar';
     const origin = document.getElementById('reportedIncomeOrigin');
-    origin.hidden = !reported || reported.exact;
-    origin.textContent = reported ? `Equivalente de ${fmtMoney(reported.original)} · ${frequencyLabel[reported.frequency]}` : '';
+    origin.hidden = !reported;
+    origin.textContent = reported ? `Cobro ${frequencyLabel[reported.frequency].toLowerCase()}${reported.record.periodStart ? ' · ' + formatDate(reported.record.periodStart) : ''}` : '';
+    document.getElementById('equivalentIncome').hidden = !reported || reported.exact;
+    document.getElementById('equivalentIncomeLabel').textContent = `Equivalente ${frequencyLabel[state.period].toLowerCase()}`;
+    document.getElementById('equivalentIncomeAmount').textContent = reported ? fmtMoney(reported.amount) : '';
     document.getElementById('budgetViewFrequency').value = state.period;
     document.querySelector('label[for="salaryInput"]').textContent = `Ingreso neto del cobro · ${frequencyLabel[state.period]}`;
 
@@ -202,15 +203,15 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     const transferNote = document.getElementById('budgetTransferNote');
     transferNote.hidden = !transferred;
     transferNote.textContent = `Transferido a metas: ${fmtMoney(transferred)}`;
-    document.getElementById('nextBudgetPayday').textContent = `Próximo cobro · ${formatDate(dist.period.next)}`;
+    const nextPay = getPayPeriod(state.payFrequency, state.paySchedule).next;
+    document.getElementById('nextBudgetPayday').textContent = `Próximo cobro · ${formatDate(nextPay)}`;
     const saved = Boolean(reported);
     document.getElementById('budgetPrimaryAction').textContent = saved ? 'Registrar gasto' : 'Registrar cobro';
 
 
     document.getElementById('budgetIncomeLabel').textContent = 'Ingreso previsto';
-    document.getElementById('receivedBudgetAmount').textContent = fmtMoney(state.incomeByFrequency[state.period] ?? state.incomeSource?.amount ?? 0);
-    document.getElementById('saveHistoryBtnText').textContent = saved
-      ? 'Actualizar Historial' : 'Guardar período en Historial';
+    const forecast = convertReportedIncome(state, { frequency: state.payFrequency, amount: state.incomeForecast }, state.period);
+    document.getElementById('receivedBudgetAmount').textContent = forecast ? fmtMoney(forecast) : 'Sin previsión configurada';
 
     const salInput = document.getElementById('salaryInput');
     salInput.inputMode = state.currency === 'USD' ? 'decimal' : 'numeric';
@@ -255,20 +256,14 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
       alertEl.innerHTML = '';
     }
 
-    const barEl = document.getElementById('stackedBar');
-    barEl.innerHTML = dist.totalIncome > 0
-      ? dist.segments.map(s => `<div style="width:${s.pct}%;background:${s.color};height:100%;transition:width 0.4s var(--spring);"></div>`).join('')
-      : '';
-
     const trackKeys = [];
     if (dist.activeDebts.length > 0) trackKeys.push('debts');
     dist.activeItems.forEach(it => trackKeys.push(it.id));
 
     const doneCount = trackKeys.filter(dist.isEnvelopeDone).length;
-    document.getElementById('addExpenseBtn').disabled = !trackKeys.length;
     const expenseHint = document.getElementById('addExpenseHint');
-    expenseHint.hidden = Boolean(trackKeys.length);
-    expenseHint.textContent = 'Activa al menos un sobre para registrar un gasto.';
+    expenseHint.hidden = Boolean(trackKeys.length) || !reported;
+    expenseHint.textContent = 'Puedes registrar un gasto como Otro gasto mientras configuras tus sobres.';
     document.getElementById('doneCounterText').textContent = `${doneCount} de ${trackKeys.length} sobres listos`;
     document.getElementById('doneProgressBar').style.width = `${trackKeys.length ? (doneCount / trackKeys.length) * 100 : 0}%`;
     document.getElementById('resetChecksBtn').classList.toggle('hidden', doneCount === 0);
@@ -278,7 +273,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     const listEl = document.getElementById('envelopesList');
     const expanded = new Set([...listEl.querySelectorAll('details[open]')].map(card => card.dataset.cardKey));
     if (dist.activeItems.length === 0) {
-      listEl.innerHTML = `<div class="glass-card p-18 text-center txt-sec" style="font-size:0.8125rem;">Todos tus gastos están en "No uso". Activa alguno abajo.</div>`;
+      listEl.innerHTML = `<div class="glass-card p-18 text-center txt-sec" style="font-size:0.8125rem;">Aún no tienes sobres activos. Añade uno para empezar a repartir tu cobro.</div>`;
     } else {
       listEl.innerHTML = dist.activeItems.map(it => {
         const isFixed = it.mode === 'fixed';
@@ -292,6 +287,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
           ? `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(217,119,6,0.15);color:var(--ios-orange);">${fixedTag}</button>`
           : `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(0,122,255,0.14);color:var(--ios-blue);">${icon('bolt')} ${(dist.normalizedShare[it.id] || 0).toFixed(0)}% Auto</button>`;
 
+        const envelopeExpenses = expenses.items.filter(expense => expense.category === it.id);
         const categoryIcon = it.type === 'core' ? icon(envelopeIcons[it.id]) : icon(isGoal ? goalIconName(it.name, it.emoji) : savedIconName(it.emoji));
         return `
           <details class="glass-card envelope-card ${isDone ? 'is-done' : ''}" data-card-key="${esc(it.id)}" ${expanded.has(it.id) ? 'open' : ''}>
@@ -299,7 +295,6 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
               <span class="envelope-icon">${categoryIcon}</span>
               <span class="envelope-label">
                 <strong class="envelope-name">${esc(it.name)} ${isDone ? icon('check') : ''}</strong>
-                <span class="envelope-numbers">${fmtMoney(amt - paid(it.id) - (transfers[it.id] || 0))} disponible</span>
                 ${paid(it.id) ? `<small class="txt-sec">${fmtMoney(paid(it.id))} gastado o pagado</small>` : ''}
                 ${dist.paidByEnvelope[it.id] > 0 && !isDone
                   ? `<small class="txt-sec">Pendiente: ${fmtMoney(amt - dist.paidByEnvelope[it.id])}</small>` : ''}
@@ -312,8 +307,10 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
                     ? `Meta en aproximadamente ${it.projectedMonths} ${it.projectedMonths === 1 ? 'mes' : 'meses'}`
                     : 'Sin proyección con el aporte actual'}</small>` : ''}
               </span>
+              <span class="design-envelope-right"><strong>${fmtMoney(amt - paid(it.id) - (transfers[it.id] || 0))}</strong><small class="sr-only">disponible</small>${icon('chevron')}</span>
             </summary>
             <div class="envelope-actions">
+              ${envelopeExpenses.length ? `<ul class="design-envelope-movements">${envelopeExpenses.map(expense => `<li><span>${esc(expense.note || formatDate(expense.date))}</span><strong>${fmtMoney(expense.amount)}</strong></li>`).join('')}</ul>` : ''}
               ${it.id === 'savings' ? `<div class="savings-suggestion">
                 <strong>Sugerencia para este cobro</strong>
                 <span>Fondo de emergencias · ${fmtMoney(dist.emergencySuggestion)}</span>

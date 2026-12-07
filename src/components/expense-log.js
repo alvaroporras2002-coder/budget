@@ -2,10 +2,7 @@ import { todayDate } from '../domain/calendar.js';
 import { expenseCategories, normalizeExpense } from '../domain/expenses.js';
 
 export const expenseMarkup = `
-  <div>
-    <p id="addExpenseHint" class="txt-sec" aria-live="polite"></p>
-    <button type="button" class="btn-primary" id="addExpenseBtn" aria-describedby="addExpenseHint" disabled>Registrar gasto</button>
-  </div>
+  <p id="addExpenseHint" class="txt-sec" aria-live="polite" hidden></p>
 
   <dialog class="product-dialog" id="expenseDialog" aria-labelledby="expenseDialogTitle">
     <form id="expenseForm" class="product-form">
@@ -95,11 +92,8 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
     dialog.showModal();
   }
 
-  get('addExpenseBtn').addEventListener('click', event => {
-    if (!event.currentTarget.disabled) openExpense(null, null, event.currentTarget);
-  });
   get('closeExpenseDialog').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => (opener?.isConnected ? opener : get('addExpenseBtn')).focus());
+  dialog.addEventListener('close', () => (opener?.isConnected ? opener : get('budgetPrimaryAction')).focus());
   date.addEventListener('invalid', () => { get('expenseOptions').open = true; });
   form.addEventListener('submit', event => {
     event.preventDefault();
