@@ -235,5 +235,6 @@ export function persistState(state) {
 
 export function eraseLocalData(key = STORAGE_KEY) {
   localStorage.removeItem(key);
+  localStorage.removeItem(key + ':lastBackup');
   try { sessionStorage.removeItem(LOCAL_ACCESS_KEY); } catch { /* No hay una sesión accesible. */ }
 }

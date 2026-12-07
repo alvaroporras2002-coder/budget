@@ -1,3 +1,4 @@
+import { todayDate } from '../domain/calendar.js';
 import { editAmount, esc, fmtInput, fmtMoney } from '../domain/format.js?v=fondo-emergencia';
 import { savingsProducts } from '../domain/savings.js';
 import { cachedExchangeRate, refreshExchangeRate } from '../domain/exchange-rate.js';
@@ -10,6 +11,7 @@ export const activeInvestmentsMarkup = `
       <span>Total invertido por moneda</span>
       <div id="investmentTotals"></div>
       <p id="investmentFx" class="txt-sec" aria-live="polite"></p>
+      <small id="investmentFxAge" class="txt-sec" hidden></small>
       <p id="investmentSettlement" class="txt-sec"></p>
     </div>
     <div class="section-row"><h2>Mis inversiones</h2><button type="button" id="addInvestmentBtn" class="text-control">+ Añadir inversión</button></div>
@@ -51,7 +53,7 @@ export function createActiveInvestments({ state, saveState, computeDistribution 
     get('investmentTotals').innerHTML = rows.length ? `
       <strong>${Object.entries(totals).filter(([, value]) => value > 0)
         .map(([unit, value]) => `${fmtMoney(value, unit)} ${unit}`).join(' · ')}</strong>
-      ${quote && totals.USD ? `<small>≈ ${fmtMoney(totals.CRC + totals.USD * quote.rate, 'CRC')}</small>` : ''}
+      ${quote && totals.USD ? `<small>≈ ${fmtMoney(totals.CRC + totals.USD * quote.rate, 'CRC')}</small>` : totals.USD ? '<small>Equivalente en colones pendiente.</small>' : ''}
     ` : '';
     list.innerHTML = rows.length ? rows.map(row => `
       <button type="button" class="investment-row" data-edit-investment="${esc(row.id)}">
@@ -64,6 +66,9 @@ export function createActiveInvestments({ state, saveState, computeDistribution 
     get('investmentFx').textContent = quote
       ? `US$1 = ${fmtMoney(quote.rate, 'CRC')}`
       : 'Tipo de cambio no disponible. Se consultará de nuevo automáticamente.';
+    const age = get('investmentFxAge');
+    age.hidden = !quote || quote.date >= todayDate();
+    age.textContent = age.hidden ? '' : 'Última cotización guardada';
     renderList();
   }
 

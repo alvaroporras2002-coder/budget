@@ -3,7 +3,7 @@ const sections = {
   history: 'Historial', advice: 'Inversión', settings: 'Ajustes'
 };
 
-const steps = [
+const fullSteps = [
   ['split', '#editAvailableBtn', 'Empieza con tu cobro', 'Toca Pago reportado para anotar lo que realmente recibiste. Presupuestar es decidir qué harás con ese dinero antes de gastarlo.'],
   ['split', '#budgetViewToggle', 'Elige qué período ver', 'Elige una frecuencia. 1M es mes, 1Q es quincena y 1S es semana. Así puedes revisar tu presupuesto en otra frecuencia.'],
   ['split', '#budgetPrimaryAction', 'Registra lo que sucede', 'Toca el botón principal. Si aún falta reportar el cobro, podrás anotarlo. Cuando ya lo hayas reportado, aquí podrás registrar un gasto y elegir de qué sobre sale.'],
@@ -40,6 +40,9 @@ export function createTour({ switchTab, setSettingsSection, state }) {
     <div aria-live="polite">
       <div class="app-tour-top"><small></small><button type="button" class="app-tour-close" data-tour="stop" aria-label="Salir del recorrido">×</button></div>
       <progress aria-label="Progreso del recorrido"></progress>
+      <select class="input-box" id="tourChapter" aria-label="Ir a una sección del recorrido" hidden>
+        ${Object.entries(sections).map(([key, name]) => `<option value="${key}">${name}</option>`).join('')}
+      </select>
       <h2 tabindex="-1"></h2>
       <p></p>
     </div>
@@ -57,12 +60,20 @@ export function createTour({ switchTab, setSettingsSection, state }) {
   const copy = panel.querySelector('p');
   const next = panel.querySelector('[data-tour="next"]');
   const back = panel.querySelector('[data-tour="back"]');
+  let steps = fullSteps;
+  const chapter = panel.querySelector('#tourChapter');
+  chapter.addEventListener('change', () => {
+    const nextIndex = steps.findIndex(step => step[0] === chapter.value);
+    if (nextIndex < 0) return;
+    index = nextIndex;
+    display();
+  });
   let index = -1;
   let target;
   let opener;
   let frame;
   const progress = panel.querySelector("progress");
-  progress.max = steps.length;
+  progress.max = fullSteps.length;
 
   const visible = node => node.getClientRects().length > 0;
   function clearTarget() { target?.classList.remove('app-tour-target'); }
@@ -148,12 +159,13 @@ export function createTour({ switchTab, setSettingsSection, state }) {
     positionBubble();
     schedulePosition();
   }
-  function display() {
+  function display(direction = 1) {
     const [tab, , heading, help, section] = steps[index];
     switchTab(tab);
     if (tab === 'settings' && section) setSettingsSection(section, false);
     if (tab === 'advice' && section === 'active') document.querySelector('[data-invest="active"]')?.click();
     progress.value = index + 1;
+    chapter.value = tab;
     counter.textContent = `${sections[tab]} · ${index + 1} de ${steps.length}`;
     title.textContent = heading;
     copy.textContent = help;
@@ -162,7 +174,11 @@ export function createTour({ switchTab, setSettingsSection, state }) {
     panel.hidden = false;
     pointAt();
     if (!target && steps[index][1] === '#unassignedCard') {
-      copy.textContent += ' La tarjeta aparece cuando hay un sobrante.';
+      steps = steps.filter((_, position) => position !== index);
+      progress.max = steps.length;
+      if (direction < 0) index--;
+      display();
+      return;
     }
     title.focus({ preventScroll: true });
   }
@@ -178,15 +194,21 @@ export function createTour({ switchTab, setSettingsSection, state }) {
     const action = event.target.closest('[data-tour]')?.dataset.tour;
     if (action === 'stop' || (action === 'next' && index === steps.length - 1)) stop();
     else if (action === 'next' || action === 'back') {
-      index += action === 'back' ? -1 : 1;
-      display();
+      const direction = action === 'back' ? -1 : 1;
+      index += direction;
+      display(direction);
     }
   });
   document.addEventListener('keydown', event => {
     if (index >= 0 && event.key === 'Escape' && !document.querySelector('dialog[open], .sheet-backdrop.open')) stop();
   });
-  return () => {
+  return quick => {
     if (!state.onboardingDone) return;
+    chapter.hidden = quick === true;
+    steps = quick === true ? fullSteps.filter(step => [
+      '#editAvailableBtn', '#budgetViewToggle', '#budgetPrimaryAction', '#quickAddCustomBtn', '[data-card-key="savings"] > summary'
+    ].includes(step[1])) : [...fullSteps];
+    progress.max = steps.length;
     opener = document.activeElement;
     index = 0;
     display();

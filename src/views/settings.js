@@ -220,6 +220,7 @@ export const markup = `
     <section class="design-settings-group">
       <h2>Respaldos</h2>
       <div class="glass-card row-list">
+        <p id="lastBackupDate" class="txt-sec"></p>
         <button id="exportBackupBtn" type="button" class="ledger-row settings-row">${icon('data')}<span>Exportar respaldo</span>${icon('chevron')}</button>
         <button id="restoreBackupBtn" type="button" class="ledger-row settings-row">${icon('data')}<span>Restaurar respaldo</span>${icon('chevron')}</button>
         <input id="restoreBackupFile" type="file" accept=".json,application/json" hidden />
@@ -232,6 +233,7 @@ export const markup = `
         <button id="exportPaymentCalendarBtn" type="button" class="ledger-row settings-row">${icon('calendar')}<span>Exportar recordatorios</span>${icon('chevron')}</button>
       </div>
     </section>
+    <button id="deleteMoniAccountBtn" type="button" class="btn-secondary txt-red" hidden>Eliminar cuenta</button>
     <button id="clearAllToZeroBtn" type="button" class="glass-card ledger-row settings-row txt-red"><span>Borrar datos del dispositivo</span>${icon('chevron')}</button>
   </div>
 </main>

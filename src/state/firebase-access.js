@@ -30,6 +30,8 @@ export async function connectFirebaseAccess() {
       const result = await authSdk.signInWithPopup(auth, new authSdk.GoogleAuthProvider());
       return { user: result.user, isNewUser: authSdk.getAdditionalUserInfo(result)?.isNewUser === true };
     },
+    resetPassword: email => authSdk.sendPasswordResetEmail(auth, email),
+    deleteAccount: () => authSdk.deleteUser(auth.currentUser),
     signOut: () => authSdk.signOut(auth)
   };
 }

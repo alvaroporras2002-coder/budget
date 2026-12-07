@@ -123,6 +123,7 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
                   ${sources.map(item => `<option value="${esc(item.id)}">${esc(item.name)} · ${fmtMoney(item.available)} disponible</option>`).join('')}
                 </select>
               </label>
+              <output class="txt-sec goal-contribution-preview" aria-live="polite"></output>
               <button type="button" class="btn-primary goal-add-submit-btn" data-gid="${esc(g.id)}">Guardar aporte</button>
             </div>
           </details>
@@ -203,6 +204,20 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
       inp.addEventListener('input', () => editAmount(inp, state.currency));
     });
 
+    document.querySelectorAll('.goal-contribution-controls:has(.goal-custom-add-input)').forEach(form => {
+      const amount = form.querySelector('.goal-custom-add-input');
+      const source = form.querySelector('.goal-funding-source');
+      const preview = form.querySelector('.goal-contribution-preview');
+      const render = () => {
+        const value = editAmount(amount, state.currency);
+        const goal = state.goals.find(item => item.id === amount.dataset.gid);
+        const from = sources.find(item => item.id === source.value)?.name;
+        preview.textContent = value > 0 && goal
+          ? `${goal.name} +${fmtMoney(value)} · ${from ? 'Sale de ' + from : 'Dinero fuera del presupuesto'}` : '';
+      };
+      amount.addEventListener('input', render);
+      source.addEventListener('change', render);
+    });
     document.getElementById('goalsContainer').querySelectorAll('.goal-add-submit-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const gid = btn.dataset.gid;

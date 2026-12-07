@@ -80,7 +80,10 @@ export function createView({ computeDistribution, computeExtraPlan, allocateExtr
         const { remaining } = allocateExtra(dist);
         saveButton.disabled = remaining !== 0 || [...manualInputs.querySelectorAll('input')].some(input => !input.validity.valid);
         remainingLabel.textContent = `Asignado ${fmtMoney(state.extraDraft.amount - remaining)} de ${fmtMoney(state.extraDraft.amount)} · ${remaining < 0 ? 'Excedes por ' + fmtMoney(-remaining) : remaining > 0 ? 'Faltan ' + fmtMoney(remaining) : 'Listo'}`;
-        manualInputs.querySelectorAll('[data-use-rest]').forEach(button => { button.disabled = remaining <= 0; });
+        manualInputs.querySelectorAll('[data-use-rest]').forEach(button => {
+          button.disabled = remaining <= 0;
+          button.textContent = remaining > 0 ? `Asignar ${fmtMoney(remaining)} aquí` : 'Usar restante';
+        });
       };
       manualInputs.oninput = event => {
         const field = event.target;

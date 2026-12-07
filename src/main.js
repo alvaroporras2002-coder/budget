@@ -1,5 +1,5 @@
-import { createTour } from './components/tour.js?v=bosque-ux';
-import { connectFirebaseAccess } from './state/firebase-access.js';
+import { createTour } from './components/tour.js?v=recorrido-corregido';
+import { connectFirebaseAccess } from './state/firebase-access.js?v=recorrido-corregido';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
 import { createOnboarding } from './components/onboarding.js?v=recorrido';
@@ -10,18 +10,18 @@ import { createExpenseLog } from './components/expense-log.js?v=fondo-emergencia
 import { themes } from './components/appearance.js';
 import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
 import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js?v=inversiones-activas';
-import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=inversiones-activas';
+import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=recorrido-corregido';
 import { computeDistribution as distribute, proposeGoalAllocation, savingsRemainderTargets } from './domain/budget.js?v=limpieza';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js?v=reparto-manual';
 import { editAmount, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js?v=fondo-emergencia';
-import * as split from './views/split.js?v=alineacion';
-import * as extras from './views/extras.js?v=bosque-ux';
-import * as goals from './views/goals.js?v=bosque-ux';
-import * as advice from './views/advice.js?v=alineacion';
-import * as history from './views/history.js?v=bosque-ux';
-import * as settings from './views/settings.js?v=bosque-ux';
+import * as split from './views/split.js?v=recorrido-corregido';
+import * as extras from './views/extras.js?v=recorrido-corregido';
+import * as goals from './views/goals.js?v=recorrido-corregido';
+import * as advice from './views/advice.js?v=recorrido-corregido';
+import * as history from './views/history.js?v=recorrido-corregido';
+import * as settings from './views/settings.js?v=recorrido-corregido';
 
 const state = createFreshZeroState();
 const fmtInput = amount => inputMoney(amount, state.currency);
@@ -146,7 +146,7 @@ function applySetup(setup) {
 
 const openGuide = createTour({ state, switchTab, setSettingsSection });
 const { openOnboarding } = createOnboarding({
-  state, setBodyLocked, esc, applySetup, startTour: openGuide
+  state, setBodyLocked, esc, applySetup, startTour: () => openGuide(true)
 });
 
 const TABS_ORDER = ['split', 'extras', 'goals', 'advice', 'history', 'settings'];
@@ -575,7 +575,17 @@ function switchTab(tabName, focusHeading = false) {
   if (focusHeading) document.getElementById('headerTitle').focus({ preventScroll: true });
 }
 
+function renderBackupDate() {
+  const label = document.getElementById('lastBackupDate');
+  try {
+    const date = localStorage.getItem(STORAGE_KEY + ':lastBackup');
+    label.textContent = date ? 'Último respaldo exportado: ' + new Date(date).toLocaleString('es-CR') : 'Aún no has exportado un respaldo en este dispositivo.';
+  } catch { label.textContent = ''; }
+}
+
 function setSettingsSection(section, focusHeading = true) {
+  if (section === 'data') renderBackupDate();
+  document.getElementById('deleteMoniAccountBtn').hidden = !activeAccountUid;
   const back = document.getElementById('settingsBackBtn');
   back.hidden = state.activeTab !== 'settings';
   back.dataset.section = section;
@@ -638,12 +648,17 @@ function reversedGoalCredits(entries) {
   return changes;
 }
 
-function toggleEnvelopePayment(dist, key) {
+function toggleEnvelopePayment(dist, key, confirmed = false) {
   const checked = dist.isEnvelopeDone(key);
   const matched = dist.payments.filter(entry => entry.envelopeId === key);
   const history = checked ? state.history.filter(entry => !matched.includes(entry)) : [...state.history];
   const goalChanges = checked ? reversedGoalCredits(matched) : Object.create(null);
   const amount = Math.round(((dist.amounts[key] || 0) - (dist.paidByEnvelope[key] || 0)) * 100) / 100;
+  if (key === 'savings' && !checked && amount > 0 && !confirmed) {
+    openConfirm('¿Registrar ahorro?', `Vas a registrar ${fmtMoney(dist.emergencySuggestion + dist.riskSuggestion)}. Fondo de emergencia: ${fmtMoney(dist.emergencySuggestion)}. Inversión: ${fmtMoney(dist.riskSuggestion)}.`,
+      'Registrar ahorro', () => toggleEnvelopePayment(computeDistribution(), key, true));
+    return;
+  }
   if (!checked && amount > 0) {
     const envelope = dist.allItems.find(item => item.id === key);
     const creditedGoalId = envelope?.goalId;
@@ -799,6 +814,15 @@ function initEvents() {
       incomeOpener = button;
       document.getElementById('incomeEditorLabel').textContent = state.history.some(entry => entry.periodKey === activePayPeriod.key)
         ? 'Editar cobro' : 'Registrar cobro';
+      const estimate = !reported ? convertReportedIncome(state, { frequency: state.payFrequency, amount: state.incomeForecast }, state.period) : 0;
+      const useEstimate = document.getElementById('useIncomeEstimate');
+      useEstimate.hidden = !(estimate > 0);
+      useEstimate.textContent = estimate > 0 ? `Usar estimado · ${fmtMoney(estimate)}` : '';
+      useEstimate.onclick = () => {
+        salIn.value = fmtInput(estimate);
+        salIn.dispatchEvent(new Event('input', { bubbles: true }));
+        salIn.focus();
+      };
       if (!incomeEditor.open) incomeEditor.showModal();
       incomeTriggers.forEach(trigger => trigger.setAttribute('aria-expanded', 'true'));
       salIn.focus();
@@ -1153,7 +1177,10 @@ function initEvents() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   document.getElementById('exportBackupBtn').addEventListener('click', () => {
-    if (saveState()) download(localStorage.getItem(STORAGE_KEY), 'application/json', 'moni-respaldo.json');
+    if (!saveState()) return;
+    download(localStorage.getItem(STORAGE_KEY), 'application/json', 'moni-respaldo.json');
+    try { localStorage.setItem(STORAGE_KEY + ':lastBackup', new Date().toISOString()); } catch { /* El archivo ya se generó. */ }
+    renderBackupDate();
   });
   document.getElementById('exportPaymentCalendarBtn').addEventListener('click', () => {
     const items = [
@@ -1192,6 +1219,22 @@ function initEvents() {
     } catch {
       showToast('El archivo no es un respaldo válido de MONI');
     }
+  });
+  document.getElementById('deleteMoniAccountBtn').addEventListener('click', () => {
+    if (!activeAccountUid || !accountAccess?.deleteAccount) return;
+    openConfirm('¿Eliminar tu cuenta?', 'Se eliminará tu cuenta de MONI y el presupuesto asociado guardado en este dispositivo. Si quieres conservar tus registros, exporta un respaldo antes.', 'Eliminar cuenta', async () => {
+      const key = STORAGE_KEY;
+      const uid = activeAccountUid;
+      activeAccountUid = undefined;
+      try { await accountAccess.deleteAccount(); }
+      catch (error) {
+        activeAccountUid = uid;
+        showToast(error.code === 'auth/requires-recent-login' ? 'Cierra la sesión y vuelve a entrar para eliminar la cuenta.' : 'No se pudo eliminar la cuenta. Intenta de nuevo.');
+        return;
+      }
+      eraseLocalData(key);
+      window.location.reload();
+    });
   });
   document.getElementById('clearAllToZeroBtn').addEventListener('click', () => {
     openConfirm(
@@ -1437,6 +1480,19 @@ function initAccess() {
   const name = document.getElementById('authName');
   const screen = document.getElementById('authScreen');
   const defaultStatus = status.textContent;
+  document.getElementById('authResetPassword').addEventListener('click', async () => {
+    const email = document.getElementById('authEmail');
+    if (!email.value.trim() || !email.reportValidity()) { email.focus(); return; }
+    if (!accountAccess?.resetPassword) { status.textContent = 'La recuperación no está disponible sin conexión.'; return; }
+    try {
+      await accountAccess.resetPassword(email.value.trim());
+      status.textContent = 'Si el correo está asociado a una cuenta, recibirás instrucciones.';
+    } catch (error) {
+      status.textContent = error.code === 'auth/user-not-found'
+        ? 'Si el correo está asociado a una cuenta, recibirás instrucciones.'
+        : 'No se pudo enviar la solicitud. Intenta de nuevo.';
+    }
+  });
   const rules = document.getElementById('authPasswordRules');
   const confirmation = document.getElementById('authConfirmPassword');
   const face = document.getElementById('authFaceId');

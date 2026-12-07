@@ -111,3 +111,8 @@
 #positionForm .position-risk { grid-template-columns: repeat(2,minmax(0,1fr)); }
 #interestForm .field-note, #positionForm .field-note { line-height: 1.35; overflow-wrap: anywhere; }
 #interestForm .ux-use-savings { min-height: 36px; padding-block: .25rem; margin-block: -.35rem 0; }
+.ux-available { display:grid; gap:.25rem; }
+.ux-available > strong { font-size:clamp(1.35rem,5vw,2rem); font-variant-numeric:tabular-nums; }
+.ux-available > small { color:var(--text-secondary); }
+#lastBackupDate { margin:.6rem; }
+#tourChapter { margin-top:.4rem; min-height:36px; }

@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="./styles/motion.css?v=guia-completa" />
   <link rel="stylesheet" href="./styles/iphone.css?v=ahorro-compacto" />
   <link rel="stylesheet" href="./styles/tour.css?v=foco-ajustado" />
-  <link rel="stylesheet" href="./styles/dashboard.css?v=alineacion" />
+  <link rel="stylesheet" href="./styles/dashboard.css?v=recorrido-corregido" />
 </head>
 <body>
   <!-- Fondo iridiscente -->
@@ -84,9 +84,10 @@
         </svg>
         <span id="authFaceLabel">Continuar con Face ID</span>
       </button>
+      <button id="authResetPassword" type="button" class="text-control">Olvidé mi contraseña</button>
       <p id="authStatus" class="txt-sec" role="status"></p>
       <button id="authLocal" type="button" class="btn-glass w-full">Continuar en este dispositivo</button>
-      <p class="txt-sec local-access-note">Los datos de presupuesto se guardan en este dispositivo.</p>
+      <p class="txt-sec local-access-note">Tu presupuesto se guarda en este dispositivo. Exporta un respaldo para llevarlo a otro teléfono o recuperarlo más adelante.</p>
     </section>
     <section class="moni-access-card" id="faceIdEnrollment" hidden aria-labelledby="faceIdEnrollmentTitle">
       <h2 id="faceIdEnrollmentTitle" tabindex="-1">¿Quieres activar Face ID?</h2>
@@ -389,6 +390,6 @@
       </button>
     </div>
   </div>
-  <script type="module" src="./src/main.js?v=alineacion"></script>
+  <script type="module" src="./src/main.js?v=recorrido-corregido"></script>
 </body>
 </html>
