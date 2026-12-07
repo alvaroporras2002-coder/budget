@@ -101,3 +101,7 @@ button:disabled { opacity: .52; cursor: default; }
 .position-risk > label { flex: 1 1 5rem; min-width: 0; }
 .position-submit { grid-column: 1 / -1; }
 .position-links a { color: var(--ios-blue); }
+
+.market-chart { display: grid; gap: .55rem; min-width: 0; }
+.market-chart h3 { margin: 0; }
+.market-chart iframe { display: block; width: 100%; height: clamp(310px, 55vh, 520px); border: 1px solid var(--glass-border); border-radius: .75rem; background: var(--glass-bg-strong); }

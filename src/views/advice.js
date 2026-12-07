@@ -63,7 +63,13 @@ export const markup = `
     </form>
     <div id="positionResults" class="investment-results" aria-live="polite">Pulsa Calcular para ver lotes, unidades y dinero en riesgo.</div>
     <p class="txt-sec">Tamaño teórico antes de costos, deslizamiento y redondeo del bróker. Verifica el pip y las unidades por lote de tu contrato.</p>
-    <div class="position-links"><a id="marketLiveChart" target="_blank" rel="noopener">Gráfico interactivo</a><a id="marketHistoryChart" target="_blank" rel="noopener">Histórico del instrumento</a></div>
+    <section class="market-chart" aria-labelledby="marketChartTitle">
+      <h3 id="marketChartTitle">Gráfico del instrumento</h3>
+      <iframe id="marketChart" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+        title="Gráfico de mercado" referrerpolicy="no-referrer"></iframe>
+      <p class="txt-sec">Forex y cripto en tiempo real según el proveedor. Algunas bolsas suministran datos con retraso.</p>
+      <div class="position-links"><a id="marketLiveChart" target="_blank" rel="noopener">Abrir gráfico en TradingView</a><a id="marketHistoryChart" target="_blank" rel="noopener">Histórico del instrumento</a></div>
+    </section>
     <details>
       <summary>Cotización de referencia</summary>
       <p class="txt-sec">Oro, plata, forex y acciones requieren una clave personal de Twelve Data y cobertura para el símbolo.</p>
@@ -134,6 +140,37 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
 
   const positionOutput = get('positionResults');
   const resetPosition = () => { positionOutput.textContent = 'Pulsa Calcular para actualizar los resultados.'; };
+  const chartFrame = get('marketChart');
+  let activeChart;
+
+  function renderMarketChart() {
+    const instrument = selectedMarket.value;
+    const chart = charts[instrument];
+    if (!chart) return;
+    const theme = state.darkMode ? 'dark' : 'light';
+    const chartKey = chart + ':' + theme;
+    if (chartKey === activeChart) return;
+    activeChart = chartKey;
+    const config = JSON.stringify({
+      autosize: true, symbol: chart.replace('-', ':'), interval: '15',
+      timezone: 'America/Costa_Rica', theme, style: '1', locale: 'es',
+      allow_symbol_change: false, hide_side_toolbar: true, support_host: 'https://www.tradingview.com'
+    });
+    chartFrame.title = `Gráfico de mercado de ${instrument}`;
+    chartFrame.srcdoc = `<!doctype html><html lang="es"><head><meta charset="utf-8">
+      <style>html,body,.tradingview-widget-container{height:100%;margin:0}
+      .tradingview-widget-container__widget{height:calc(100% - 24px)}
+      .tradingview-widget-copyright{padding:3px 8px;font:12px system-ui}
+      a{color:inherit}body{color-scheme:${theme}}</style></head><body>
+      <div class="tradingview-widget-container">
+        <div class="tradingview-widget-container__widget"></div>
+        <div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/symbols/${chart}/"
+          target="_blank" rel="noopener nofollow">Gráfico de ${instrument} en TradingView</a></div>
+        <script async src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js"
+          onerror="document.querySelector('.tradingview-widget-container__widget').textContent='No se pudo cargar el gráfico.'">${config}</script>
+      </div></body></html>`;
+  }
+
   function updatePositionInstrument() {
     const symbol = selectedMarket.value;
     const isForex = forex.has(symbol);
@@ -189,6 +226,7 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
 
   selectedMarket.addEventListener('change', () => {
     updatePositionInstrument();
+    renderMarketChart();
     resetPosition();
     quoteRequest?.abort();
     refresh.disabled = false;
@@ -257,6 +295,7 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
     const dist = computeDistribution();
     get('investmentBudgetSummary').innerHTML = `<h2>Tu presupuesto</h2><p>Ahorro e inversión en este cobro <strong>${fmtMoney(dist.amounts.savings || 0)}</strong></p>`;
     renderProjection();
+    renderMarketChart();
     renderQuote();
   };
 }
