@@ -17,7 +17,7 @@ import { editColones, esc, fmtInput as inputMoney, fmtMoney as money, getSym as 
 import * as split from './views/split.js';
 import * as extras from './views/extras.js';
 import * as goals from './views/goals.js';
-import * as advice from './views/advice.js?v=acceso-local';
+import * as advice from './views/advice.js?v=lotaje';
 import * as history from './views/history.js';
 import * as settings from './views/settings.js';
 

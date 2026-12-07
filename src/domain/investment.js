@@ -13,11 +13,13 @@ export function projectInterest({ principal, contribution, rate, years, deposits
   return { total: balance, contributed, interest: balance - contributed, points };
 }
 
-export function calculatePosition({ balance, riskPercent, entry, stop, unitsPerLot, step, direction }) {
-  const distance = direction === 'sell' ? stop - entry : entry - stop;
-  if (![balance, riskPercent, entry, stop, unitsPerLot, step, distance].every(value => Number.isFinite(value) && value > 0) || riskPercent > 100) return null;
-  const risk = balance * riskPercent / 100;
-  const lots = Math.floor(risk / (distance * unitsPerLot * step)) * step;
-  const units = lots * unitsPerLot;
-  return { risk, lots, units, estimatedLoss: units * distance };
+export function calculatePosition({ balance, riskInput, riskMode, stopPips, pipSize, unitsPerLot, conversion = 1 }) {
+  if (![balance, riskInput, stopPips, pipSize, unitsPerLot, conversion]
+    .every(value => Number.isFinite(value) && value > 0)) return null;
+  const risk = riskMode === 'amount' ? riskInput : balance * riskInput / 100;
+  if (risk > balance) return null;
+  const units = risk / (stopPips * pipSize * conversion);
+  const lots = units / unitsPerLot;
+  if (!Number.isFinite(lots) || !Number.isFinite(units) || lots <= 0) return null;
+  return { lots, units, risk };
 }

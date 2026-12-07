@@ -1,5 +1,5 @@
 import { editColones } from '../domain/format.js';
-import { calculatePosition, projectInterest } from '../domain/investment.js';
+import { calculatePosition, projectInterest } from '../domain/investment.js?v=lotaje';
 
 const symbols = [
   ['XAU/USD', 'Oro'], ['XAG/USD', 'Plata'], ['EUR/USD', 'Euro / dólar'],
@@ -10,7 +10,21 @@ const symbols = [
 const publicCrypto = new Set(['BTC/USD', 'ETH/USD', 'SOL/USD']);
 const frequency = '<option value="1">Anual</option><option value="4">Trimestral</option><option value="12" selected>Mensual</option><option value="52">Semanal</option>';
 const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 });
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const forex = new Set(['EUR/USD', 'GBP/USD']);
+const accountCurrencies = { USD: 'Dólar estadounidense', CRC: 'Colón costarricense', EUR: 'Euro', GBP: 'Libra esterlina' };
+const charts = {
+  'EUR/USD': 'FX-EURUSD', 'GBP/USD': 'FX-GBPUSD', 'XAU/USD': 'OANDA-XAUUSD', 'XAG/USD': 'OANDA-XAGUSD',
+  'BTC/USD': 'COINBASE-BTCUSD', 'ETH/USD': 'COINBASE-ETHUSD', 'SOL/USD': 'COINBASE-SOLUSD',
+  AAPL: 'NASDAQ-AAPL', NVDA: 'NASDAQ-NVDA', MSFT: 'NASDAQ-MSFT',
+  SPY: 'AMEX-SPY', QQQ: 'NASDAQ-QQQ', DIA: 'AMEX-DIA'
+};
+
+function readNumber(value, grouped = false) {
+  const text = value.trim().replace(/[\s\u00a0\u202f]/g, '');
+  if (grouped && /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(text)) return Number(text.replaceAll(',', ''));
+  if (grouped && /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(text)) return Number(text.replaceAll('.', '').replace(',', '.'));
+  return /^\d+(?:[.,]\d+)?$/.test(text) ? Number(text.replace(',', '.')) : NaN;
+}
 
 export const markup = `
 <main id="view-advice" class="tab-view">
@@ -32,28 +46,31 @@ export const markup = `
     <div id="interestChart" class="investment-chart"></div>
   </section>
   <section class="glass-card p-16 investment-tool">
-    <h2>Tamaño de posición</h2>
-    <p class="txt-sec">Calculadora educativa. El resultado excluye costos y deslizamiento. Para usar USD el precio debe cotizar en USD.</p>
-    <label>Activo en USD<select id="marketSymbol" class="input-box">${symbols.map(([id, name]) => `<option value="${id}">${name} · ${id}</option>`).join('')}</select></label>
-    <details>
-      <summary>Conectar cotizaciones de Twelve Data</summary>
-      <p class="txt-sec">Oro, plata, forex y acciones requieren una clave personal y cobertura para el símbolo. La clave se usa desde este navegador durante esta sesión de la página.</p>
-      <label>Clave personal<input id="marketKey" class="input-box" type="password" autocomplete="off" spellcheck="false"></label>
-    </details>
-    <button id="refreshQuote" type="button" class="btn-secondary">Actualizar cotización</button>
-    <button id="useMarketQuote" type="button" class="btn-secondary" disabled>Usar como entrada</button>
-    <p id="marketQuote" class="txt-sec" aria-live="polite">Puedes ingresar el precio manualmente.</p>
+    <h2>Calculadora de riesgo y volumen</h2>
     <form id="positionForm" class="investment-grid">
-      <label>Saldo en USD<input name="balance" class="input-box" type="number" min="0" step="any" inputmode="decimal"></label>
-      <label>Riesgo (%)<input name="riskPercent" class="input-box" type="number" min="0" max="100" step="any" inputmode="decimal" value="1"></label>
-      <label>Entrada<input name="entry" class="input-box" type="number" min="0" step="any" inputmode="decimal"></label>
-      <label>Stop loss<input name="stop" class="input-box" type="number" min="0" step="any" inputmode="decimal"></label>
-      <label>Dirección<select name="direction" class="input-box"><option value="buy">Compra</option><option value="sell">Venta</option></select></label>
-      <label>Unidades por lote<input name="unitsPerLot" class="input-box" type="number" min="0" step="any" inputmode="decimal" value="1"></label>
-      <label>Paso de lote del bróker<input name="step" class="input-box" type="number" min="0" step="any" inputmode="decimal" value="0.01"></label>
+      <label>Instrumento<select name="instrument" id="marketSymbol" class="input-box">${symbols.map(([id, name]) => `<option value="${id}" ${id === 'EUR/USD' ? 'selected' : ''}>${id} · ${name}</option>`).join('')}</select></label>
+      <label>Divisa de depósito<select name="currency" class="input-box">${Object.entries(accountCurrencies).map(([id, name]) => `<option value="${id}">${name} (${id})</option>`).join('')}</select></label>
+      <label>Stop loss (en pips)<input name="stopPips" class="input-box" inputmode="decimal" value="200" required></label>
+      <label>Saldo de la cuenta<input name="balance" class="input-box" inputmode="decimal" value="100000" required></label>
+      <label>Tamaño de 1 pip<input name="pipSize" class="input-box" inputmode="decimal" value="0,0001" required></label>
+      <div class="position-risk">
+        <label>Riesgo<input name="riskInput" class="input-box" inputmode="decimal" value="2" required></label>
+        <label>Modo<select name="riskMode" class="input-box"><option value="percent">%</option><option value="amount">Monto fijo</option></select></label>
+      </div>
+      <label>Tamaño del contrato (unidades por lote)<input name="unitsPerLot" class="input-box" inputmode="decimal" value="100000" required></label>
+      <label id="positionConversion" hidden><span id="positionConversionLabel"></span><input name="conversion" class="input-box" inputmode="decimal" disabled></label>
+      <button type="submit" class="btn-primary position-submit">Calcular</button>
     </form>
-    <p class="txt-sec">Confirma el tamaño del contrato y el paso de lote con tu bróker.</p>
-    <div id="positionResults" class="investment-results" aria-live="polite"></div>
+    <div id="positionResults" class="investment-results" aria-live="polite">Pulsa Calcular para ver lotes, unidades y dinero en riesgo.</div>
+    <p class="txt-sec">Tamaño teórico antes de costos, deslizamiento y redondeo del bróker. Verifica el pip y las unidades por lote de tu contrato.</p>
+    <div class="position-links"><a id="marketLiveChart" target="_blank" rel="noopener">Gráfico interactivo</a><a id="marketHistoryChart" target="_blank" rel="noopener">Histórico del instrumento</a></div>
+    <details>
+      <summary>Cotización de referencia</summary>
+      <p class="txt-sec">Oro, plata, forex y acciones requieren una clave personal de Twelve Data y cobertura para el símbolo.</p>
+      <label>Clave personal<input id="marketKey" class="input-box" type="password" autocomplete="off" spellcheck="false"></label>
+      <button id="refreshQuote" type="button" class="btn-secondary">Actualizar cotización</button>
+      <p id="marketQuote" class="txt-sec" aria-live="polite">La cotización es opcional para calcular.</p>
+    </details>
   </section>
 </main>`;
 
@@ -65,7 +82,7 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
   const selectedMarket = get('marketSymbol');
   const quoteOutput = get('marketQuote');
   const refresh = get('refreshQuote');
-  const useQuote = get('useMarketQuote');
+  const conversionField = position.elements.conversion;
   const quotes = new Map();
   let initialized = false;
   let quoteRequest;
@@ -115,20 +132,54 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
     </div><small>Aportes <span>Interés</span></small>`;
   }
 
-  function renderPosition() {
-    const values = Object.fromEntries(new FormData(position));
-    const result = calculatePosition({ ...Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Number(value)])), direction: values.direction });
-    get('positionResults').innerHTML = result ? `<p>Tamaño <strong>${decimal.format(result.lots)} lotes</strong> · ${decimal.format(result.units)} unidades</p>
-      <p>Riesgo máximo <strong>${usd.format(result.risk)}</strong></p>
-      <p>Pérdida estimada al stop <strong>${usd.format(result.estimatedLoss)}</strong></p>
-      ${state.exchangeRate > 0 ? `<p>Equivalente al stop <strong>₡${decimal.format(Math.round(result.estimatedLoss * state.exchangeRate))}</strong> al tipo de cambio de MONI</p>` : ''}`
-      : '<p>Completa los campos. En una compra el stop va debajo de la entrada; en una venta, encima.</p>';
+  const positionOutput = get('positionResults');
+  const resetPosition = () => { positionOutput.textContent = 'Pulsa Calcular para actualizar los resultados.'; };
+  function updatePositionInstrument() {
+    const symbol = selectedMarket.value;
+    const isForex = forex.has(symbol);
+    position.elements.pipSize.value = isForex ? '0,0001' : '';
+    position.elements.unitsPerLot.value = isForex ? '100000' : '';
+    const chart = charts[symbol];
+    get('marketLiveChart').href = `https://www.tradingview.com/chart/?symbol=${chart.replace('-', '%3A')}`;
+    get('marketHistoryChart').href = `https://www.tradingview.com/symbols/${chart}/`;
   }
+
+  function updatePositionCurrency() {
+    const code = position.elements.currency.value;
+    const needsConversion = code !== 'USD';
+    get('positionConversion').hidden = !needsConversion;
+    conversionField.disabled = !needsConversion;
+    conversionField.required = needsConversion;
+    conversionField.value = code === 'CRC' && state.exchangeRate > 0 ? String(state.exchangeRate) : '';
+    get('positionConversionLabel').textContent = `Cuántos ${code} vale 1 USD`;
+  }
+
+  position.addEventListener('submit', event => {
+    event.preventDefault();
+    const { balance, riskInput, riskMode, stopPips, pipSize, unitsPerLot, currency } = position.elements;
+    const result = calculatePosition({
+      balance: readNumber(balance.value, true), riskInput: readNumber(riskInput.value, riskMode.value === 'amount'),
+      riskMode: riskMode.value, stopPips: readNumber(stopPips.value),
+      pipSize: readNumber(pipSize.value), unitsPerLot: readNumber(unitsPerLot.value, true),
+      conversion: conversionField.disabled ? 1 : readNumber(conversionField.value)
+    });
+    if (!result) {
+      positionOutput.textContent = 'Revisa que los valores sean positivos y que el riesgo no supere el saldo de la cuenta.';
+      return;
+    }
+    const money = new Intl.NumberFormat('es-CR', { style: 'currency', currency: currency.value });
+    positionOutput.innerHTML = `<p>Lotes <strong>${decimal.format(result.lots)}</strong></p>
+      <p>Unidades <strong>${decimal.format(result.units)}</strong></p>
+      <p>Dinero en riesgo <strong>${money.format(result.risk)}</strong></p>`;
+  });
+  position.addEventListener('input', resetPosition);
+  position.elements.currency.addEventListener('change', updatePositionCurrency);
+  updatePositionInstrument();
+  updatePositionCurrency();
 
   function renderQuote(message = '') {
     const quote = quotes.get(selectedMarket.value);
-    useQuote.disabled = !quote;
-    if (!quote) { quoteOutput.textContent = message || 'Puedes ingresar el precio manualmente.'; return; }
+    if (!quote) { quoteOutput.textContent = message || 'La cotización es opcional para calcular.'; return; }
     const status = quote.closed ? 'Mercado cerrado' : !quote.time ? 'Hora sin verificar'
       : Date.now() - quote.time > 120000 ? 'Con retraso'
       : quote.publicCrypto ? 'En vivo (última operación)' : 'Reciente · latencia del proveedor sin verificar';
@@ -137,6 +188,8 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
   }
 
   selectedMarket.addEventListener('change', () => {
+    updatePositionInstrument();
+    resetPosition();
     quoteRequest?.abort();
     refresh.disabled = false;
     renderQuote();
@@ -172,18 +225,12 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
       if (quoteRequest === request) refresh.disabled = false;
     }
   });
-  useQuote.addEventListener('click', () => {
-    const quote = quotes.get(selectedMarket.value);
-    if (quote) position.elements.entry.value = quote.price;
-    renderPosition();
-  });
-  for (const form of [interest, position]) form.addEventListener('submit', event => event.preventDefault());
+  interest.addEventListener('submit', event => event.preventDefault());
   interest.addEventListener('input', event => {
     if (moneyFields.includes(event.target)) grouped(event.target);
     renderProjection();
   });
   interest.addEventListener('change', saveProjection);
-  position.addEventListener('input', renderPosition);
   get('useMonthlySavings').addEventListener('click', () => {
     const dist = computeDistribution();
     const perYear = { weekly: 52, biweekly: state.paySchedule.fortnightMode === 'semimonthly' ? 24 :
@@ -210,7 +257,6 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
     const dist = computeDistribution();
     get('investmentBudgetSummary').innerHTML = `<h2>Tu presupuesto</h2><p>Ahorro e inversión en este cobro <strong>${fmtMoney(dist.amounts.savings || 0)}</strong></p>`;
     renderProjection();
-    renderPosition();
     renderQuote();
   };
 }

@@ -96,3 +96,8 @@ button:disabled { opacity: .52; cursor: default; }
 .report-distribution { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .report-distribution > div { min-width: 0; overflow-wrap: anywhere; }
 #sumGoalAmt { font-weight: 800; margin: .25rem 0 0; }
+
+.position-risk, .position-links { display: flex; gap: .75rem; flex-wrap: wrap; }
+.position-risk > label { flex: 1 1 5rem; min-width: 0; }
+.position-submit { grid-column: 1 / -1; }
+.position-links a { color: var(--ios-blue); }
