@@ -641,8 +641,6 @@ function celebrateEnvelope() {
 
 function clearExtraDraft() {
   Object.assign(state.extraDraft, { amount: 0, concept: '', checkedBuckets: {}, manual: {} });
-  document.getElementById('extraAmountInput').value = '';
-  document.getElementById('extraConceptInput').value = '';
 }
 
 function initEvents() {
@@ -947,9 +945,10 @@ function initEvents() {
       budgetDate: movementDate(activePayPeriod), extraPeriodKey: activePayPeriod.key, allocations, buckets: allocations, savingsAmount: 0
     });
     const draft = { ...state.extraDraft };
-    Object.assign(state.extraDraft, { amount: 0, concept: '', checkedBuckets: {}, manual: {} });
-    if (!saveState()) { state.history.shift(); Object.assign(state.extraDraft, draft); return; }
     clearExtraDraft();
+    if (!saveState()) { state.history.shift(); Object.assign(state.extraDraft, draft); return; }
+    document.getElementById('extraAmountInput').value = '';
+    document.getElementById('extraConceptInput').value = '';
     renderExtrasView();
     const unassigned = allocations.filter(item => item.key === 'unassigned').reduce((total, item) => total + item.amount, 0);
     showToast(unassigned ? `Extra guardado · ${fmtMoney(unassigned)} sin asignar` : 'Ingreso extra repartido y guardado');
