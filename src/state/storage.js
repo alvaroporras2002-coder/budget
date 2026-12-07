@@ -1,10 +1,10 @@
-import { normalizeSavingsProduct } from '../domain/savings.js';
+import { normalizeSavingsProduct, savingsProducts } from '../domain/savings.js';
 import { normalizeWallpaper, themes } from '../components/appearance.js';
 import { normalizeDueDay, paymentCadences } from '../domain/commitments.js';
 import { isDateKey, normalizeSchedule } from '../domain/calendar.js';
 import { normalizeExpense } from '../domain/expenses.js';
 import { normalizePeriodData } from './pay-periods.js?v=moni-design';
-import { CORE_CATEGORIES, zeroCore } from './defaults.js?v=moni-design';
+import { CORE_CATEGORIES, zeroCore } from './defaults.js?v=inversiones-activas';
 
 const GUEST_STORAGE_KEY = 'mi_salario_zero_v1';
 export let STORAGE_KEY = GUEST_STORAGE_KEY;
@@ -173,7 +173,17 @@ export function loadState(state, backup) {
         manual: Object.fromEntries(Object.entries(p.extraDraft.manual || {}).filter(([, value]) => Number.isFinite(value) && value > 0))
       };
     }
-  return true;
+    const legacy = state.core.savings;
+    state.investments = Array.isArray(p.investments) ? p.investments
+      .filter(row => row && typeof row.id === 'string' && typeof row.title === 'string' &&
+        row.title.trim() && ['CRC', 'USD'].includes(row.currency) && Number.isFinite(row.amount) && row.amount > 0)
+      .map(row => ({ id: row.id, title: row.title.trim().slice(0, 80),
+        type: Object.hasOwn(savingsProducts.risk, row.type) ? row.type : 'other', currency: row.currency, amount: row.amount }))
+      : legacy.riskBalance > 0 ? [{
+        id: 'legacy-risk', title: 'Inversión registrada anteriormente', type: legacy.riskProduct?.type || 'other',
+        currency: state.currency, amount: legacy.riskBalance
+      }] : [];
+    return true;
   } catch (err) {
     console.warn('Error cargando estado:', err);
     return false;
@@ -210,6 +220,7 @@ export function persistState(state) {
       core: state.core,
       debts: state.debts,
       goals: state.goals,
+      investments: state.investments,
       services: state.services,
       extraDraft: state.extraDraft,
       connectedExtra: state.connectedExtra,

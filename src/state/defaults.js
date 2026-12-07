@@ -76,6 +76,7 @@ export function createFreshZeroState(previous) {
     core: zeroCore(),
     debts: [],
     goals: [],
+    investments: [],
     services: zeroServices(),
     extraDraft: {
       amount: 0,

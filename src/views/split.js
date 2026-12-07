@@ -352,8 +352,8 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
                 </form>
               </details>` : ''}
               <p>Fondo de emergencia acumulado <strong>${fmtMoney(dist.emergencyBalance)}</strong></p>
-              <p>Inversión de riesgo acumulada <strong>${fmtMoney(dist.riskBalance)}</strong></p>
-              <small>Al confirmar el ahorro, cada aporte se suma a su tarjeta en Metas. Puedes desmarcarlo para corregirlo.</small>
+              <p>Ahorro destinado a inversión <strong>${fmtMoney(dist.riskBalance)}</strong></p>
+              <small>Al confirmar, el fondo se actualiza en Metas y el aporte de inversión queda registrado en Inversiones activas. Puedes desmarcar el ahorro para corregirlo.</small>
               <small>${dist.emergencyTarget > 0 ? 'Meta de emergencia: ' + fmtMoney(dist.emergencyTarget) + (state.core.savings.emergencyTarget ? ' (objetivo personalizado).' : ' (3 meses de gastos básicos).') : 'Configura tus gastos básicos para calcular la meta de emergencia.'}</small>
               <small>${state.core.savings.savingsStrategy === 'emergency'
                 ? 'Se cubre primero lo que falta del fondo.'
