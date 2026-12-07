@@ -10,13 +10,13 @@ const typeIcon = { salary: 'calendar', extra: 'clock', goal: 'savings' };
 export const markup = `
 <main id="view-history" class="tab-view">
   <label class="design-history-date">Período<select id="historyMonth" class="input-box"><option value="">Todos los meses</option></select></label>
+  <div class="history-filters" role="group" aria-label="Filtrar movimientos">
+    ${Object.entries(filters).map(([value, label]) => `<button type="button" data-filter="${value}" aria-pressed="${value === 'all'}">${label}</button>`).join('')}
+  </div>
   <section class="balance-hero design-history-hero">
     <span>Ingresos registrados</span><strong id="totalIncomeHero">₡0</strong>
     <span id="historyCountText">0 movimientos</span>
   </section>
-  <div class="history-filters" role="group" aria-label="Filtrar movimientos">
-    ${Object.entries(filters).map(([value, label]) => `<button type="button" data-filter="${value}" aria-pressed="${value === 'all'}">${label}</button>`).join('')}
-  </div>
   <div id="historyList" class="history-list"></div>
   <details class="glass-card p-16 compact-section">
     <summary>Resumen del historial</summary>
@@ -83,7 +83,7 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
     const isSalary = kind === 'salary' && !isPayment;
     const isGoal = kind === 'goal';
     const frequency = { weekly: 'semanal', biweekly: 'quincenal', monthly: 'mensual' }[entry.period];
-    const title = isPayment ? `Pago · ${entry.concept}` : isSalary ? ['Pago', frequency].filter(Boolean).join(' ')
+    const title = isPayment ? `Pago · ${entry.concept}` : isSalary ? ['Cobro', frequency].filter(Boolean).join(' ')
       : isGoal ? (entry.buckets?.[0]?.name || entry.concept || 'Aporte a meta')
       : (entry.concept || 'Ingreso extra');
     const saved = isSalary ? entry.amounts?.savings : isGoal ? entry.income : entry.savingsAmount;

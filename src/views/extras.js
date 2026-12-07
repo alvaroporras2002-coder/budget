@@ -35,8 +35,8 @@ export const markup = `
     <p id="extraStrategySubtitle" class="txt-sec"></p>
   </section>
   <p id="extraNudge" class="txt-sec">Ingresa un monto para ver el reparto.</p>
-  <p id="extraManualRemaining" class="txt-sec" aria-live="polite" hidden></p>
-  <button id="saveExtraHistoryBtn" type="button" class="btn-primary">Guardar ingreso extra</button>
+  <div class="extra-save-dock"><p id="extraManualRemaining" class="txt-sec" aria-live="polite" hidden></p>
+  <button id="saveExtraHistoryBtn" type="button" class="btn-primary">Guardar ingreso extra</button></div>
 </main>
 `;
 
@@ -51,6 +51,9 @@ export function createView({ computeDistribution, computeExtraPlan, allocateExtr
     if (document.activeElement !== conIn) conIn.value = state.extraDraft.concept;
 
 
+    document.querySelectorAll('#extraConceptChips button').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.concept === state.extraDraft.concept));
+    });
     const sIdx = ['smart', 'wealth', 'debt', 'manual'].indexOf(state.extraDraft.strategy);
     setSegmentedIndex(document.getElementById('extraStrategyControl'), sIdx);
 
@@ -59,22 +62,25 @@ export function createView({ computeDistribution, computeExtraPlan, allocateExtr
     document.getElementById('extraNudge').hidden = hasAmount;
     const saveButton = document.getElementById('saveExtraHistoryBtn');
     saveButton.disabled = !hasAmount;
+    saveButton.textContent = hasAmount ? `Guardar ${fmtMoney(state.extraDraft.amount)}` : "Guardar ingreso extra";
     const manual = state.extraDraft.strategy === 'manual' && hasAmount;
     const manualInputs = document.getElementById('extraManualInputs');
     const remainingLabel = document.getElementById('extraManualRemaining');
     const listEl = document.getElementById('extraBreakdownList');
     manualInputs.hidden = remainingLabel.hidden = !manual;
+    remainingLabel.parentElement.classList.toggle('is-manual', manual);
     listEl.hidden = manual;
     if (manual) {
       manualInputs.innerHTML = extraTargets(dist).map(target =>
-        `<label class="extra-concept mt-8">${esc(target.name)}
+        `<div class="extra-manual-row"><label class="extra-concept">${esc(target.name)}
           <input class="input-box" type="text" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}"
-            data-envelope="${esc(target.key)}" value="${fmtInput(state.extraDraft.manual?.[target.key] || '')}" />
-        </label>`).join('') || '<p>No hay sobres activos para repartir este extra.</p>';
+            data-envelope="${esc(target.key)}" placeholder="${fmtMoney(0)}" value="${fmtInput(state.extraDraft.manual?.[target.key] || '')}" />
+        </label><button class="text-control" type="button" data-use-rest>Usar restante</button></div>`).join('') || '<p>No hay sobres activos para repartir este extra.</p>';
       const updateRemaining = () => {
         const { remaining } = allocateExtra(dist);
         saveButton.disabled = remaining !== 0 || [...manualInputs.querySelectorAll('input')].some(input => !input.validity.valid);
-        remainingLabel.textContent = remaining < 0 ? `Te pasaste por ${fmtMoney(-remaining)}` : `Por asignar: ${fmtMoney(remaining)}`;
+        remainingLabel.textContent = `Asignado ${fmtMoney(state.extraDraft.amount - remaining)} de ${fmtMoney(state.extraDraft.amount)} · ${remaining < 0 ? 'Excedes por ' + fmtMoney(-remaining) : remaining > 0 ? 'Faltan ' + fmtMoney(remaining) : 'Listo'}`;
+        manualInputs.querySelectorAll('[data-use-rest]').forEach(button => { button.disabled = remaining <= 0; });
       };
       manualInputs.oninput = event => {
         const field = event.target;
@@ -85,6 +91,15 @@ export function createView({ computeDistribution, computeExtraPlan, allocateExtr
         if (amount !== null) state.extraDraft.manual[field.dataset.envelope] = amount;
         updateRemaining();
         saveState();
+      };
+      manualInputs.onclick = event => {
+        const button = event.target.closest('[data-use-rest]');
+        if (!button) return;
+        const { remaining } = allocateExtra(dist);
+        if (remaining <= 0) return;
+        const field = button.parentElement.querySelector('input');
+        field.value = fmtInput((state.extraDraft.manual?.[field.dataset.envelope] || 0) + remaining);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
       };
       updateRemaining();
     }

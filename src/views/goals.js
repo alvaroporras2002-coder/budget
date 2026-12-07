@@ -38,8 +38,10 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
           <span class="goal-icon">${icon('savings')}</span>
           <div><h2>${title}</h2><p><strong>${fmtMoney(balance)}</strong>${target > 0 ? ` <span>de ${fmtMoney(target)}</span>` : ''}</p></div>
         </div>
-        ${target > 0 ? `<progress class="money-progress" max="100" value="${pct}" aria-label="Avance de ${title}"></progress>` : ''}
-        ${product.type ? `<p class="txt-sec goal-product">${savingsProducts[kind][product.type]}</p>` : ''}
+        ${target > 0 ? `<div class="goal-progress-line"><progress class="money-progress" max="100" value="${pct}" aria-label="Avance de ${title}"></progress><small>${Math.round(pct)} %</small></div>` : ''}
+        <details class="secondary-details goal-fund-details">
+          <summary>Detalles del fondo</summary>
+          ${product.type ? `<p class="txt-sec goal-product">${savingsProducts[kind][product.type]}</p>` : ''}
         ${projection ? `<details class="secondary-details goal-projection">
           <summary>Proyección a 1 año <strong>${fmtMoney(projection.total)}</strong></summary>
           <div class="savings-allocation">
@@ -47,8 +49,7 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
           </div>
           <p class="txt-sec">Estimación al ${product.annualRate.toLocaleString('es-CR')} % anual sobre el saldo actual, sin nuevos aportes. Tasas variables, impuestos y comisiones pueden cambiar el resultado.</p>
         </details>` : ''}
-        <details class="secondary-details">
-          <summary>Editar fondo de emergencia</summary>
+
           <form class="goal-contribution-controls" data-savings-form="${kind}">
             <p class="txt-sec">El objetivo sugerido equivale a tres meses de gastos básicos. Puedes definir el tuyo.</p>
             <label>Objetivo (opcional)
@@ -136,10 +137,17 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
     }).join('');
 
     document.getElementById('goalsContainer').innerHTML = `
-      ${totalSaved || state.goals.length ? `<section class="balance-hero goals-hero">
+      ${totalSaved || state.goals.length ? `<section class="balance-hero goals-hero ux-goals-total">
         <strong>${fmtMoney(totalSaved)}</strong>
         <p>en ahorro y metas</p>
       </section>` : ''}
+      ${totalTarget > 0 ? `
+        <details class="glass-card p-16 compact-section">
+          <summary>Avance global</summary>
+          <p>${fmtMoney(progressSaved)} de ${fmtMoney(totalTarget)} · ${overallPct} %</p>
+          <progress class="money-progress" value="${overallPct}" max="100" aria-label="Avance total"></progress>
+        </details>
+      ` : ''}
       ${emergencyCard(dist.emergencyBalance, dist.emergencyTarget)}
       ${cardsHtml || `
         <section class="empty-state design-goal-empty">
@@ -149,13 +157,6 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
           <button class="btn-primary create-first-goal" type="button">Crear primera meta</button>
         </section>
       `}
-      ${totalTarget > 0 ? `
-        <details class="glass-card p-16 compact-section">
-          <summary>Avance global</summary>
-          <p>${fmtMoney(progressSaved)} de ${fmtMoney(totalTarget)} · ${overallPct} %</p>
-          <progress class="money-progress" value="${overallPct}" max="100" aria-label="Avance total"></progress>
-        </details>
-      ` : ''}
     `;
 
     document.querySelectorAll('[data-savings-form]').forEach(form => {

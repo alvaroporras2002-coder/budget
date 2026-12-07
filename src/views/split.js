@@ -19,23 +19,31 @@ export const markup = `
     <span class="editable-balance-label">Pago reportado ${icon('edit')}</span>
     <strong id="availableBudgetAmount">₡0</strong>
     <small id="reportedIncomeOrigin" hidden></small>
+  <span class="design-next-pay">${icon('calendar')}<span id="nextBudgetPayday"></span></span>
+
   </button>
-  <label class="budget-view-selector">Vista<select id="budgetViewFrequency" aria-label="Vista de presupuesto" class="input-box">
-    <option value="monthly" aria-label="Mensual">1M</option><option value="biweekly" aria-label="Quincenal">1Q</option><option value="weekly" aria-label="Semanal">1S</option>
-  </select></label>
+  </div>
+  <div class="period-dashboard">
+  ${calendarMarkup}
+  <div class="budget-view-selector" id="budgetViewToggle" role="group" aria-label="Vista de presupuesto">
+    <button type="button" data-view-frequency="monthly" aria-label="Mensual" aria-pressed="false">1M</button>
+    <button type="button" data-view-frequency="biweekly" aria-label="Quincenal" aria-pressed="false">1Q</button>
+    <button type="button" data-view-frequency="weekly" aria-label="Semanal" aria-pressed="false">1S</button>
+    <select id="budgetViewFrequency" hidden>
+      <option value="monthly">Mensual</option><option value="biweekly">Quincenal</option><option value="weekly">Semanal</option>
+    </select>
+  </div>
   </div>
   <section id="equivalentIncome" class="design-equivalent" hidden>
     <span id="equivalentIncomeLabel"></span><strong id="equivalentIncomeAmount"></strong>
   </section>
-  <div class="design-next-pay">${icon('calendar')}<span id="nextBudgetPayday"></span></div>
-  ${calendarMarkup}
   <button type="button" id="budgetPrimaryAction" class="btn-primary" aria-describedby="addExpenseHint">Registrar cobro</button>
 
   <section class="budget-totals" aria-label="Movimientos del período">
     <button type="button" id="editIncomeBtn" aria-controls="incomeEditor" aria-expanded="false" aria-label="Editar ingreso recibido">
       <span id="budgetIncomeLabel">Ingreso previsto</span><strong id="receivedBudgetAmount">₡0</strong>
     </button>
-    <div><span>Comprometido</span><strong id="committedBudgetAmount">₡0</strong></div>
+    <div><span>Comprometido</span><details class="commitment-help"><summary aria-label="Qué significa Comprometido">ⓘ</summary><small>Dinero reservado para pagos, ahorro y metas pendientes.</small></details><strong id="committedBudgetAmount">₡0</strong></div>
     <div><span>Gastos</span><strong id="spentBudgetAmount">₡0</strong></div>
   </section>
 
@@ -90,6 +98,7 @@ export const markup = `
 
   <section class="design-repartition">
     <h2>Detalle del reparto</h2>
+    <div class="ux-budget-bar" id="uxBudgetBar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
   <!-- Resumen centrado en 3 columnas: Fijo | Auto % | Ahorro -->
   <section class="budget-summary report-distribution" aria-label="Reparto previsto">
@@ -136,7 +145,7 @@ export const markup = `
   <section id="unusedSection" class="hidden glass-card p-14">
     <button id="toggleUnusedBtn" type="button" class="w-full flex items-center justify-between gap-8"
       style="border:none;background:transparent;color:var(--text-primary);cursor:pointer;padding:0.125rem 0;">
-      <span id="unusedCountLabel" style="font-size:0.8125rem;font-weight:700;color:var(--text-secondary);"> En "No uso" (0)</span>
+      <span id="unusedCountLabel" style="font-size:0.8125rem;font-weight:700;color:var(--text-secondary);"> Sobres inactivos (0)</span>
       <span id="unusedChevron" class="txt-blue" style="font-size:0.75rem;font-weight:800;">Ver / Activar</span>
     </button>
     <div id="unusedList" class="hidden flex flex-wrap gap-8 mt-12" style="padding-top:0.625rem;border-top:1px solid var(--separator);"></div>
@@ -198,6 +207,9 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     document.getElementById('equivalentIncomeLabel').textContent = `Equivalente ${frequencyLabel[state.period].toLowerCase()}`;
     document.getElementById('equivalentIncomeAmount').textContent = reported ? fmtMoney(reported.amount) : '';
     document.getElementById('budgetViewFrequency').value = state.period;
+    document.querySelectorAll('[data-view-frequency]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.viewFrequency === state.period));
+    });
     document.querySelector('label[for="salaryInput"]').textContent = `Ingreso neto del cobro · ${frequencyLabel[state.period]}`;
 
 
@@ -237,6 +249,9 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     const savings = dist.amounts.savings || 0;
     document.getElementById('sumSaveAmt').textContent = fmtMoney(savings);
     document.getElementById('sumGoalAmt').textContent = fmtMoney(dist.savings - savings);
+    [dist.fixedSpending, dist.variableSpending, savings, dist.savings - savings].forEach((amount, index) => {
+      document.getElementById('uxBudgetBar').children[index].style.flexGrow = Math.max(0, amount);
+    });
 
     const alertEl = document.getElementById('variableAlert');
     if (dist.hasShortfall) {
@@ -303,17 +318,17 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
           <summary class="envelope-summary">
             <span class="envelope-icon">${categoryIcon}</span>
             <span class="envelope-label">
-              <strong class="envelope-name">${esc(it.name)} ${isDone ? icon('check') : ''}</strong>
+              <strong class="envelope-name">${esc(it.name)} ${isDone ? '<small class="ux-envelope-done">Listo</small>' : ''}</strong>
               ${paid(it.id) ? `<small class="txt-sec">${fmtMoney(paid(it.id))} gastado o pagado</small>` : ''}
               ${dist.paidByEnvelope[it.id] > 0 && !isDone
                 ? `<small class="txt-sec">Pendiente: ${fmtMoney(amt - dist.paidByEnvelope[it.id])}</small>` : ''}
               ${transfers[it.id] ? `<small class="txt-sec">${fmtMoney(transfers[it.id])} aportado a metas</small>` : ''}
               ${reminder ? `<small class="txt-sec">${reminder}</small>` : ''}
-              ${isGoal ? `<small class="txt-sec">${it.recommendedPercent === null
+              ${isGoal ? `<small class="txt-sec ux-goal-recommendation">${it.recommendedPercent === null
                 ? 'Ingresa tu salario para ver el porcentaje recomendado'
                 : ` Recomendado: ${it.recommendedPercent.toLocaleString('es-CR', { maximumFractionDigits: 1 })} % del ingreso mensual`}</small>
                 <small class="txt-sec">${it.projectedMonths
-                  ? `Meta en aproximadamente ${it.projectedMonths} ${it.projectedMonths === 1 ? 'mes' : 'meses'}`
+                  ? `En ~${it.projectedMonths} ${it.projectedMonths === 1 ? 'mes' : 'meses'}`
                   : 'Sin proyección con el aporte actual'}</small>` : ''}
             </span>
             <span class="design-envelope-right"><strong>${fmtMoney(amt - paid(it.id) - (transfers[it.id] || 0))}</strong><small class="sr-only">disponible</small>${icon('chevron')}</span>
@@ -321,19 +336,19 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
           <div class="envelope-actions">
             ${envelopeExpenses.length ? `<ul class="design-envelope-movements">${envelopeExpenses.map(expense => `<li><span>${esc(expense.note || formatDate(expense.date))}</span><strong>${fmtMoney(expense.amount)}</strong></li>`).join('')}</ul>` : ''}
             ${it.id === 'savings' ? `<div class="savings-suggestion savings-compact">
-              <strong>${savingsPayment ? 'Reparto registrado' : 'Reparto de este cobro'}</strong>
+              <div class="savings-progress-summary"><strong>${savingsPayment ? 'Reparto registrado' : 'Reparto de este cobro'}</strong>${pillHtml}</div>
               <div class="savings-allocation">
                 <div><span>Fondo de emergencia</span><strong>${fmtMoney(savingsPayment?.emergencyCredit ?? dist.emergencySuggestion)}</strong></div>
                 <div><span>Inversión con riesgo</span><strong>${fmtMoney(savingsPayment?.riskCredit ?? dist.riskSuggestion)}</strong></div>
                 ${savingsPayment?.savingsRemainder > 0 ? `<div><span>Sobrante · ${esc(savingsPayment.savingsDestinationName)}</span><strong>${fmtMoney(savingsPayment.savingsRemainder)}</strong></div>` : ''}
               </div>
               ${dist.emergencyTarget > 0 ? `<div class="savings-progress">
-                <div><span>Avance del fondo</span><small>${fmtMoney(dist.emergencyBalance)} de ${fmtMoney(dist.emergencyTarget)}</small></div>
+                <div><span>Avance del fondo</span><strong>${Math.min(100, Math.round(dist.emergencyBalance / dist.emergencyTarget * 100))} %</strong></div>
                 <progress value="${Math.min(dist.emergencyBalance, dist.emergencyTarget)}" max="${dist.emergencyTarget}" aria-label="Avance del fondo de emergencia"></progress>
+                <small>${fmtMoney(dist.emergencyBalance)} de ${fmtMoney(dist.emergencyTarget)}</small>
               </div>` : ''}
               <div class="savings-actions">
                 ${it.mode !== 'unused' || isDone ? `<button type="button" class="${isDone ? 'btn-secondary' : 'btn-primary'}" data-check="savings" aria-pressed="${isDone}">${isDone ? 'Deshacer confirmación' : 'Confirmar ahorro'}</button>` : ''}
-                ${pillHtml}
                 ${it.mode === 'unused' ? '<button type="button" class="btn-secondary edit-item-btn" data-type="core" data-id="savings">Editar sobre</button>' : ''}
               </div>
               <details id="savingsOptions" class="secondary-details" ${savingsOptionsOpen ? 'open' : ''}>
@@ -390,7 +405,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     const unusedList = document.getElementById('unusedList');
     if (unusedItems.length > 0) {
       unusedSec.classList.remove('hidden');
-      document.getElementById('unusedCountLabel').textContent = ` En "No uso" (${unusedItems.length})`;
+      document.getElementById('unusedCountLabel').textContent = ` Sobres inactivos (${unusedItems.length})`;
       document.getElementById('unusedChevron').textContent = state.unusedExpanded ? 'Ocultar' : 'Ver / Activar';
       unusedList.classList.toggle('hidden', !state.unusedExpanded);
 
