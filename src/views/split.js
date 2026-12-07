@@ -1,6 +1,6 @@
 import { editAmount } from '../domain/format.js?v=fondo-emergencia';
 import { paymentReminder } from '../domain/commitments.js';
-import { goalTransfersForPeriod } from '../domain/budget.js?v=fondo-emergencia';
+import { goalTransfersForPeriod } from '../domain/budget.js?v=productos-ahorro';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon, savedIconName, goalIconName } from '../components/icons.js';
 import { formatDate, getPayPeriod, monthlyShare } from '../domain/calendar.js';
@@ -328,8 +328,9 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
                 <div><span>Inversión con riesgo</span><strong>${fmtMoney(dist.riskSuggestion)}</strong></div>
               </div>
               <p>Fondo de emergencia acumulado <strong>${fmtMoney(dist.emergencyBalance)}</strong></p>
-              <small>Al marcar este sobre como listo, el aporte de emergencia se suma a tu fondo en Metas. Puedes desmarcarlo para corregirlo.</small>
-              <small>${dist.emergencyTarget > 0 ? 'Meta de emergencia: ' + fmtMoney(dist.emergencyTarget) + ' (3 meses de gastos básicos).' : 'Configura tus gastos básicos para calcular la meta de emergencia.'}</small>
+              <p>Inversión de riesgo acumulada <strong>${fmtMoney(dist.riskBalance)}</strong></p>
+              <small>Al confirmar el ahorro, cada aporte se suma a su tarjeta en Metas. Puedes desmarcarlo para corregirlo.</small>
+              <small>${dist.emergencyTarget > 0 ? 'Meta de emergencia: ' + fmtMoney(dist.emergencyTarget) + (state.core.savings.emergencyTarget ? ' (objetivo personalizado).' : ' (3 meses de gastos básicos).') : 'Configura tus gastos básicos para calcular la meta de emergencia.'}</small>
               <small>${state.core.savings.savingsStrategy === 'emergency'
                 ? 'Se cubre primero lo que falta del fondo.'
                 : 'El 80 % va al fondo y el 20 % a inversión. Cuando completas la meta del fondo, el resto queda disponible para invertir.'} Es una sugerencia.</small>

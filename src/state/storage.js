@@ -1,3 +1,4 @@
+import { normalizeSavingsProduct } from '../domain/savings.js';
 import { normalizeWallpaper, themes } from '../components/appearance.js';
 import { normalizeDueDay, paymentCadences } from '../domain/commitments.js';
 import { isDateKey, normalizeSchedule } from '../domain/calendar.js';
@@ -100,6 +101,11 @@ export function loadState(state, backup) {
             lockedPercent: Math.max(0, Math.min(100, Number(sc.lockedPercent) || 0)),
             ...(c.key === 'savings' ? {
               emergencyBalance: Math.max(0, Number(sc.emergencyBalance) || 0),
+              emergencyTarget: Number.isFinite(sc.emergencyTarget) && sc.emergencyTarget > 0 ? sc.emergencyTarget : null,
+              riskBalance: Number.isFinite(sc.riskBalance) ? Math.max(0, sc.riskBalance) : 0,
+              riskTarget: Number.isFinite(sc.riskTarget) && sc.riskTarget > 0 ? sc.riskTarget : null,
+              emergencyProduct: normalizeSavingsProduct(sc.emergencyProduct, 'emergency'),
+              riskProduct: normalizeSavingsProduct(sc.riskProduct, 'risk'),
               savingsStrategy: sc.savingsStrategy === 'emergency' ? 'emergency' : 'balanced',
               previousSavingsMode: sc.previousSavingsMode === 'fixed' ? 'fixed' : 'variable'
             } : {})
