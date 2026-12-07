@@ -2,7 +2,7 @@ import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
 import { createOnboarding } from './components/onboarding.js';
-import { getPayPeriod, monthlyShare } from './domain/calendar.js';
+import { formatDate, getPayPeriod, monthlyShare } from './domain/calendar.js';
 import { activatePeriod, rememberPeriod, syncIncome } from './state/pay-periods.js';
 import { createCalendarControls } from './components/pay-calendar.js';
 import { createExpenseLog } from './components/expense-log.js';
@@ -50,7 +50,7 @@ document.querySelectorAll('.tab-btn').forEach(button => {
   button.insertAdjacentHTML('afterbegin', icon(navIcons[button.dataset.tab]));
 });
 
-const renderCalendar = createCalendarControls({ state, getPeriod: () => activePayPeriod, changePeriod });
+const renderCalendar = createCalendarControls({ state, getPeriod: () => activePayPeriod, changePeriod, previewPaySchedule });
 const renderSplitView = split.createView({
   renderCalendar, toggleEnvelopePayment,
   analyzeDebt, computeDistribution, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI
@@ -62,13 +62,17 @@ const renderExtrasView = extras.createView({
   computeDistribution, computeExtraPlan, allocateExtra: dist => allocateExtraIncome(state, dist), copyAmount, esc, fmtInput, fmtMoney, saveState, setSegmentedIndex, state
 });
 const renderGoalsView = goals.createView({
-  esc, fmtMoney, openGoalSheet, parseNum, saveState, showToast, state
+  computeDistribution, esc, fmtMoney, openGoalSheet, parseNum, saveState, showToast, state
 });
 const renderAdviceView = advice.createView({
   computeDistribution, computeMarketProjection, fmtInput, fmtMoney, parseNum, saveState, showToast, state
 });
 const renderHistoryView = history.createView({
-  esc, fmtMoney, getTotalSavedInHistory, openConfirm, openExpenseFromHistory, saveState, showToast, state
+  esc, fmtMoney, getTotalSavedInHistory, openConfirm, openExpenseFromHistory, saveState, showToast, state,
+  addExpense: () => {
+    switchTab('split', true);
+    openExpense(null, null, document.getElementById('budgetPrimaryAction'));
+  }
 });
 const { renderSettingsView } = settings.createView({
   CORE_CATEGORIES, analyzeDebt, applyFontScale, computeDistribution, esc, fmtMoney, openDebtSheet, openItemSheet, saveState, setSegmentedIndex, state, syncCurrencyUI
@@ -91,6 +95,16 @@ function changePeriod({ date = '', frequency = state.period, schedule } = {}) {
   activePayPeriod = activatePeriod(state);
   saveState();
   renderSplitView();
+  if (state.activeTab === 'settings') renderSettingsView();
+}
+
+function previewPaySchedule({ frequency = state.period, schedule } = {}) {
+  const period = getPayPeriod(frequency, { ...state.paySchedule, ...schedule });
+  const reserve = monthlyShare(computeDistribution().totalFixedMonthly, period, state.currency);
+  renderCalendar(activePayPeriod);
+  openConfirm('¿Cambiar calendario de cobros?',
+    `Con el nuevo calendario, el próximo cobro será el ${formatDate(period.next)}. Reserva estimada por cobro: ${fmtMoney(reserve)}.`,
+    'Aplicar cambio', () => changePeriod({ frequency, schedule }));
 }
 
 function setSalary(amount) {
@@ -697,7 +711,7 @@ function initEvents() {
   document.querySelectorAll('#periodControl .segmented-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const frequency = btn.dataset.period;
-      if (frequency !== state.period) changePeriod({ frequency });
+      if (frequency !== state.period) previewPaySchedule({ frequency });
     });
   });
 
@@ -719,6 +733,18 @@ function initEvents() {
       salIn.select();
     });
   });
+  const budgetAction = document.getElementById('budgetPrimaryAction');
+  budgetAction.addEventListener('click', () => {
+    if (state.history.some(entry => entry.periodKey === activePayPeriod.key)) openExpense(null, null, budgetAction);
+    else {
+      document.getElementById('editAvailableBtn').click();
+      incomeOpener = budgetAction;
+    }
+  });
+  document.getElementById('envelopesList').addEventListener('click', event => {
+    const trigger = event.target.closest('[data-envelope-expense]');
+    if (trigger) openExpense(trigger.dataset.envelopeExpense, null, trigger);
+  });
   incomeEditor.addEventListener('toggle', () => {
     incomeTriggers.forEach(button => {
       button.setAttribute('aria-expanded', String(incomeEditor.open));
@@ -727,7 +753,7 @@ function initEvents() {
     if (!incomeEditor.open) incomeOpener = null;
   });
   const closeIncomeEditor = () => {
-    if (state.salary !== originalSalary && state.history.some(entry => entry.periodKey === activePayPeriod.key)) saveBudgetRecord();
+    if (state.salary > 0 && (state.salary !== originalSalary || !state.history.some(entry => entry.periodKey === activePayPeriod.key))) saveBudgetRecord();
     incomeEditor.open = false;
     (incomeOpener || document.getElementById('incomeEditorLabel')).focus();
   };
@@ -778,6 +804,7 @@ function initEvents() {
   document.getElementById('quickAddCustomBtn').addEventListener('click', () => {
     switchTab('settings');
     setSettingsSection('categories', false);
+    document.getElementById('customCategoryForm').open = true;
     document.getElementById('inlineCustomTitle').focus();
   });
 
@@ -862,7 +889,8 @@ function initEvents() {
     if (!saveState()) { state.history.shift(); Object.assign(state.extraDraft, draft); return; }
     clearExtraDraft();
     renderExtrasView();
-    showToast('Extra guardado y sumado al presupuesto');
+    const unassigned = allocations.filter(item => item.key === 'unassigned').reduce((total, item) => total + item.amount, 0);
+    showToast(unassigned ? `Extra guardado · ${fmtMoney(unassigned)} sin asignar` : 'Ingreso extra repartido y guardado');
   });
 
   // Ajustes: Añadir Otro Gasto
@@ -1198,7 +1226,7 @@ function initAccess() {
     applyTheme();
     renderSplitView();
     form.reset();
-    if (!newAccount) { showLocalApp(); return; }
+    if (!newAccount || !accountAccess?.enrollFaceId) { showLocalApp(); return; }
     screen.querySelector('.moni-access-card').hidden = true;
     enrollment.hidden = false;
     screen.setAttribute('aria-labelledby', 'faceIdEnrollmentTitle');
@@ -1219,7 +1247,7 @@ function initAccess() {
     name.disabled = !signup;
     name.required = signup;
     document.getElementById('authGoogleLabel').textContent = signup ? 'Registrarme con Google' : 'Iniciar sesión con Google';
-    face.hidden = signup;
+    face.hidden = signup || !accountAccess?.signInWithFaceId;
     rules.hidden = !signup;
     confirmation.disabled = !signup;
     confirmation.required = signup;
@@ -1308,6 +1336,7 @@ function initAccess() {
   busy = true;
   connectFirebaseAccess().then(access => {
     accountAccess = access;
+    face.hidden = !access.signInWithFaceId || screen.dataset.mode === 'signup';
     const user = access.currentUser();
     if (user) finishAccess(false, user);
     access.watchSession(currentUser => {

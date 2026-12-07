@@ -60,7 +60,10 @@ export function createView({ computeDistribution, computeExtraPlan, allocateExtr
     const sIdx = ['smart', 'wealth', 'debt', 'manual'].indexOf(state.extraDraft.strategy);
     setSegmentedIndex(document.getElementById('extraStrategyControl'), sIdx);
 
-    const manual = state.extraDraft.strategy === 'manual';
+    const hasAmount = state.extraDraft.amount > 0;
+    const saveButton = document.getElementById('saveExtraHistoryBtn');
+    saveButton.disabled = !hasAmount;
+    const manual = state.extraDraft.strategy === 'manual' && hasAmount;
     const manualInputs = document.getElementById('extraManualInputs');
     const remainingLabel = document.getElementById('extraManualRemaining');
     const listEl = document.getElementById('extraBreakdownList');
@@ -74,6 +77,7 @@ export function createView({ computeDistribution, computeExtraPlan, allocateExtr
         </label>`).join('') || '<p>No hay sobres activos para repartir este extra.</p>';
       const updateRemaining = () => {
         const { remaining } = allocateExtra(dist);
+        saveButton.disabled = remaining !== 0 || [...manualInputs.querySelectorAll('input')].some(input => !input.validity.valid);
         remainingLabel.textContent = remaining < 0 ? `Te pasaste por ${fmtMoney(-remaining)}` : `Por asignar: ${fmtMoney(remaining)}`;
       };
       manualInputs.oninput = event => {
@@ -102,7 +106,7 @@ export function createView({ computeDistribution, computeExtraPlan, allocateExtr
     const expanded = new Set([...listEl.querySelectorAll('details[open]')].map(row => row.dataset.bucket));
     const { allocations } = allocateExtra(dist);
     if (allocations.length === 0) {
-      listEl.innerHTML = `<p class="txt-sec text-center" style="font-size:0.8125rem;padding:0.75rem 0;">Monto extra actual: <strong>${fmtMoney(0)}</strong>. Escribe un número arriba para comenzar.</p>`;
+      listEl.innerHTML = `<p class="txt-sec text-center" style="font-size:0.8125rem;padding:0.75rem 0;">Ingresa un monto para ver cómo quedaría el reparto.</p>`;
     } else {
       listEl.innerHTML = allocations.map(b => {
         const chk = Boolean(state.extraDraft.checkedBuckets[b.key]);

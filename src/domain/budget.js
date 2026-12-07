@@ -3,6 +3,16 @@ import { monthlyShare } from './calendar.js';
 import { CORE_CATEGORIES } from '../state/defaults.js';
 import { analyzeDebt } from './debts.js';
 
+export function goalTransfersForPeriod(history, period) {
+  const amounts = Object.create(null);
+  for (const entry of history) {
+    if (entry.kind !== 'goal' || !entry.sourceEnvelope || !entry.budgetDate ||
+        entry.budgetDate < period.start || entry.budgetDate > period.end) continue;
+    amounts[entry.sourceEnvelope] = (amounts[entry.sourceEnvelope] || 0) + entry.income;
+  }
+  return amounts;
+}
+
 export function computeDistribution(state, period) {
   const div = period.paymentsInMonth;
   const baseSalary = Math.max(0, state.salary);

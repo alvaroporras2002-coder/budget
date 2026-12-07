@@ -195,24 +195,14 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       money('Ya ahorrado', 'goalSaved', draft.goalSaved) +
       field('Plazo deseado en meses', 'goalMonths', draft.goalMonths, 'number', 'min="1" max="240" required')
     ];
-    const dist = previewDistribution();
-    const cash = value => fmtMoney(value, draft.currency);
-    const rows = [['Ingreso mensual previsto', cash(dist.totalIncome)], ['Total de fijos al mes', cash(dist.totalFixedMonthly)],
-      ...dist.activeDebts.map(debt => [debt.name, cash(debt.amount)]),
-      ...dist.activeItems.map(item => [
-        item.type === 'goal' ? `${item.name} · ${item.projectedMonths ? `meta en aprox. ${item.projectedMonths} meses` : 'sin proyección con este aporte'}` : item.name,
-        cash(dist.amounts[item.id] || 0)
-      ])];
-    return ['Revisa tu presupuesto mensual', 'Todos los montos son totales del mes. Puedes volver atrás para ajustarlos.',
-      `${dist.fixedShortfall > 0 ? `<p class="txt-red">Faltan ${cash(dist.fixedShortfall)} para cubrir los fijos previstos.</p>` : ''}
-       <ul class="ob-demo">${rows.map(([name, value]) => `<li><span>${esc(name)}</span><strong>${value}</strong></li>`).join('')}</ul>`];
+
   }
 
   function render(fieldName) {
     const previousScroll = content.scrollTop;
     content.querySelector('video')?.pause?.();
     const inGuide = stage === 'guide';
-    const setupSteps = 4;
+    const setupSteps = 3;
     const totalSteps = setupSteps + (startedWithGuide ? guide.length : 0);
     const position = step + 1 + (!inGuide && startedWithGuide ? guide.length : 0);
     document.getElementById('obStepCounter').textContent = `Paso ${position} de ${totalSteps}`;
@@ -400,7 +390,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
         error.hidden = false;
         return;
       }
-      if (step === 3) {
+      if (step === 2) {
         if (applySetup(makeSetup())) close();
         else {
           const error = document.getElementById('obError');
@@ -427,7 +417,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   skip.addEventListener('click', () => { if (state.onboardingDone) close(); });
 
   return {
-    openOnboarding: () => open(state.onboardingDone ? 'setup' : 'guide'),
+    openOnboarding: () => open('setup'),
     openGuide: () => open('guide')
   };
 }

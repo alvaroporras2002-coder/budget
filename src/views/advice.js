@@ -15,7 +15,7 @@ export function createView({ computeDistribution, computeMarketProjection, fmtIn
     const monthlySavings = dist.savings * dist.div;
     const percent = amount => dist.totalIncome > 0 ? `${Math.round(100 * amount / dist.totalIncome)}%` : '—';
     const fixedWithoutDebt = dist.fixedSpending - dist.totalDebtsPeriod;
-    const outlook = dist.totalIncome <= 0 ? 'Agrega un ingreso en Dividir para ver tu reparto.'
+    const outlook = dist.totalIncome <= 0 ? 'Registra un cobro en Presupuesto para ver tu reparto.'
       : dist.hasShortfall ? `Faltan ${fmtMoney(dist.fixedShortfall)} para los compromisos de este período.`
       : `Tu plan de este período reserva ${fmtMoney(dist.savings)} para ahorro.`;
     const emergencyTarget = Math.round(dist.monthlyBasics * 3);

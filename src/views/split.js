@@ -1,28 +1,32 @@
 import { paymentReminder } from '../domain/commitments.js';
+import { goalTransfersForPeriod } from '../domain/budget.js';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon, savedIconName, goalIconName } from '../components/icons.js';
-import { monthlyShare } from '../domain/calendar.js';
+import { formatDate, monthlyShare } from '../domain/calendar.js';
 import { calendarMarkup } from '../components/pay-calendar.js';
 import { expenseMarkup } from '../components/expense-log.js';
 
 export const markup = `
 <main id="view-split" class="tab-view active">
 
-  ${calendarMarkup}
-
   <button id="editAvailableBtn" type="button" class="balance-hero editable-balance"
     aria-controls="incomeEditor" aria-expanded="false" aria-describedby="incomeEditorLabel">
     <span class="editable-balance-label">Disponible hasta el próximo cobro ${icon('edit')}</span>
     <strong id="availableBudgetAmount">₡0</strong>
+    <span id="nextBudgetPayday"></span>
   </button>
+  <button type="button" id="budgetPrimaryAction" class="btn-primary">Registrar cobro</button>
+  ${calendarMarkup}
 
   <section class="budget-totals" aria-label="Movimientos del período">
     <button type="button" id="editIncomeBtn" aria-controls="incomeEditor" aria-expanded="false" aria-label="Editar ingreso recibido">
       <span id="budgetIncomeLabel">Ingreso previsto</span><strong id="receivedBudgetAmount">₡0</strong>
     </button>
     <div><span>Comprometido</span><strong id="committedBudgetAmount">₡0</strong></div>
-    <div><span>Gastado</span><strong id="spentBudgetAmount">₡0</strong></div>
+    <div><span>Gastos</span><strong id="spentBudgetAmount">₡0</strong></div>
   </section>
+
+  <small id="budgetTransferNote" class="txt-sec" hidden></small>
 
   <details id="incomeEditor" class="glass-card p-16 compact-section">
     <summary id="incomeEditorLabel">Registrar o editar ingreso</summary>
@@ -61,7 +65,7 @@ export const markup = `
         Quitar
       </button>
     </div>
-    <button id="closeIncomeEditorBtn" type="button" class="btn-secondary mt-12">Listo</button>
+    <button id="closeIncomeEditorBtn" type="button" class="btn-primary mt-12">Guardar cobro</button>
   </details>
 
   <section id="variableAlert" class="hidden glass-card p-14"></section>
@@ -158,23 +162,32 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     const reserved = new Set(dist.fixedItems.map(item => item.id));
     for (const item of dist.activeItems) if (item.id === 'savings' || item.type === 'goal') reserved.add(item.id);
     if (dist.activeDebts.length) reserved.add('debts');
-    const committed = [...reserved].reduce((sum, key) => sum + Math.max(0, (dist.amounts[key] || 0) - paid(key)), 0);
-    const available = dist.totalIncome - committed - spending;
+    const transfers = goalTransfersForPeriod(state.history, dist.period);
+    const transferred = Object.values(transfers).reduce((sum, amount) => sum + amount, 0);
+    const committed = [...reserved].reduce((sum, key) => sum + Math.max(0, (dist.amounts[key] || 0) - paid(key) - (transfers[key] || 0)), 0);
+    const available = dist.totalIncome - committed - spending - transferred;
     document.getElementById('receivedBudgetAmount').textContent = fmtMoney(dist.totalIncome);
     document.getElementById('committedBudgetAmount').textContent = fmtMoney(committed);
     document.getElementById('spentBudgetAmount').textContent = fmtMoney(spending);
     document.getElementById('availableBudgetAmount').textContent = fmtMoney(available);
 
 
+    const transferNote = document.getElementById('budgetTransferNote');
+    transferNote.hidden = !transferred;
+    transferNote.textContent = `Transferido a metas: ${fmtMoney(transferred)}`;
+    document.getElementById('nextBudgetPayday').textContent = `Próximo cobro · ${formatDate(dist.period.next)}`;
+    const saved = state.history.some(entry => entry.periodKey === dist.period.key);
+    document.getElementById('budgetPrimaryAction').textContent = saved ? 'Registrar gasto' : 'Registrar cobro';
+
     const pIdx = state.period === 'monthly' ? 0 : (state.period === 'biweekly' ? 1 : 2);
     setSegmentedIndex(document.getElementById('periodControl'), pIdx);
 
-    const saved = state.history.some(entry => entry.periodKey === dist.period.key);
     document.getElementById('budgetIncomeLabel').textContent = saved ? 'Recibido' : 'Ingreso previsto';
     document.getElementById('saveHistoryBtnText').textContent = saved
       ? 'Actualizar Historial' : 'Guardar período en Historial';
 
     const salInput = document.getElementById('salaryInput');
+    salInput.inputMode = state.currency === 'USD' ? 'decimal' : 'numeric';
     if (document.activeElement !== salInput) {
       salInput.value = state.salary > 0 ? fmtInput(state.salary) : '';
     }
@@ -224,13 +237,10 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     dist.activeItems.forEach(it => trackKeys.push(it.id));
 
     const doneCount = trackKeys.filter(dist.isEnvelopeDone).length;
-    const allDone = trackKeys.length > 0 && doneCount === trackKeys.length;
-    document.getElementById('addExpenseBtn').disabled = !allDone;
+    document.getElementById('addExpenseBtn').disabled = !trackKeys.length;
     const expenseHint = document.getElementById('addExpenseHint');
-    expenseHint.hidden = allDone;
-    expenseHint.textContent = trackKeys.length
-      ? `Marca todos los sobres activos para registrar un gasto (${doneCount} de ${trackKeys.length}).`
-      : 'Activa al menos un sobre para registrar un gasto.';
+    expenseHint.hidden = Boolean(trackKeys.length);
+    expenseHint.textContent = 'Activa al menos un sobre para registrar un gasto.';
     document.getElementById('doneCounterText').textContent = `${doneCount} de ${trackKeys.length} sobres listos`;
     document.getElementById('doneProgressBar').style.width = `${trackKeys.length ? (doneCount / trackKeys.length) * 100 : 0}%`;
     document.getElementById('resetChecksBtn').classList.toggle('hidden', doneCount === 0);
@@ -261,9 +271,11 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
               <span class="envelope-icon">${categoryIcon}</span>
               <span class="envelope-label">
                 <strong class="envelope-name">${esc(it.name)} ${isDone ? icon('check') : ''}</strong>
-                <span class="envelope-numbers">${fmtMoney(amt)}</span>
+                <span class="envelope-numbers">${fmtMoney(amt - paid(it.id) - (transfers[it.id] || 0))} disponible</span>
+                ${paid(it.id) ? `<small class="txt-sec">${fmtMoney(paid(it.id))} gastado o pagado</small>` : ''}
                 ${dist.paidByEnvelope[it.id] > 0 && !isDone
                   ? `<small class="txt-sec">Pendiente: ${fmtMoney(amt - dist.paidByEnvelope[it.id])}</small>` : ''}
+                ${transfers[it.id] ? `<small class="txt-sec">${fmtMoney(transfers[it.id])} aportado a metas</small>` : ''}
                 ${reminder ? `<small class="txt-sec">${reminder}</small>` : ''}
                 ${isGoal ? `<small class="txt-sec">${it.recommendedPercent === null
                   ? 'Ingresa tu salario para ver el porcentaje recomendado'
@@ -280,6 +292,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
                   ${isDone ? icon('check') : ''}
                 </button>
                 ${pillHtml}
+                ${isGoal || it.id === 'savings' ? '' : `<button type="button" class="btn-secondary" data-envelope-expense="${esc(it.id)}">Registrar gasto</button>`}
               </div>
             </div>
           </details>

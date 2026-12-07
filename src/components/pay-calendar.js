@@ -62,7 +62,7 @@ function formatRange(start, end) {
   return `${formatDate(start)} – ${formatDate(end)}`;
 }
 
-export function createCalendarControls({ state, getPeriod, changePeriod }) {
+export function createCalendarControls({ state, getPeriod, changePeriod, previewPaySchedule }) {
   const get = id => document.getElementById(id);
   const picker = get('budgetDatePicker');
   picker.addEventListener('change', () => {
@@ -78,16 +78,16 @@ export function createCalendarControls({ state, getPeriod, changePeriod }) {
   prev.addEventListener('click', () => changePeriod({ date: getPeriod().previous }));
   next.addEventListener('click', () => changePeriod({ date: getPeriod().next }));
   current.addEventListener('click', () => changePeriod({ date: '' }));
-  mode.addEventListener('change', () => changePeriod({
-    date: '', schedule: { fortnightMode: mode.value }
+  mode.addEventListener('change', () => previewPaySchedule({
+    schedule: { fortnightMode: mode.value }
   }));
   anchor.addEventListener('change', () => {
     if (!anchor.validity.valid || !isDateKey(anchor.value)) return;
     const field = state.period === 'weekly' ? 'weeklyAnchor' : 'fortnightAnchor';
-    changePeriod({ date: '', schedule: { [field]: anchor.value } });
+    previewPaySchedule({ schedule: { [field]: anchor.value } });
   });
-  monthlyDay.addEventListener('change', () => changePeriod({
-    date: '', schedule: { monthlyDay: Number(monthlyDay.value) }
+  monthlyDay.addEventListener('change', () => previewPaySchedule({
+    schedule: { monthlyDay: Number(monthlyDay.value) }
   }));
 
   return function renderCalendar(period) {
