@@ -1,3 +1,8 @@
+const sections = {
+  split: 'Presupuesto', extras: 'Ingresos extra', goals: 'Metas',
+  history: 'Historial', advice: 'Inversión', settings: 'Ajustes'
+};
+
 const steps = [
   ['split', '#editAvailableBtn', 'Empieza con tu cobro', 'Toca Pago reportado para anotar lo que realmente recibiste. Presupuestar es decidir qué harás con ese dinero antes de gastarlo.'],
   ['split', '#budgetViewFrequency', 'Elige qué período ver', 'Toca Vista. 1M es mes, 1Q es quincena y 1S es semana. Así puedes revisar tu presupuesto en otra frecuencia.'],
@@ -7,20 +12,26 @@ const steps = [
   ['split', '[data-card-key="savings"] > summary', 'Aparta dinero para el futuro', 'Abre Ahorro e inversión. Revisa cuánto destinas al fondo de emergencia y cuánto a inversión. Puedes ingresar los montos reales y elegir a qué sobre o meta va el sobrante.'],
   ['split', '#unassignedCard', 'Decide qué hacer con el sobrante', 'Si queda dinero sin asignar, toca esta tarjeta para repartirlo o dejarlo disponible.'],
   ['extras', '#extraAmountInput', 'Reparte dinero extra', 'Anota un bono, una venta u otro ingreso aparte. Escribe el monto para ver el reparto sugerido. Con Manual eliges los destinos; toca Guardar cuando el reparto esté listo.'],
+  ['extras', '#extraConceptInput', 'Ponle nombre al ingreso', 'Escribe de dónde salió el dinero, por ejemplo, «Bono de diciembre». El concepto te ayudará a encontrarlo después en el historial.'],
+  ['extras', '#extraStrategyControl, #extraAmountInput', 'Elige cómo repartirlo', 'El reparto aparece al ingresar un monto. Usa Sugerido para ver la propuesta, Ahorro o Deudas para priorizar esos destinos, o Manual para elegir cada monto.'],
   ['goals', '#openNewGoalBtn, .create-first-goal', 'Ponle un objetivo a tu ahorro', 'Toca Nueva meta o Crear primera meta. Indica qué quieres, cuánto cuesta y en cuánto tiempo. Usa Aportar cuando ya tengas dinero separado.'],
   ['goals', '[data-savings-card="emergency"] summary', 'Protege tus gastos básicos', 'El fondo de emergencia es dinero reservado para imprevistos. Toca Editar fondo de emergencia para ajustar el objetivo, el saldo inicial o dónde lo guardas.'],
+  ['goals', '.goal-contribution > summary, #openNewGoalBtn, .create-first-goal', 'Registra un aporte', 'Si ya tienes una meta, toca Aportar en su tarjeta. Ingresa cuánto separaste y elige un sobre disponible o dinero fuera del presupuesto.'],
   ['history', '#historyMonth', 'Encuentra tus movimientos', 'Toca Período para elegir el mes. Usa los filtros para encontrar cobros, pagos, extras, aportes o gastos. Toca un registro para ver sus detalles.'],
+  ['history', '.history-filters', 'Busca por tipo de movimiento', 'Elige Pagos para ver cobros y sobres marcados, Extras para ingresos adicionales, Aportes para dinero destinado a metas o Gastos para compras registradas.'],
   ['advice', '[data-invest="interest"]', 'Prueba una proyección', 'Toca Interés compuesto. Cambia el monto inicial, lo que aportarías y el plazo para comparar escenarios. El resultado es una estimación.'],
   ['advice', '[data-invest="position"]', 'Revisa el tamaño de una operación', 'Toca Lotaje. La calculadora usa el instrumento, el saldo y cuánto arriesgarías para estimar el tamaño de la operación.'],
   ['advice', '[data-invest="active"]', 'Lleva tus inversiones registradas', 'Toca Inversiones activas para registrar qué compraste, el monto y si fue en colones o dólares. Allí también encuentras el tipo de cambio de referencia.'],
-  ['settings', '[data-settings-section="profile"]', 'Personaliza tu perfil', 'Toca Perfil para ajustar tus datos, preferencias y moneda del presupuesto.'],
-  ['settings', '[data-settings-section="calendar"]', 'Ajusta cuándo cobras', 'Abre el calendario de cobros para revisar las fechas y la frecuencia con que recibes dinero.'],
-  ['settings', '[data-settings-section="categories"]', 'Edita sobres y deudas', 'En Categorías y deudas puedes añadir sobres, cambiar su reparto y registrar el saldo y la cuota de una deuda.'],
-  ['settings', '[data-settings-section="appearance"]', 'Adapta la vista a tu gusto', 'En Apariencia puedes cambiar el tema y el tamaño del texto.'],
-  ['settings', '[data-settings-section="data"]', 'Conserva una copia', 'En Datos puedes exportar o restaurar un respaldo, exportar el calendario y volver a editar la configuración. Desde Ajustes → Cómo funciona puedes repetir este recorrido.']
+  ['advice', '#addInvestmentBtn', 'Registra cuánto invertiste', 'Toca Añadir inversión. Ingresa el nombre o instrumento, el tipo y el monto en la moneda que usaste. Puedes editar cada registro desde la lista.', 'active'],
+  ['settings', '#settingsCurrencyBtn', 'Configura tu perfil y moneda', 'En Perfil puedes indicar tu nombre y elegir la moneda que usa el presupuesto. Toca la fila de moneda para revisar las opciones de conversión antes de guardar.', 'profile'],
+  ['settings', '#settingsNextPay', 'Ajusta cuándo cobras', 'En Calendario de cobros configura si te pagan por mes, quincena o semana y ajusta los días correspondientes. La parte superior muestra cuándo esperas recibir el próximo cobro.', 'calendar'],
+  ['settings', '#settingsAddEnvelopeBtn', 'Configura tus sobres', 'Toca Añadir sobre y elige un nombre. Usa Pago fijo si ya conoces el monto y Automático si quieres asignarle una parte del dinero que quede.', 'categories'],
+  ['settings', '#settingsAddDebtBtn', 'Registra una deuda', 'Anota cuánto debes, cuánto pagas por cuota y con qué frecuencia. Así MONI puede reservar parte del cobro para ese pago.', 'categories'],
+  ['settings', '#fontScaleControl', 'Adapta la vista a tu gusto', 'En Apariencia puedes probar distintos tamaños de letra y elegir los colores que prefieras. La vista de ejemplo te ayuda a revisar cómo se verá.', 'appearance'],
+  ['settings', '#exportBackupBtn', 'Conserva una copia', 'Toca Exportar respaldo para guardar una copia de tus datos. En esta pantalla también puedes restaurar un respaldo, exportar el calendario o volver a editar tu configuración. Puedes volver al recorrido desde Ajustes → Cómo funciona.', 'data']
 ];
 
-export function createTour({ switchTab, state }) {
+export function createTour({ switchTab, setSettingsSection, state }) {
   const panel = document.createElement('aside');
   panel.id = 'appTour';
   panel.hidden = true;
@@ -109,10 +120,12 @@ export function createTour({ switchTab, state }) {
     schedulePosition();
   }
   function display() {
-    const [tab, , heading, help] = steps[index];
+    const [tab, , heading, help, section] = steps[index];
     switchTab(tab);
+    if (tab === 'settings' && section) setSettingsSection(section, false);
+    if (tab === 'advice' && section === 'active') document.querySelector('[data-invest="active"]')?.click();
     progress.value = index + 1;
-    counter.textContent = `Paso ${index + 1} de ${steps.length}`;
+    counter.textContent = `${sections[tab]} · ${index + 1} de ${steps.length}`;
     title.textContent = heading;
     copy.textContent = help;
     back.disabled = index === 0;

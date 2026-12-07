@@ -1,4 +1,4 @@
-import { createTour } from './components/tour.js?v=foco';
+import { createTour } from './components/tour.js?v=por-pantalla';
 import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
@@ -19,7 +19,7 @@ import { editAmount, esc, fmtInput as inputMoney, fmtMoney as money, getSym as c
 import * as split from './views/split.js?v=orden-vista';
 import * as extras from './views/extras.js?v=fondo-emergencia';
 import * as goals from './views/goals.js?v=inversiones-activas';
-import * as advice from './views/advice.js?v=inversiones-activas';
+import * as advice from './views/advice.js?v=conversion';
 import * as history from './views/history.js?v=reparto-manual';
 import * as settings from './views/settings.js?v=moni-design';
 
@@ -144,7 +144,7 @@ function applySetup(setup) {
   return true;
 }
 
-const openGuide = createTour({ state, switchTab });
+const openGuide = createTour({ state, switchTab, setSettingsSection });
 const { openOnboarding } = createOnboarding({
   state, setBodyLocked, esc, applySetup, startTour: openGuide
 });

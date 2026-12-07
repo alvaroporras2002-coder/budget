@@ -1,5 +1,4 @@
 import { editAmount, esc, fmtInput, fmtMoney } from '../domain/format.js?v=fondo-emergencia';
-import { formatDate } from '../domain/calendar.js';
 import { savingsProducts } from '../domain/savings.js';
 import { cachedExchangeRate, refreshExchangeRate } from '../domain/exchange-rate.js';
 
@@ -8,7 +7,7 @@ const types = savingsProducts.risk;
 export const activeInvestmentsMarkup = `
   <section class="investment-tool" data-invest-panel="active" hidden>
     <div class="glass-card p-16">
-      <strong>Tipo de cambio de referencia</strong>
+      <strong>Tipo de cambio</strong>
       <p id="investmentFx" class="txt-sec" aria-live="polite"></p>
       <p id="investmentSettlement" class="txt-sec"></p>
     </div>
@@ -64,7 +63,7 @@ export function createActiveInvestments({ state, saveState, computeDistribution 
 
   function renderQuote() {
     get('investmentFx').textContent = quote
-      ? `US$1 = ${fmtMoney(quote.rate, 'CRC')} · BCCR vía Frankfurter · ${formatDate(quote.date)}`
+      ? `US$1 = ${fmtMoney(quote.rate, 'CRC')}`
       : 'Tipo de cambio no disponible. Se consultará de nuevo automáticamente.';
     renderList();
   }
