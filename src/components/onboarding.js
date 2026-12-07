@@ -46,9 +46,10 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       schedule: { ...state.paySchedule },
       core: Object.fromEntries(Object.entries(state.core).map(([id, value]) => [id, { ...value }])),
       commitments: state.services.map(item => ({ ...item })),
-      hasDebt: state.debts.some(item => item.active), debtAmount: state.debts.find(item => item.active)?.paymentAmount ?? state.debts.find(item => item.active)?.amount ?? '',
-      debtCadence: state.debts.find(item => item.active)?.paymentCadence || 'monthly',
-      debtDueDay: commitmentDate(state.debts.find(item => item.active) || {}),
+      debts: state.debts.filter(item => item.active).map(item => ({
+        ...item, paymentAmount: item.paymentAmount ?? item.amount, paymentDate: commitmentDate(item),
+        paymentCadence: item.paymentCadence || 'monthly'
+      })),
       goalName: '', goalTarget: '', goalSaved: '', goalMonths: 12
     };
     const { normalizedShare } = previewDistribution();
@@ -79,15 +80,14 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   }
 
   function makeSetup() {
-    const debts = state.debts.map(item => ({ ...item }));
-    const active = debts.find(item => item.active);
-    const { fixedAmount: debtAmount, ...debtDetails } = paymentDetails(draft.debtAmount, draft.debtCadence, draft.debtDueDay, draft.currency);
-    if (draft.hasDebt && debtAmount > 0) {
-      if (active) Object.assign(active, debtDetails, { amount: debtAmount });
-      else debts.push({ id: 'debt_' + uid(), name: 'Deuda principal', amount: debtAmount, ...debtDetails, balance: 0, apr: null, termMonths: 12, active: true });
-    } else if (active && !draft.hasDebt) {
-      debts.forEach(item => { item.active = false; });
-    }
+    const debts = [
+      ...state.debts.filter(item => !draft.debts.some(debt => debt.id === item.id)).map(item => ({ ...item, active: false })),
+      ...draft.debts.filter(item => item.name.trim() && moneyValue(item.paymentAmount) > 0).map(item => {
+        const { fixedAmount: amount, ...payment } = paymentDetails(item.paymentAmount, item.paymentCadence, item.paymentDate, draft.currency);
+        return { ...item, ...payment, name: item.name.trim(), amount, balance: moneyValue(item.balance),
+          apr: item.apr === '' || item.apr == null ? null : Number(item.apr), termMonths: Number(item.termMonths) || 12, active: true };
+      })
+    ];
     const goals = [...state.goals];
     if (draft.goalName.trim() && moneyValue(draft.goalTarget) > 0) {
       goals.push({
@@ -181,14 +181,28 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
           return (item.custom ? field('Nombre del compromiso', key + '.name', item.name, 'text', 'maxlength="32" required') : '') +
             envelope(`${icon(savedIconName(item.emoji))} ${item.custom ? 'Compromiso adicional' : esc(item.name)}`, key, item, item.id);
         }).join('') +
-        '<button type="button" class="btn-secondary" data-add-commitment>Añadir otro compromiso</button>' +
-        `<label class="ob-inline"><input type="checkbox" name="hasDebt" ${draft.hasDebt ? 'checked' : ''} /> Tengo cuotas de deuda</label>` +
-        (draft.hasDebt ? money('Cuota de la deuda principal', 'debtAmount', draft.debtAmount || '') +
-          options('Frecuencia de la cuota', 'debtCadence', draft.debtCadence, paymentCadences) +
-          field('Fecha de pago de la deuda (opcional)', 'debtDueDay', draft.debtDueDay, 'date', 'min="1900-02-01" max="9998-11-30"') : '')
+        '<button type="button" class="btn-secondary" data-add-commitment>Añadir otro compromiso</button>'
       ];
     }
     if (step === 2) return [
+      'Mis deudas', 'Registra cada deuda por separado para calcular cuánto reservar en cada cobro.',
+      draft.debts.map((item, index) => {
+        const key = 'debts.' + index;
+        return `<fieldset class="ob-category">
+          <legend>Deuda ${index + 1}</legend>
+          ${field('Nombre', key + '.name', item.name, 'text', 'required maxlength="48"')}
+          ${money('Saldo pendiente', key + '.balance', item.balance)}
+          ${money('Cuota', key + '.paymentAmount', item.paymentAmount)}
+          ${options('Frecuencia de la cuota', key + '.paymentCadence', item.paymentCadence, paymentCadences)}
+          ${field('Vencimiento (opcional)', key + '.paymentDate', item.paymentDate, 'date')}
+          ${field('Tasa anual % (opcional)', key + '.apr', item.apr, 'number', 'min="0" max="120" step="0.01"')}
+          ${field('Plazo en meses (opcional)', key + '.termMonths', item.termMonths, 'number', 'min="1" max="360"')}
+          <button type="button" class="btn-secondary" data-remove-debt="${index}">Quitar deuda</button>
+        </fieldset>`;
+      }).join('') + `<button type="button" class="btn-primary" data-add-debt>${draft.debts.length ? 'Añadir otra deuda' : 'Añadir deuda'}</button>` +
+      (!draft.debts.length ? '<button type="button" class="btn-secondary" data-skip-debts>Continuar sin deudas</button>' : '')
+    ];
+    if (step === 3) return [
       '¿Tienes una meta?', 'Puedes seguir con estos campos vacíos y añadir una meta más adelante.',
       field('Nombre de la meta', 'goalName', draft.goalName, 'text', 'maxlength="34"') +
       money('Monto objetivo', 'goalTarget', draft.goalTarget) +
@@ -202,7 +216,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     const previousScroll = content.scrollTop;
     content.querySelector('video')?.pause?.();
     const inGuide = stage === 'guide';
-    const setupSteps = 3;
+    const setupSteps = 4;
     const totalSteps = setupSteps + (startedWithGuide ? guide.length : 0);
     const position = step + 1 + (!inGuide && startedWithGuide ? guide.length : 0);
     document.getElementById('obStepCounter').textContent = `Paso ${position} de ${totalSteps}`;
@@ -318,6 +332,14 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   content.addEventListener('change', updateField);
 
   content.addEventListener('click', event => {
+    if (event.target.closest('[data-add-debt]')) {
+      draft.debts.push({ id: 'debt_' + uid(), name: '', balance: '', paymentAmount: '', paymentCadence: 'monthly' });
+      render(`debts.${draft.debts.length - 1}.name`);
+      return;
+    }
+    const removeDebt = event.target.closest('[data-remove-debt]');
+    if (removeDebt) { draft.debts.splice(Number(removeDebt.dataset.removeDebt), 1); render(); return; }
+    if (event.target.closest('[data-skip-debts]')) { next.click(); return; }
     const lock = event.target.closest('[data-lock-share]');
     if (lock) {
       const item = lock.dataset.lockShare.split('.').reduce((value, part) => value[part], draft);
@@ -382,15 +404,21 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
           used.add(name);
         }
       }
+      if (step === 2 && draft.debts.some(item => !item.name.trim() || item.balance == null || item.balance === '' || moneyValue(item.paymentAmount) <= 0)) {
+        const error = document.getElementById('obError');
+        error.textContent = 'Completa el nombre, el saldo pendiente y una cuota mayor que cero para cada deuda.';
+        error.hidden = false;
+        return;
+      }
       const goalStarted = draft.goalName.trim() || moneyValue(draft.goalTarget) || moneyValue(draft.goalSaved);
-      if (step === 2 && goalStarted && (!draft.goalName.trim() || moneyValue(draft.goalTarget) <= 0 ||
+      if (step === 3 && goalStarted && (!draft.goalName.trim() || moneyValue(draft.goalTarget) <= 0 ||
           moneyValue(draft.goalSaved) > moneyValue(draft.goalTarget))) {
         const error = document.getElementById('obError');
         error.textContent = 'Completa el nombre y el monto objetivo. El ahorro inicial debe ser igual o menor que el objetivo.';
         error.hidden = false;
         return;
       }
-      if (step === 2) {
+      if (step === 3) {
         if (applySetup(makeSetup())) close();
         else {
           const error = document.getElementById('obError');

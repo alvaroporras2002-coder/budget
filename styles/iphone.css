@@ -79,3 +79,20 @@ button:disabled { opacity: .52; cursor: default; }
 @media (forced-colors: active) {
   .category-row, .ios-tabbar { border-color: ButtonText; }
 }
+
+#unassignedCard { width: 100%; color: inherit; text-align: start; cursor: pointer; }
+.savings-suggestion, #surplusTargets { display: grid; gap: .65rem; }
+.savings-suggestion { margin-bottom: .75rem; padding: .75rem; border-radius: .75rem; background: var(--fill-soft); }
+.savings-suggestion label, #surplusTargets label, .investment-tool label { display: grid; gap: .35rem; }
+#surplusDialog { max-height: 86dvh; }
+.investment-tool { display: grid; gap: .75rem; }
+.investment-tool h2, .investment-tool p, .investment-results p { margin: 0; }
+.investment-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
+.investment-results { display: grid; gap: .4rem; padding: .75rem; border-radius: .8rem; background: var(--fill-soft); }
+.investment-chart > div { display: flex; height: .65rem; overflow: hidden; border-radius: .5rem; background: var(--ios-green); }
+.investment-chart > div span { background: var(--ios-blue); }
+.investment-chart small { display: flex; justify-content: space-between; margin-top: .25rem; }
+#openSettingsBtn { flex: none; margin-inline-start: auto; }
+.report-distribution { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.report-distribution > div { min-width: 0; overflow-wrap: anywhere; }
+#sumGoalAmt { font-weight: 800; margin: .25rem 0 0; }

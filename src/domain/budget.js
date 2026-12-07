@@ -13,6 +13,34 @@ export function goalTransfersForPeriod(history, period) {
   return amounts;
 }
 
+export function proposeGoalAllocation(goals, amounts, surplus, scale) {
+  let available = Math.round(surplus * scale);
+  const rows = goals.map(goal => ({
+    id: goal.id,
+    weight: Math.max(1, goal.recommendedMonthly),
+    capacity: Math.max(0, Math.round((goal.goalRemaining - (amounts[goal.id] || 0)) * scale)),
+    assigned: 0
+  }));
+  while (available > 0) {
+    const active = rows.filter(row => row.capacity > row.assigned);
+    if (!active.length) break;
+    const totalWeight = active.reduce((sum, row) => sum + row.weight, 0);
+    const budget = available;
+    let cumulativeWeight = 0;
+    let previous = 0;
+    for (const row of active) {
+      cumulativeWeight += row.weight;
+      const position = Math.round(budget * cumulativeWeight / totalWeight);
+      const share = Math.min(row.capacity - row.assigned, position - previous, available);
+      row.assigned += share;
+      available -= share;
+      previous = position;
+    }
+    if (available === budget) break;
+  }
+  return Object.fromEntries(rows.map(row => [row.id, row.assigned / scale]));
+}
+
 export function computeDistribution(state, period) {
   const div = period.paymentsInMonth;
   const baseSalary = Math.max(0, state.salary);
@@ -107,7 +135,13 @@ export function computeDistribution(state, period) {
   const totalFixedMonthly = totalDebtsMonthly + fixedNonDebtMonthly;
 
 
-  const availableVariable = Math.max(0, baseIncome - totalFixedRequired);
+  const savedSurplus = state.history.filter(entry => entry.kind === 'surplusAllocation' && entry.allocationPeriodKey === period.key && Array.isArray(entry.allocations));
+  const heldSavings = state.core.savings.mode === 'unused'
+    ? Math.min(Math.max(0, baseIncome - totalFixedRequired),
+      state.history.find(entry => entry.kind === 'savingsHold' && entry.allocationPeriodKey === period.key)?.income || 0) : 0;
+  const paidInactiveSavings = state.core.savings.mode === 'unused' ? payments
+    .filter(entry => entry.envelopeId === 'savings').reduce((sum, entry) => sum + entry.income, 0) : 0;
+  const availableVariable = Math.max(0, baseIncome - totalFixedRequired - heldSavings - paidInactiveSavings);
 
   const goalTargets = goalItems.map(item => monthlyShare(item.recommendedMonthly, period, state.currency));
   const totalGoalTargets = goalTargets.reduce((sum, value) => sum + value, 0);
@@ -156,6 +190,10 @@ export function computeDistribution(state, period) {
     allocated = position;
   }
 
+  const paidByEnvelope = Object.create(null);
+  for (const payment of payments) {
+    paidByEnvelope[payment.envelopeId] = Math.round(((paidByEnvelope[payment.envelopeId] || 0) + payment.income) * scale) / scale;
+  }
   const reservedSavings = amounts.savings || 0;
   let fixedFunding = 0;
   let unassignedExtras = 0;
@@ -175,7 +213,48 @@ export function computeDistribution(state, period) {
       }
     }
   }
-  const fixedShortfall = Math.max(0, totalFixedRequired - baseIncome - fixedFunding);
+  let manuallyAllocated = 0;
+  const manualByEnvelope = Object.create(null);
+  for (const entry of savedSurplus) {
+    for (const row of entry.allocations) {
+      if (!activeIds.has(row.key) || !Number.isFinite(row.amount) || row.amount <= 0) continue;
+      manualByEnvelope[row.key] = (manualByEnvelope[row.key] || 0) + row.amount;
+      amounts[row.key] = (amounts[row.key] || 0) + row.amount;
+      manuallyAllocated += row.amount;
+    }
+  }
+  let preserved = 0;
+  for (const item of allItems.filter(item => item.mode !== 'unused')) {
+    const paid = paidByEnvelope[item.id] || 0;
+    if (!paid) continue;
+    const current = amounts[item.id] || 0;
+    const manual = manualByEnvelope[item.id] || 0;
+    const protectedAmount = Math.max(paid, manual);
+    amounts[item.id] = protectedAmount;
+    preserved += protectedAmount - current;
+  }
+  let balance = unassignedExtras + heldSavings + Math.max(0, ordinaryBudget - allocated) - manuallyAllocated - preserved
+    - Math.max(0, totalFixedRequired + heldSavings + paidInactiveSavings - baseIncome - Math.max(0, totalFixedRequired - baseIncome));
+  if (balance < 0) {
+    const adjustable = freeItems.filter(item => !paidByEnvelope[item.id]);
+    const capacity = adjustable.reduce((sum, item) => sum + Math.max(0, amounts[item.id] - (manualByEnvelope[item.id] || 0)), 0);
+    const reduction = Math.min(Math.round(-balance * scale), Math.round(capacity * scale));
+    let running = 0;
+    let previous = 0;
+    for (const item of adjustable) {
+      running += Math.max(0, amounts[item.id] - (manualByEnvelope[item.id] || 0));
+      const cumulative = capacity > 0 ? Math.round(reduction * running / capacity) : 0;
+      amounts[item.id] -= (cumulative - previous) / scale;
+      previous = cumulative;
+    }
+    balance += reduction / scale;
+  }
+  for (const goal of goalItems) {
+    const pending = Math.max(0, (amounts[goal.id] || 0) - (paidByEnvelope[goal.id] || 0));
+    goal.projectedMonthly = pending * div;
+    goal.projectedMonths = goal.projectedMonthly > 0 ? Math.ceil(goal.goalRemaining / goal.projectedMonthly) : null;
+  }
+  const fixedShortfall = Math.max(0, totalFixedRequired - baseIncome - fixedFunding) + Math.max(0, -balance);
   const hasShortfall = totalIncome > 0 && fixedShortfall > 0;
   const savings = (amounts.savings || 0) + allItems.filter(item => item.type === 'goal')
     .reduce((sum, item) => sum + (amounts[item.id] || 0), 0);
@@ -183,7 +262,7 @@ export function computeDistribution(state, period) {
   const fixedSpending = totalFixedRequired - (savingsIsFixed ? reservedSavings : 0);
   const variableSpending = variableItems.reduce((sum, item) =>
     sum + (item.id === 'savings' || item.type === 'goal' ? 0 : amounts[item.id] || 0), 0);
-  const unassignedSurplus = unassignedExtras + Math.max(0, ordinaryBudget - allocated);
+  const unassignedSurplus = Math.max(0, Math.round(balance * scale) / scale);
 
   const denom = Math.max(totalIncome, totalFixedRequired, 1);
   const segments = [];
@@ -210,14 +289,14 @@ export function computeDistribution(state, period) {
     }
   });
 
-  const paidByEnvelope = Object.create(null);
-  for (const payment of payments) {
-    paidByEnvelope[payment.envelopeId] = Math.round(((paidByEnvelope[payment.envelopeId] || 0) + payment.income) * scale) / scale;
-  }
   const isEnvelopeDone = key => amounts[key] > 0
     ? (paidByEnvelope[key] || 0) >= amounts[key] : Boolean(state.checkedKeys[key] || paidByEnvelope[key]);
+  const emergencyTarget = monthlyBasics * 3;
+  const currentSavings = Math.max(0, (amounts.savings || 0) - (paidByEnvelope.savings || 0));
+  const emergencySuggestion = Math.min(currentSavings, Math.max(0, emergencyTarget - (state.core.savings.emergencyBalance || 0)));
+  const riskSuggestion = currentSavings - emergencySuggestion;
   return {
-    period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
+    emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
     activeDebts, totalDebtsPeriod, totalDebtsMonthly, totalDebtBalance, totalDebtInterestMonth,
     allItems, activeItems: allItems.filter(it => it.mode !== 'unused'),
     fixedItems, variableItems, unusedItems,

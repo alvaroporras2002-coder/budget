@@ -1,157 +1,215 @@
+import { editColones } from '../domain/format.js';
+import { calculatePosition, projectInterest } from '../domain/investment.js';
+
+const symbols = [
+  ['XAU/USD', 'Oro'], ['XAG/USD', 'Plata'], ['EUR/USD', 'Euro / dólar'],
+  ['GBP/USD', 'Libra / dólar'], ['BTC/USD', 'Bitcoin'], ['ETH/USD', 'Ethereum'],
+  ['SOL/USD', 'Solana'], ['AAPL', 'Apple'], ['NVDA', 'NVIDIA'], ['MSFT', 'Microsoft'],
+  ['SPY', 'ETF S&P 500'], ['QQQ', 'ETF Nasdaq 100'], ['DIA', 'ETF Dow Jones']
+];
+const publicCrypto = new Set(['BTC/USD', 'ETH/USD', 'SOL/USD']);
+const frequency = '<option value="1">Anual</option><option value="4">Trimestral</option><option value="12" selected>Mensual</option><option value="52">Semanal</option>';
+const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 });
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
 export const markup = `
 <main id="view-advice" class="tab-view">
-  <button id="backToBudgetBtn" class="text-control back-link" type="button">‹ Volver a presupuesto</button>
-  <section id="adviceSummary"></section>
-  <details class="glass-card p-16 investment-library">
-    <summary>Simulador de inversión</summary>
-    <div id="adviceContainer" class="flex flex-col gap-12"></div>
-  </details>
-</main>
-`;
+  <section id="investmentBudgetSummary" class="glass-card p-16"></section>
+  <section class="glass-card p-16 investment-tool">
+    <h2>Simulador de interés compuesto</h2>
+    <p class="txt-sec">Proyección educativa con tasa constante y aportes al cierre de cada período.</p>
+    <form id="interestForm" class="investment-grid">
+      <label>Monto inicial<input name="principal" class="input-box" inputmode="decimal" placeholder="0"></label>
+      <label id="contributionLabel"><span>Aporte mensual</span><input name="contribution" class="input-box" inputmode="decimal" placeholder="0"></label>
+      <label>Tasa anual nominal (%)<input name="rate" class="input-box" type="number" min="0" max="100" step="any" value="5"></label>
+      <label>Plazo en años<input name="years" class="input-box" type="number" min="1" max="60" value="5"></label>
+      <label>Frecuencia de aporte<select name="deposits" class="input-box">${frequency}</select></label>
+      <label>Capitalización<select name="compounding" class="input-box">${frequency}</select></label>
+    </form>
+    <button id="useMonthlySavings" type="button" class="btn-secondary">Usar mi ahorro mensual estimado</button>
+    <div id="interestResults" class="investment-results" aria-live="polite"></div>
+    <div id="interestChart" class="investment-chart"></div>
+  </section>
+  <section class="glass-card p-16 investment-tool">
+    <h2>Tamaño de posición</h2>
+    <p class="txt-sec">Calculadora educativa. El resultado excluye costos y deslizamiento. Para usar USD el precio debe cotizar en USD.</p>
+    <label>Activo en USD<select id="marketSymbol" class="input-box">${symbols.map(([id, name]) => `<option value="${id}">${name} · ${id}</option>`).join('')}</select></label>
+    <details>
+      <summary>Conectar cotizaciones de Twelve Data</summary>
+      <p class="txt-sec">Oro, plata, forex y acciones requieren una clave personal y cobertura para el símbolo. La clave se usa desde este navegador durante esta sesión de la página.</p>
+      <label>Clave personal<input id="marketKey" class="input-box" type="password" autocomplete="off" spellcheck="false"></label>
+    </details>
+    <button id="refreshQuote" type="button" class="btn-secondary">Actualizar cotización</button>
+    <button id="useMarketQuote" type="button" class="btn-secondary" disabled>Usar como entrada</button>
+    <p id="marketQuote" class="txt-sec" aria-live="polite">Puedes ingresar el precio manualmente.</p>
+    <form id="positionForm" class="investment-grid">
+      <label>Saldo en USD<input name="balance" class="input-box" type="number" min="0" step="any" inputmode="decimal"></label>
+      <label>Riesgo (%)<input name="riskPercent" class="input-box" type="number" min="0" max="100" step="any" inputmode="decimal" value="1"></label>
+      <label>Entrada<input name="entry" class="input-box" type="number" min="0" step="any" inputmode="decimal"></label>
+      <label>Stop loss<input name="stop" class="input-box" type="number" min="0" step="any" inputmode="decimal"></label>
+      <label>Dirección<select name="direction" class="input-box"><option value="buy">Compra</option><option value="sell">Venta</option></select></label>
+      <label>Unidades por lote<input name="unitsPerLot" class="input-box" type="number" min="0" step="any" inputmode="decimal" value="1"></label>
+      <label>Paso de lote del bróker<input name="step" class="input-box" type="number" min="0" step="any" inputmode="decimal" value="0.01"></label>
+    </form>
+    <p class="txt-sec">Confirma el tamaño del contrato y el paso de lote con tu bróker.</p>
+    <div id="positionResults" class="investment-results" aria-live="polite"></div>
+  </section>
+</main>`;
 
-export function createView({ computeDistribution, computeMarketProjection, fmtInput, fmtMoney, parseNum, saveState, showToast, state }) {
-  function renderAdviceView() {
-    const dist = computeDistribution();
-    const monthlySavings = dist.savings * dist.div;
-    const percent = amount => dist.totalIncome > 0 ? `${Math.round(100 * amount / dist.totalIncome)}%` : '—';
-    const fixedWithoutDebt = dist.fixedSpending - dist.totalDebtsPeriod;
-    const outlook = dist.totalIncome <= 0 ? 'Registra un cobro en Presupuesto para ver tu reparto.'
-      : dist.hasShortfall ? `Faltan ${fmtMoney(dist.fixedShortfall)} para los compromisos de este período.`
-      : `Tu plan de este período reserva ${fmtMoney(dist.savings)} para ahorro.`;
-    const emergencyTarget = Math.round(dist.monthlyBasics * 3);
-    document.getElementById('adviceSummary').innerHTML = `
-      <div class="glass-card p-16 advice-summary">
-        <h2>Tu período en números</h2>
-        <p>${outlook}</p>
-        <dl class="grid-3">
-          <div><dt>Fijos sin deuda</dt><dd>${percent(fixedWithoutDebt)}</dd></div>
-          <div><dt>Deudas</dt><dd>${percent(dist.totalDebtsPeriod)}</dd></div>
-          <div><dt>Ahorro previsto</dt><dd>${percent(dist.savings)}</dd></div>
-        </dl>
-        ${emergencyTarget > 0 ? `<p class="advice-footnote">Referencia para 3 meses de gastos básicos:
-          <strong>${fmtMoney(emergencyTarget)}</strong></p>` : ''}
-      </div>`;
+export function createView({ computeDistribution, fmtMoney, parseNum, saveState, state }) {
+  const get = id => document.getElementById(id);
+  const interest = get('interestForm');
+  const position = get('positionForm');
+  const moneyFields = [interest.elements.principal, interest.elements.contribution];
+  const selectedMarket = get('marketSymbol');
+  const quoteOutput = get('marketQuote');
+  const refresh = get('refreshQuote');
+  const useQuote = get('useMarketQuote');
+  const quotes = new Map();
+  let initialized = false;
+  let quoteRequest;
 
-    const sim = computeMarketProjection();
-    const denomSim = Math.max(sim.baseVal, 1);
-    const contribPct = Math.min(100, Math.round((sim.totalContrib / denomSim) * 100));
-    const gainPct = Math.max(0, 100 - contribPct);
-
-    document.getElementById('adviceContainer').innerHTML = `
-      <!-- 2. Simulador Interactivo: ¿Qué pasa si pongo mi dinero en Bolsa / ETFs? -->
-      <section class="glass-card p-16">
-        <div class="flex items-center justify-between gap-8 mb-6">
-          <div>
-            <p class="section-heading">Simulador de Mercado (Educativo)</p>
-            <h2 style="font-size:1.0625rem;font-weight:900;margin:0.15rem 0 0;"> ¿Qué pasa si invierto en Bolsa?</h2>
-          </div>
-          <button type="button" id="useMySavingsSimBtn" class="mini-pill-btn">Usar mi ahorro</button>
-        </div>
-        <p class="txt-sec" style="font-size:0.75rem;margin:0 0 0.75rem;line-height:1.4;">
-          ${sim.cfg.note} Estimación ilustrativa, no garantiza rendimientos futuros.
-        </p>
-
-        <div class="flex flex-wrap gap-6 mb-10">
-          <button type="button" class="chip-btn msim-prof-btn ${state.marketSim.profile === 'conservative' ? 'selected' : ''}" data-prof="conservative">Escenario 5%</button>
-          <button type="button" class="chip-btn msim-prof-btn ${state.marketSim.profile === 'moderate' ? 'selected' : ''}" data-prof="moderate">Escenario 8%</button>
-          <button type="button" class="chip-btn msim-prof-btn ${state.marketSim.profile === 'growth' ? 'selected' : ''}" data-prof="growth">Escenario 11%</button>
-        </div>
-
-        <div class="grid-2 mb-10">
-          <div>
-            <label for="msimMonthlyInput" class="txt-sec" style="font-size:0.71875rem;font-weight:700;display:block;margin-bottom:0.25rem;">Aporte mensual</label>
-            <input id="msimMonthlyInput" type="text" inputmode="numeric" value="${sim.pmt > 0 ? fmtInput(sim.pmt) : ''}" placeholder="0" class="input-box" style="padding:0.55rem 0.7rem;font-size:0.875rem;" />
-          </div>
-          <div>
-            <label for="msimInitialInput" class="txt-sec" style="font-size:0.71875rem;font-weight:700;display:block;margin-bottom:0.25rem;">Monto inicial</label>
-            <input id="msimInitialInput" type="text" inputmode="numeric" value="${sim.init > 0 ? fmtInput(sim.init) : ''}" placeholder="0" class="input-box" style="padding:0.55rem 0.7rem;font-size:0.875rem;" />
-          </div>
-        </div>
-
-        <div class="flex items-center justify-between flex-wrap gap-6 mb-10">
-          <span class="txt-sec" style="font-size:0.71875rem;font-weight:700;">Plazo:</span>
-          <div class="flex gap-4 flex-wrap">
-            ${[1, 3, 5, 10, 20].map(yr => `
-              <button type="button" class="chip-btn msim-yr-btn ${sim.years === yr ? 'selected' : ''}" data-yr="${yr}" style="padding:0.25rem 0.6rem;min-height:1.75rem;font-size:0.71875rem;">${yr} ${yr === 1 ? 'año' : 'años'}</button>
-            `).join('')}
-          </div>
-        </div>
-
-        <div style="padding:0.85rem;border-radius:1rem;background:var(--fill-soft);border:1px solid var(--glass-border-soft);">
-          <div class="flex items-baseline justify-between gap-8">
-            <span class="txt-sec" style="font-size:0.75rem;font-weight:700;">Proyección base (${sim.years} ${sim.years === 1 ? 'año' : 'años'})</span>
-            <span class="txt-green" style="font-size:1.3rem;font-weight:900;">${fmtMoney(sim.baseVal)}</span>
-          </div>
-
-          <div class="sim-bar-track mt-8">
-            <div style="width:${contribPct}%;background:var(--ios-blue);height:100%;"></div>
-            <div style="width:${gainPct}%;background:var(--ios-green);height:100%;"></div>
-          </div>
-
-          <div class="flex items-center justify-between flex-wrap gap-6 mt-8" style="font-size:0.71875rem;">
-            <span><span style="color:var(--ios-blue);">●</span> Aportes: <strong>${fmtMoney(sim.totalContrib)}</strong></span>
-            <span><span style="color:var(--ios-green);">●</span> Ganancia est.: <strong class="txt-green">+${fmtMoney(sim.estGain)}</strong></span>
-          </div>
-
-          <div class="grid-2 mt-8" style="gap:0.45rem;font-size:0.71875rem;">
-            <div style="padding:0.45rem 0.6rem;border-radius:0.65rem;background:var(--glass-bg-strong);">
-              <span class="txt-ter">Escenario cauto:</span> <strong>${fmtMoney(sim.lowVal)}</strong>
-            </div>
-            <div style="padding:0.45rem 0.6rem;border-radius:0.65rem;background:var(--glass-bg-strong);">
-              <span class="txt-ter">Escenario alto:</span> <strong>${fmtMoney(sim.highVal)}</strong>
-            </div>
-          </div>
-        </div>
-      </section>
-
-    `;
-
-    document.getElementById('useMySavingsSimBtn').addEventListener('click', () => {
-      const suggested = Math.max(0, Math.round(monthlySavings));
-      state.marketSim.monthlyContrib = suggested;
-      saveState();
-      renderAdviceView();
-      showToast(`Aporte mensual puesto en ${fmtMoney(suggested)}`);
-    });
-
-    document.getElementById('adviceContainer').querySelectorAll('.msim-prof-btn').forEach(b => {
-      b.addEventListener('click', () => {
-        state.marketSim.profile = b.dataset.prof;
-        saveState();
-        renderAdviceView();
-      });
-    });
-
-    document.getElementById('adviceContainer').querySelectorAll('.msim-yr-btn').forEach(b => {
-      b.addEventListener('click', () => {
-        state.marketSim.years = parseInt(b.dataset.yr, 10) || 5;
-        saveState();
-        renderAdviceView();
-      });
-    });
-
-    const mIn = document.getElementById('msimMonthlyInput');
-    if (mIn) {
-      mIn.addEventListener('input', (e) => {
-        const v = parseNum(e.target.value);
-        state.marketSim.monthlyContrib = v;
-        e.target.value = v > 0 ? fmtInput(v) : '';
-        saveState();
-        renderAdviceView();
-      });
-    }
-
-    const iIn = document.getElementById('msimInitialInput');
-    if (iIn) {
-      iIn.addEventListener('input', (e) => {
-        const v = parseNum(e.target.value);
-        state.marketSim.initialSum = v;
-        e.target.value = v > 0 ? fmtInput(v) : '';
-        saveState();
-        renderAdviceView();
-      });
-    }
+  function grouped(field) {
+    if (state.currency !== 'USD') { editColones(field); return; }
+    const raw = field.value.replaceAll(',', '');
+    if (!/^\d*(\.\d{0,2})?$/.test(raw)) return;
+    const [head, tail] = raw.split('.');
+    const text = head.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (tail === undefined ? '' : '.' + tail);
+    if (text === field.value) return;
+    const after = field.value.slice(field.selectionStart).replaceAll(',', '').length;
+    field.value = text;
+    let caret = text.length;
+    let left = after;
+    while (caret && left) if (text[--caret] !== ',') left--;
+    field.setSelectionRange(caret, caret);
   }
 
-  return renderAdviceView;
+  function saveProjection() {
+    const data = new FormData(interest);
+    state.marketSim.initialSum = parseNum(data.get('principal'));
+    state.marketSim.monthlyContrib = parseNum(data.get('contribution'));
+    state.marketSim.years = Math.max(1, Math.min(60, Number(data.get('years')) || 5));
+    state.marketSim.rate = Math.max(0, Math.min(100, Number(data.get('rate')) || 0));
+    state.marketSim.deposits = Number(data.get('deposits'));
+    state.marketSim.compounding = Number(data.get('compounding'));
+    saveState();
+  }
+
+  function renderProjection() {
+    const deposits = Number(interest.elements.deposits.value);
+    get('contributionLabel').firstElementChild.textContent = {
+      1: 'Aporte anual', 4: 'Aporte trimestral', 12: 'Aporte mensual', 52: 'Aporte semanal'
+    }[deposits];
+    const result = projectInterest({
+      principal: parseNum(interest.elements.principal.value), contribution: parseNum(interest.elements.contribution.value),
+      rate: Math.max(0, Math.min(100, Number(interest.elements.rate.value) || 0)),
+      years: Math.max(1, Math.min(60, Number(interest.elements.years.value) || 5)),
+      deposits, compounding: Number(interest.elements.compounding.value)
+    });
+    get('interestResults').innerHTML = `<p>Aportado <strong>${fmtMoney(result.contributed)}</strong></p>
+      <p>Interés acumulado <strong>${fmtMoney(result.interest)}</strong></p>
+      <p>Monto final <strong>${fmtMoney(result.total)}</strong></p>`;
+    get('interestChart').innerHTML = `<div role="img" aria-label="Aportes ${fmtMoney(result.contributed)} más interés ${fmtMoney(result.interest)}">
+      <span style="width:${result.total ? result.contributed / result.total * 100 : 0}%"></span>
+    </div><small>Aportes <span>Interés</span></small>`;
+  }
+
+  function renderPosition() {
+    const values = Object.fromEntries(new FormData(position));
+    const result = calculatePosition({ ...Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Number(value)])), direction: values.direction });
+    get('positionResults').innerHTML = result ? `<p>Tamaño <strong>${decimal.format(result.lots)} lotes</strong> · ${decimal.format(result.units)} unidades</p>
+      <p>Riesgo máximo <strong>${usd.format(result.risk)}</strong></p>
+      <p>Pérdida estimada al stop <strong>${usd.format(result.estimatedLoss)}</strong></p>
+      ${state.exchangeRate > 0 ? `<p>Equivalente al stop <strong>₡${decimal.format(Math.round(result.estimatedLoss * state.exchangeRate))}</strong> al tipo de cambio de MONI</p>` : ''}`
+      : '<p>Completa los campos. En una compra el stop va debajo de la entrada; en una venta, encima.</p>';
+  }
+
+  function renderQuote(message = '') {
+    const quote = quotes.get(selectedMarket.value);
+    useQuote.disabled = !quote;
+    if (!quote) { quoteOutput.textContent = message || 'Puedes ingresar el precio manualmente.'; return; }
+    const status = quote.closed ? 'Mercado cerrado' : !quote.time ? 'Hora sin verificar'
+      : Date.now() - quote.time > 120000 ? 'Con retraso'
+      : quote.publicCrypto ? 'En vivo (última operación)' : 'Reciente · latencia del proveedor sin verificar';
+    quoteOutput.textContent = [`$${decimal.format(quote.price)} · ${quote.source} · ${status}`,
+      quote.time ? new Date(quote.time).toLocaleString('es-CR') : '', message].filter(Boolean).join(' · ');
+  }
+
+  selectedMarket.addEventListener('change', () => {
+    quoteRequest?.abort();
+    refresh.disabled = false;
+    renderQuote();
+  });
+  refresh.addEventListener('click', async () => {
+    const symbol = selectedMarket.value;
+    const isCrypto = publicCrypto.has(symbol);
+    const key = get('marketKey').value.trim();
+    if (!isCrypto && !key) { renderQuote('Ingresa tu clave personal de Twelve Data o usa un precio manual.'); return; }
+    const url = isCrypto ? new URL(`https://api.exchange.coinbase.com/products/${symbol.replace('/', '-')}/ticker`)
+      : new URL('https://api.twelvedata.com/quote');
+    if (!isCrypto) url.search = new URLSearchParams({ symbol, interval: '1min', apikey: key });
+    const request = new AbortController();
+    quoteRequest = request;
+    const timeout = setTimeout(() => request.abort(), 10000);
+    refresh.disabled = true;
+    renderQuote('Consultando…');
+    try {
+      const response = await fetch(url, { signal: request.signal, referrerPolicy: 'no-referrer' });
+      const data = await response.json();
+      const price = Number(isCrypto ? data.price : data.close);
+      if (!response.ok || data.status === 'error' || !Number.isFinite(price) || price <= 0) throw new Error('Cotización indisponible');
+      quotes.set(symbol, {
+        price, source: isCrypto ? 'Coinbase Exchange' : 'Twelve Data',
+        time: isCrypto ? Date.parse(data.time) : Number(data.timestamp) * 1000,
+        closed: data.is_market_open === false, publicCrypto: isCrypto
+      });
+      if (selectedMarket.value === symbol) renderQuote();
+    } catch {
+      if (selectedMarket.value === symbol) renderQuote('Cotización indisponible. Puedes usar el último dato o ingresar el precio manual.');
+    } finally {
+      clearTimeout(timeout);
+      if (quoteRequest === request) refresh.disabled = false;
+    }
+  });
+  useQuote.addEventListener('click', () => {
+    const quote = quotes.get(selectedMarket.value);
+    if (quote) position.elements.entry.value = quote.price;
+    renderPosition();
+  });
+  for (const form of [interest, position]) form.addEventListener('submit', event => event.preventDefault());
+  interest.addEventListener('input', event => {
+    if (moneyFields.includes(event.target)) grouped(event.target);
+    renderProjection();
+  });
+  interest.addEventListener('change', saveProjection);
+  position.addEventListener('input', renderPosition);
+  get('useMonthlySavings').addEventListener('click', () => {
+    const dist = computeDistribution();
+    const perYear = { weekly: 52, biweekly: state.paySchedule.fortnightMode === 'semimonthly' ? 24 :
+      365 / (state.paySchedule.fortnightMode === 'every14' ? 14 : 15), monthly: 12 }[state.period];
+    interest.elements.deposits.value = '12';
+    interest.elements.contribution.value = String(Math.round((dist.amounts.savings || 0) * perYear / 12));
+    grouped(interest.elements.contribution);
+    saveProjection();
+    renderProjection();
+  });
+
+  return function renderAdviceView() {
+    const sim = state.marketSim;
+    if (!initialized || !interest.contains(document.activeElement)) {
+      moneyFields[0].value = sim.initialSum ? String(sim.initialSum) : '';
+      moneyFields[1].value = sim.monthlyContrib ? String(sim.monthlyContrib) : '';
+      moneyFields.forEach(grouped);
+      interest.elements.rate.value = sim.rate ?? 5;
+      interest.elements.years.value = sim.years || 5;
+      interest.elements.deposits.value = sim.deposits || 12;
+      interest.elements.compounding.value = sim.compounding || 12;
+      initialized = true;
+    }
+    const dist = computeDistribution();
+    get('investmentBudgetSummary').innerHTML = `<h2>Tu presupuesto</h2><p>Ahorro e inversión en este cobro <strong>${fmtMoney(dist.amounts.savings || 0)}</strong></p>`;
+    renderProjection();
+    renderPosition();
+    renderQuote();
+  };
 }
