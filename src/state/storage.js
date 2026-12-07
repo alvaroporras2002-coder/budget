@@ -71,7 +71,11 @@ export function loadState(state, backup) {
         profile: ['conservative', 'moderate', 'growth'].includes(p.marketSim.profile) ? p.marketSim.profile : 'moderate',
         monthlyContrib: Math.max(0, Number(p.marketSim.monthlyContrib) || 0),
         initialSum: Math.max(0, Number(p.marketSim.initialSum) || 0),
-        years: [1, 3, 5, 10, 20].includes(Number(p.marketSim.years)) ? Number(p.marketSim.years) : 5
+        years: Math.min(60, Math.max(1, Number(p.marketSim.years) || 5)),
+        rate: p.marketSim.rate == null ? ({ conservative: 5, moderate: 8, growth: 11 }[p.marketSim.profile] ?? 5)
+          : Math.max(0, Math.min(100, Number(p.marketSim.rate) || 0)),
+        deposits: [1, 4, 12, 52].includes(p.marketSim.deposits) ? p.marketSim.deposits : 12,
+        compounding: [1, 4, 12, 52].includes(p.marketSim.compounding) ? p.marketSim.compounding : 12
       };
     }
 
@@ -85,7 +89,11 @@ export function loadState(state, backup) {
             fixedAmount: Math.max(0, Number(sc.fixedAmount) || 0),
             ...savedPayment(sc, Math.max(0, Number(sc.fixedAmount) || 0)),
             weight: Math.max(1, Number(sc.weight) || def[c.key].weight),
-            lockedPercent: Math.max(0, Math.min(100, Number(sc.lockedPercent) || 0))
+            lockedPercent: Math.max(0, Math.min(100, Number(sc.lockedPercent) || 0)),
+            ...(c.key === 'savings' ? {
+              emergencyBalance: Math.max(0, Number(sc.emergencyBalance) || 0),
+              previousSavingsMode: sc.previousSavingsMode === 'fixed' ? 'fixed' : 'variable'
+            } : {})
           };
         }
       });

@@ -11,7 +11,7 @@ export const markup = `
 
   <button id="editAvailableBtn" type="button" class="balance-hero editable-balance"
     aria-controls="incomeEditor" aria-expanded="false" aria-describedby="incomeEditorLabel">
-    <span class="editable-balance-label">Disponible hasta el próximo cobro ${icon('edit')}</span>
+    <span class="editable-balance-label">Pago reportado ${icon('edit')}</span>
     <strong id="availableBudgetAmount">₡0</strong>
     <span id="nextBudgetPayday"></span>
   </button>
@@ -74,7 +74,7 @@ export const markup = `
     <summary>Detalle del reparto</summary>
 
   <!-- Resumen centrado en 3 columnas: Fijo | Auto % | Ahorro -->
-  <section class="grid-3 budget-summary" aria-label="Reparto previsto">
+  <section class="budget-summary report-distribution" aria-label="Reparto previsto">
     <div class="glass-card text-center" style="border-radius:1.125rem;padding:0.75rem 0.45rem;">
       <p class="txt-ter" style="font-size:0.6875rem;font-weight:800;margin:0;">Fijos</p>
       <p id="sumFixedAmt" style="font-size:0.96875rem;font-weight:900;margin:0.25rem 0 0;letter-spacing:-0.02em;">₡0</p>
@@ -87,6 +87,7 @@ export const markup = `
       <p class="txt-ter" style="font-size:0.6875rem;font-weight:800;margin:0;">Ahorro previsto</p>
       <p id="sumSaveAmt" class="txt-teal" style="font-size:0.96875rem;font-weight:900;margin:0.25rem 0 0;letter-spacing:-0.02em;">₡0</p>
     </div>
+    <div><strong>Metas</strong><p id="sumGoalAmt" class="txt-teal">₡0</p></div>
   </section>
 
     <div class="flex items-center justify-between gap-8 mb-6">
@@ -126,15 +127,28 @@ export const markup = `
   </section>
 
   <!-- Tarjeta de Sobrante Libre -->
-  <section id="unassignedCard" class="hidden glass-card p-14" style="border-color:rgba(24,169,87,0.4);">
+  <button type="button" id="unassignedCard" class="hidden glass-card p-14" style="border-color:rgba(24,169,87,0.4);">
     <div class="flex items-center justify-between gap-10">
       <div>
         <p class="txt-green" style="font-size:0.84375rem;font-weight:800;margin:0;">Sobrante libre sin asignar</p>
-        <p class="txt-sec" style="font-size:0.75rem;margin:0.125rem 0 0;">Este monto queda disponible sin asignar a un sobre.</p>
+        <p class="txt-sec" style="font-size:0.75rem;margin:0.125rem 0 0;">Toca para elegir cómo repartirlo.</p>
       </div>
       <p id="unassignedAmount" class="txt-green" style="font-size:1.125rem;font-weight:900;margin:0;">₡0</p>
     </div>
-  </section>
+  </button>
+  <p id="budgetMissing" class="txt-red" hidden></p>
+
+  <dialog id="surplusDialog" class="product-dialog">
+    <form id="surplusForm" class="product-form">
+      <header class="dialog-heading"><h2>Repartir sobrante</h2><button id="closeSurplus" class="icon-control" type="button" aria-label="Cerrar">×</button></header>
+      <p id="surplusLimit"></p>
+      <button type="button" class="btn-secondary" id="suggestSurplus">Proponer reparto entre mis metas</button>
+      <div id="surplusTargets"></div>
+      <p id="surplusRemaining" aria-live="polite"></p>
+      <button type="submit" class="btn-primary">Confirmar reparto</button>
+      <button type="button" class="btn-secondary" id="leaveSurplus">Dejar sin asignar</button>
+    </form>
+  </dialog>
 
   <!-- Botón Guardar en Historial -->
   <button id="saveHistoryBtn" type="button" class="btn-primary mt-4">
@@ -165,24 +179,24 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     const transfers = goalTransfersForPeriod(state.history, dist.period);
     const transferred = Object.values(transfers).reduce((sum, amount) => sum + amount, 0);
     const committed = [...reserved].reduce((sum, key) => sum + Math.max(0, (dist.amounts[key] || 0) - paid(key) - (transfers[key] || 0)), 0);
-    const available = dist.totalIncome - committed - spending - transferred;
-    document.getElementById('receivedBudgetAmount').textContent = fmtMoney(dist.totalIncome);
     document.getElementById('committedBudgetAmount').textContent = fmtMoney(committed);
     document.getElementById('spentBudgetAmount').textContent = fmtMoney(spending);
-    document.getElementById('availableBudgetAmount').textContent = fmtMoney(available);
+    const reported = state.history.find(entry => entry.periodKey === dist.period.key);
+    document.getElementById('availableBudgetAmount').textContent = reported ? fmtMoney(reported.income) : 'Sin reportar';
 
 
     const transferNote = document.getElementById('budgetTransferNote');
     transferNote.hidden = !transferred;
     transferNote.textContent = `Transferido a metas: ${fmtMoney(transferred)}`;
     document.getElementById('nextBudgetPayday').textContent = `Próximo cobro · ${formatDate(dist.period.next)}`;
-    const saved = state.history.some(entry => entry.periodKey === dist.period.key);
+    const saved = Boolean(reported);
     document.getElementById('budgetPrimaryAction').textContent = saved ? 'Registrar gasto' : 'Registrar cobro';
 
     const pIdx = state.period === 'monthly' ? 0 : (state.period === 'biweekly' ? 1 : 2);
     setSegmentedIndex(document.getElementById('periodControl'), pIdx);
 
-    document.getElementById('budgetIncomeLabel').textContent = saved ? 'Recibido' : 'Ingreso previsto';
+    document.getElementById('budgetIncomeLabel').textContent = 'Ingreso previsto';
+    document.getElementById('receivedBudgetAmount').textContent = fmtMoney(state.incomeByFrequency[state.period] ?? state.incomeSource?.amount ?? 0);
     document.getElementById('saveHistoryBtnText').textContent = saved
       ? 'Actualizar Historial' : 'Guardar período en Historial';
 
@@ -206,7 +220,9 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     fixedEl.textContent = fmtMoney(dist.fixedSpending);
     fixedEl.style.color = dist.hasShortfall ? 'var(--ios-red)' : 'var(--text-primary)';
     document.getElementById('sumAutoAmt').textContent = fmtMoney(dist.variableSpending);
-    document.getElementById('sumSaveAmt').textContent = fmtMoney(dist.savings);
+    const savings = dist.amounts.savings || 0;
+    document.getElementById('sumSaveAmt').textContent = fmtMoney(savings);
+    document.getElementById('sumGoalAmt').textContent = fmtMoney(dist.savings - savings);
 
     const alertEl = document.getElementById('variableAlert');
     if (dist.hasShortfall) {
@@ -286,12 +302,22 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
               </span>
             </summary>
             <div class="envelope-actions">
+              ${it.id === 'savings' ? `<div class="savings-suggestion">
+                <strong>Sugerencia para este cobro</strong>
+                <span>Fondo de emergencias · ${fmtMoney(dist.emergencySuggestion)}</span>
+                <span>Inversión con riesgo · ${fmtMoney(dist.riskSuggestion)}</span>
+                <label>Fondo de emergencia acumulado
+                  <input id="emergencyBalance" class="input-box" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}" value="${fmtInput(state.core.savings.emergencyBalance || 0)}" />
+                </label>
+                <small>Meta de emergencia: ${fmtMoney(dist.monthlyBasics * 3)}. Se cubre primero lo que falta.</small>
+              </div>` : ''}
               <p class="txt-sec">${isGoal ? `Aporte mensual estimado: ${fmtMoney(it.projectedMonthly)} · Para tu plazo original: ${fmtMoney(it.recommendedMonthly)} al mes` : esc(it.desc)}</p>
               <div class="flex items-center gap-8 flex-wrap">
                 <button type="button" class="check-circle ${isDone ? 'checked' : ''}" data-check="${esc(it.id)}" aria-pressed="${isDone}" aria-label="Marcar ${esc(it.name)}">
                   ${isDone ? icon('check') : ''}
                 </button>
                 ${pillHtml}
+                ${it.id === 'savings' ? '<button type="button" class="btn-secondary edit-item-btn" data-type="core" data-id="savings">Editar ahorro</button>' : ''}
                 ${isGoal || it.id === 'savings' ? '' : `<button type="button" class="btn-secondary" data-envelope-expense="${esc(it.id)}">Registrar gasto</button>`}
               </div>
             </div>
@@ -321,6 +347,9 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
       unusedSec.classList.add('hidden');
     }
 
+    const missing = document.getElementById('budgetMissing');
+    missing.hidden = dist.fixedShortfall <= 0;
+    missing.textContent = `Monto faltante: ${fmtMoney(dist.fixedShortfall)}`;
     const unCard = document.getElementById('unassignedCard');
     if (dist.unassignedSurplus > 0) {
       unCard.classList.remove('hidden');

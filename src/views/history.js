@@ -101,13 +101,14 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
 
   function renderHistoryView() {
     document.getElementById('totalSavedHero').textContent = fmtMoney(getTotalSavedInHistory());
-    const total = state.history.reduce((sum, entry) => sum + (entry.kind === 'envelopePayment' || entry.kind === 'goal' ? 0 : (entry.income || 0)), 0);
+    const total = state.history.reduce((sum, entry) => sum + (['envelopePayment', 'goal', 'surplusAllocation', 'savingsHold'].includes(entry.kind) ? 0 : (entry.income || 0)), 0);
     document.getElementById('totalIncomeHero').textContent = `Ingresos registrados: ${fmtMoney(total)}`;
     document.getElementById('historyCountText').textContent =
       `${state.history.length} ${state.history.length === 1 ? 'registro' : 'registros'}`;
 
     const movements = [];
     for (const entry of state.history) {
+      if (entry.kind === 'surplusAllocation' || entry.kind === 'savingsHold') continue;
       const kind = entry.kind === 'extra' || entry.kind === 'goal' ? entry.kind : 'salary';
       if (filter !== 'all' && filter !== kind) continue;
       const recorded = new Date(entry.budgetDate ? entry.budgetDate + 'T12:00:00' : entry.date);

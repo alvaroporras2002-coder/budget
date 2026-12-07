@@ -9,10 +9,10 @@ import { createExpenseLog } from './components/expense-log.js';
 import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
 import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js';
 import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js';
-import { computeDistribution as distribute } from './domain/budget.js';
+import { computeDistribution as distribute, proposeGoalAllocation } from './domain/budget.js';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
-import { computeMarketProjection as marketProjection, getTotalSavedInHistory as savedInHistory } from './domain/insights.js';
+import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js';
 import { editColones, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js';
 import * as split from './views/split.js';
 import * as extras from './views/extras.js';
@@ -39,13 +39,12 @@ const fmtMoney = amount => money(amount, state.currency);
 const computeDistribution = () => distribute(state, activePayPeriod);
 const simulateDebtPayoffPlan = (extra, strategy) => simulateDebts(state, extra, strategy);
 const computeExtraPlan = dist => planExtra(state, dist);
-const computeMarketProjection = () => marketProjection(state);
 const getTotalSavedInHistory = () => savedInHistory(state);
 
 document.querySelector('.views-stage').innerHTML = [split, extras, goals, advice, history, settings]
   .map(view => view.markup).join('');
 
-const navIcons = { split: 'budget', extras: 'coins', goals: 'flag', history: 'clock', settings: 'settings' };
+const navIcons = { advice: 'savings', split: 'budget', extras: 'coins', goals: 'flag', history: 'clock', settings: 'settings' };
 document.querySelectorAll('.tab-btn').forEach(button => {
   button.insertAdjacentHTML('afterbegin', icon(navIcons[button.dataset.tab]));
 });
@@ -65,7 +64,7 @@ const renderGoalsView = goals.createView({
   computeDistribution, esc, fmtMoney, openGoalSheet, parseNum, saveState, showToast, state
 });
 const renderAdviceView = advice.createView({
-  computeDistribution, computeMarketProjection, fmtInput, fmtMoney, parseNum, saveState, showToast, state
+  computeDistribution, fmtMoney, parseNum, saveState, state
 });
 const renderHistoryView = history.createView({
   esc, fmtMoney, getTotalSavedInHistory, openConfirm, openExpenseFromHistory, saveState, showToast, state,
@@ -315,6 +314,7 @@ function syncItemSheet() {
   document.getElementById('sheetUnusedPanel').classList.toggle('hidden', m !== 'unused');
 
   const fIn = document.getElementById('sheetFixedInput');
+  if (document.activeElement !== fIn) fIn.setCustomValidity('');
   const amount = obj.data.paymentAmount ?? obj.data.fixedAmount;
   if (document.activeElement !== fIn) fIn.value = amount > 0 ? fmtInput(amount) : '';
   document.getElementById('sheetFixedCadence').value = obj.data.paymentCadence || 'monthly';
@@ -322,17 +322,24 @@ function syncItemSheet() {
   if (document.activeElement !== dueField) dueField.value = commitmentDate(obj.data, activePayPeriod.start);
   const reserve = monthlyShare(obj.data.fixedAmount, activePayPeriod, state.currency);
   const reminder = paymentReminder(obj.data, activePayPeriod);
+  const editBudget = computeDistribution();
+  const fixedLimit = Math.max(0, editBudget.baseSalary - editBudget.totalFixedRequired + (editBudget.amounts.savings || 0));
   document.getElementById('sheetFixedHint').textContent =
-    `Se apartarán ${fmtMoney(reserve)} de este cobro. ${reminder}`;
+    `Se apartarán ${fmtMoney(reserve)} de este cobro. ${reminder}${editingItemRef.id === 'savings' ? ` Tope del cobro: ${fmtMoney(fixedLimit)}.` : ''}`;
 
-  const dist = computeDistribution();
+  const dist = editBudget;
   const slider = document.getElementById('sheetWeightSlider');
   const percent = Math.round(dist.normalizedShare[editingItemRef.id] || 0);
   slider.value = percent;
-  slider.disabled = Boolean(obj.data.lockedPercent) ||
+  const editingSavings = editingItemRef.id === 'savings';
+  const otherLocks = dist.variableItems.filter(item => item.id !== editingItemRef.id)
+    .reduce((sum, item) => sum + (Number(item.lockedPercent) || 0), 0);
+  slider.min = editingSavings ? 1 : 0;
+  slider.max = editingSavings ? Math.max(0, 100 - otherLocks) : 100;
+  slider.disabled = editingSavings ? Number(slider.max) <= 0 : Boolean(obj.data.lockedPercent) ||
     dist.variableItems.filter(item => item.type !== 'goal' && !item.lockedPercent).length < 2;
   slider.setAttribute('aria-valuetext', `${percent}% del remanente`);
-  document.getElementById('sheetWeightBadge').textContent = `${percent}% del remanente${obj.data.lockedPercent ? ' · Fijado' : ''}`;
+  document.getElementById('sheetWeightBadge').textContent = `${percent}% del remanente${obj.data.lockedPercent ? ' · Fijado' : ''}${editingSavings ? ` · Tope ${slider.max}%` : ''}`;
   document.getElementById('sheetLivePreview').textContent = fmtMoney(dist.amounts[editingItemRef.id] || 0);
 }
 
@@ -456,6 +463,7 @@ function applyCurrencyChange(convertAmounts) {
       }
       d.balance = conv(d.balance);
     });
+    state.core.savings.emergencyBalance = conv(state.core.savings.emergencyBalance);
     state.goals.forEach(g => {
       g.target = conv(g.target);
       g.saved = conv(g.saved);
@@ -509,12 +517,13 @@ function switchTab(tabName, focusHeading = false) {
     split: 'Presupuesto',
     extras: 'Ingresos extra',
     goals: 'Metas',
-    advice: 'Resumen',
+    advice: 'Inversión',
     history: 'Historial',
     settings: 'Ajustes'
   };
   document.getElementById('headerTitle').textContent = titles[tabName] || 'MONI';
-  const navTab = tabName === 'advice' ? 'split' : tabName;
+  const navTab = tabName;
+  document.getElementById('openSettingsBtn').hidden = tabName === 'settings';
 
   document.querySelectorAll('.tab-btn').forEach(btn => {
     const isActive = btn.dataset.tab === navTab;
@@ -653,6 +662,7 @@ function initEvents() {
   document.querySelectorAll('[data-settings-section]').forEach(button => {
     button.addEventListener('click', () => setSettingsSection(button.dataset.settingsSection));
   });
+  document.getElementById('openSettingsBtn').addEventListener('click', () => switchTab('settings', true));
   document.getElementById('settingsBackBtn').addEventListener('click', () => setSettingsSection(''));
   document.getElementById('openNewGoalBtn').addEventListener('click', () => openGoalSheet(null));
 
@@ -723,11 +733,9 @@ function initEvents() {
     document.getElementById('editIncomeBtn')
   ];
   let incomeOpener = null;
-  let originalSalary = state.salary;
   incomeTriggers.forEach(button => {
     button.addEventListener('click', () => {
       incomeOpener = button;
-      if (!incomeEditor.open) originalSalary = state.salary;
       incomeEditor.open = true;
       salIn.focus();
       salIn.select();
@@ -749,11 +757,14 @@ function initEvents() {
     incomeTriggers.forEach(button => {
       button.setAttribute('aria-expanded', String(incomeEditor.open));
     });
-    if (incomeEditor.open && !incomeOpener) originalSalary = state.salary;
     if (!incomeEditor.open) incomeOpener = null;
   });
   const closeIncomeEditor = () => {
-    if (state.salary > 0 && (state.salary !== originalSalary || !state.history.some(entry => entry.periodKey === activePayPeriod.key))) saveBudgetRecord();
+    const amount = parseNum(salIn.value);
+    if (amount <= 0) { showToast('Ingresa el monto recibido'); return; }
+    const previous = state.salary;
+    state.salary = amount;
+    if (!saveBudgetRecord()) { state.salary = previous; return; }
     incomeEditor.open = false;
     (incomeOpener || document.getElementById('incomeEditorLabel')).focus();
   };
@@ -763,20 +774,11 @@ function initEvents() {
     event.preventDefault();
     closeIncomeEditor();
   });
-  salIn.addEventListener('input', e => {
-    const v = editMoney(e.target);
-    if (v === null) return;
-    setSalary(v);
-    saveState();
-    renderSplitView();
-  });
+  salIn.addEventListener('input', event => editMoney(event.target));
 
   document.getElementById('clearSalaryBtn').addEventListener('click', () => {
-    setSalary(0);
     salIn.value = '';
-    saveState();
-    renderSplitView();
-    showToast('Salario puesto en 0');
+    salIn.focus();
   });
 
   document.getElementById('disconnectExtraBtn').addEventListener('click', () => {
@@ -808,6 +810,65 @@ function initEvents() {
     document.getElementById('inlineCustomTitle').focus();
   });
 
+  document.getElementById('envelopesList').addEventListener('change', event => {
+    if (event.target.id !== 'emergencyBalance') return;
+    state.core.savings.emergencyBalance = parseNum(event.target.value);
+    saveState();
+    renderSplitView();
+  });
+
+  const surplusDialog = document.getElementById('surplusDialog');
+  const surplusTargets = document.getElementById('surplusTargets');
+  const surplusFields = () => Array.from(surplusTargets.querySelectorAll('input'));
+  const refreshRemaining = () => {
+    const remaining = computeDistribution().unassignedSurplus -
+      surplusFields().reduce((sum, field) => sum + parseNum(field.value), 0);
+    document.getElementById('surplusRemaining').textContent = remaining < 0
+      ? `Excede el sobrante por ${fmtMoney(-remaining)}` : `Quedaría sin asignar: ${fmtMoney(remaining)}`;
+  };
+  const suggest = () => {
+    const dist = computeDistribution();
+    const scale = state.currency === 'USD' ? 100 : 1;
+    const goals = dist.activeItems.filter(item => item.type === 'goal' && item.goalRemaining > 0);
+    const suggested = proposeGoalAllocation(goals, dist.amounts, dist.unassignedSurplus, scale);
+    surplusFields().forEach(field => { field.value = suggested[field.dataset.key] ? fmtInput(suggested[field.dataset.key]) : ''; });
+    refreshRemaining();
+  };
+  document.getElementById('unassignedCard').addEventListener('click', () => {
+    const dist = computeDistribution();
+    document.getElementById('surplusLimit').textContent = `Sobrante sin asignar: ${fmtMoney(dist.unassignedSurplus)}`;
+    const items = [...dist.activeItems.filter(item => item.type !== 'goal' || item.goalRemaining > 0)];
+    if (dist.activeDebts.length) items.push({ id: 'debts', name: 'Deudas' });
+    surplusTargets.innerHTML = items.map(item => `<label>${esc(item.name)}<input class="input-box" data-key="${esc(item.id)}" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}" placeholder="0"></label>`).join('');
+    suggest();
+    surplusDialog.showModal();
+  });
+  document.getElementById('suggestSurplus').addEventListener('click', suggest);
+  document.getElementById('closeSurplus').addEventListener('click', () => surplusDialog.close());
+  document.getElementById('leaveSurplus').addEventListener('click', () => surplusDialog.close());
+  surplusTargets.addEventListener('input', event => { editMoney(event.target); refreshRemaining(); });
+  document.getElementById('surplusForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const dist = computeDistribution();
+    const scale = state.currency === 'USD' ? 100 : 1;
+    const rows = surplusFields().map(field => ({ key: field.dataset.key, amount: parseNum(field.value) })).filter(row => row.amount > 0);
+    const goalExceeded = rows.some(row => {
+      const goal = dist.activeItems.find(item => item.id === row.key && item.type === 'goal');
+      return goal && Math.round(row.amount * scale) > Math.round(Math.max(0, goal.goalRemaining - (dist.amounts[row.key] || 0)) * scale);
+    });
+    if (goalExceeded) { showToast('Una asignación supera lo que le falta a la meta'); return; }
+    const total = rows.reduce((sum, row) => sum + Math.round(row.amount * scale), 0);
+    if (!total || total > Math.round(dist.unassignedSurplus * scale)) {
+      showToast('Ingresa montos que no superen el sobrante'); return;
+    }
+    state.history.unshift({ kind: 'surplusAllocation', allocationPeriodKey: dist.period.key,
+      income: 0, allocations: rows });
+    if (!saveState()) { state.history.shift(); return; }
+    surplusDialog.close();
+    renderSplitView();
+    showToast('Sobrante asignado en este período');
+  });
+
   // Guardar en Historial
   document.getElementById('saveHistoryBtn').addEventListener('click', saveBudgetRecord);
 
@@ -837,9 +898,10 @@ function initEvents() {
     const oldHistory = [...state.history];
     if (previous < 0) state.history.unshift(record);
     else state.history[previous] = record;
-    if (!saveState()) { state.history = oldHistory; return; }
+    if (!saveState()) { state.history = oldHistory; return false; }
     renderSplitView();
     showToast(previous < 0 ? 'Período guardado en Historial' : 'Período actualizado en Historial');
+    return true;
   }
 
   // EXTRAS
@@ -1009,6 +1071,30 @@ function initEvents() {
       if (!editingItemRef) return;
       const obj = getItemObj(editingItemRef.type, editingItemRef.id);
       if (!obj) return;
+      if (editingItemRef.id === 'savings') {
+        const mode = b.dataset.mode;
+        if (mode === obj.data.mode) return;
+        const apply = () => {
+          if (mode === 'unused') {
+            const dist = computeDistribution();
+            obj.data.previousSavingsMode = obj.data.mode;
+            state.history = state.history.filter(entry => entry.kind !== 'savingsHold' || entry.allocationPeriodKey !== dist.period.key);
+            state.history.unshift({ kind: 'savingsHold', allocationPeriodKey: dist.period.key,
+              income: Math.max(0, (dist.amounts.savings || 0) - (dist.paidByEnvelope.savings || 0)) });
+          }
+          obj.data.mode = mode;
+          saveState();
+          syncItemSheet();
+          renderActiveTab();
+        };
+        if (obj.data.mode === 'unused') {
+          const preview = { ...state, core: { ...state.core, savings: { ...obj.data, mode } } };
+          const proposed = distribute(preview, activePayPeriod).amounts.savings || 0;
+          const previousMode = obj.data.previousSavingsMode === 'fixed' ? 'Monto fijo' : 'Porcentaje';
+          openConfirm('¿Activar Ahorro e inversión?', `Última modalidad: ${previousMode}. Con la modalidad elegida, se asignarían ${fmtMoney(proposed)} en este cobro.`, 'Activar ahorro', apply);
+        } else apply();
+        return;
+      }
       obj.data.mode = b.dataset.mode;
       if (obj.data.mode !== 'variable') obj.data.lockedPercent = null;
       saveState();
@@ -1021,7 +1107,20 @@ function initEvents() {
     const obj = getItemObj(editingItemRef.type, editingItemRef.id);
     if (!obj) return;
     if (document.getElementById('sheetFixedDueDay').validity?.valid === false) return;
-    Object.assign(obj.data, readPayment('sheetFixedInput', 'sheetFixed'));
+    const payment = readPayment('sheetFixedInput', 'sheetFixed');
+    const field = document.getElementById('sheetFixedInput');
+    if (editingItemRef.id === 'savings') {
+      const before = computeDistribution();
+      const otherFixed = before.totalFixedRequired - monthlyShare(obj.data.fixedAmount, activePayPeriod, state.currency);
+      const limit = Math.max(0, before.baseSalary - otherFixed);
+      if (monthlyShare(payment.fixedAmount, activePayPeriod, state.currency) > limit) {
+        field.setCustomValidity(`El tope en este cobro es ${fmtMoney(limit)}`);
+        field.reportValidity();
+        return;
+      }
+      field.setCustomValidity('');
+    }
+    Object.assign(obj.data, payment);
     saveState();
     syncItemSheet();
     renderActiveTab();
@@ -1033,6 +1132,14 @@ function initEvents() {
     if (!editingItemRef) return;
     const obj = getItemObj(editingItemRef.type, editingItemRef.id);
     if (!obj) return;
+    if (editingItemRef.id === 'savings') {
+      obj.data.lockedPercent = Number(e.target.value);
+      obj.data.weight = Math.max(1, obj.data.lockedPercent);
+      saveState();
+      syncItemSheet();
+      renderActiveTab();
+      return;
+    }
     if (obj.data.lockedPercent) return;
     const dist = computeDistribution();
     const locked = dist.variableItems.filter(item => item.lockedPercent);
