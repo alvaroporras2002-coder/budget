@@ -1,5 +1,10 @@
 export function getTotalSavedInHistory(state) {
-  return state.history.reduce((sum, item) =>
-    sum + (item.kind === 'goal' || (item.kind === 'envelopePayment' &&
-      (item.envelopeId === 'savings' || item.envelopeId?.startsWith('goal:'))) ? item.income || 0 : 0), 0);
+  return state.history.reduce((sum, item) => {
+    if (item.kind === 'goal') return sum + (item.income || 0);
+    if (item.kind !== 'envelopePayment') return sum;
+    if (item.envelopeId?.startsWith('goal:')) return sum + (item.income || 0);
+    if (item.envelopeId !== 'savings') return sum;
+    const redirectedToSpending = item.creditedGoalId ? 0 : item.savingsRemainder || 0;
+    return sum + (item.income || 0) - redirectedToSpending;
+  }, 0);
 }

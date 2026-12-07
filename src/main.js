@@ -10,16 +10,16 @@ import { themes } from './components/appearance.js';
 import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
 import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js?v=moni-design';
 import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=productos-ahorro';
-import { computeDistribution as distribute, proposeGoalAllocation } from './domain/budget.js?v=productos-ahorro';
+import { computeDistribution as distribute, proposeGoalAllocation, savingsRemainderTargets } from './domain/budget.js?v=reparto-manual';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
-import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js';
+import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js?v=reparto-manual';
 import { editAmount, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js?v=fondo-emergencia';
-import * as split from './views/split.js?v=productos-ahorro';
+import * as split from './views/split.js?v=reparto-manual';
 import * as extras from './views/extras.js?v=fondo-emergencia';
 import * as goals from './views/goals.js?v=productos-ahorro';
 import * as advice from './views/advice.js?v=fondo-emergencia';
-import * as history from './views/history.js?v=productos-ahorro';
+import * as history from './views/history.js?v=reparto-manual';
 import * as settings from './views/settings.js?v=moni-design';
 
 const state = createFreshZeroState();
@@ -504,6 +504,11 @@ function applyCurrencyChange(convertAmounts) {
       if (h.savingsAmount) h.savingsAmount = conv(h.savingsAmount);
       if (h.emergencyCredit) h.emergencyCredit = conv(h.emergencyCredit);
       if (h.riskCredit) h.riskCredit = conv(h.riskCredit);
+      if (h.savingsRemainder != null) {
+        h.savingsRemainder = conv(h.savingsRemainder);
+        h.income = (h.emergencyCredit || 0) + (h.riskCredit || 0) + h.savingsRemainder;
+      }
+      if (h.creditedGoalAmount != null) h.creditedGoalAmount = h.savingsRemainder ?? conv(h.creditedGoalAmount);
       if (h.amounts) Object.keys(h.amounts).forEach(k => { h.amounts[k] = conv(h.amounts[k]); });
       if (Array.isArray(h.allocations)) h.allocations.forEach(a => { a.amount = conv(a.amount); });
       if (Array.isArray(h.buckets) && h.buckets !== h.allocations) h.buckets.forEach(b => { b.amount = conv(b.amount); });
@@ -635,7 +640,7 @@ function changeEnvelopePayments(history, checks, goalChanges) {
 function reversedGoalCredits(entries) {
   const changes = Object.create(null);
   for (const entry of entries) {
-    if (entry.creditedGoalId) changes[entry.creditedGoalId] = (changes[entry.creditedGoalId] || 0) - entry.income;
+    if (entry.creditedGoalId) changes[entry.creditedGoalId] = (changes[entry.creditedGoalId] || 0) - (entry.creditedGoalAmount ?? entry.income);
   }
   return changes;
 }
@@ -871,7 +876,57 @@ function initEvents() {
     document.getElementById('settingsAddEnvelopeBtn').click();
   });
 
-  document.getElementById('envelopesList').addEventListener('change', event => {
+  const envelopesList = document.getElementById('envelopesList');
+  const updateManualSavings = form => {
+    const fields = form.elements;
+    const emergency = editMoney(fields.emergency);
+    const risk = editMoney(fields.risk);
+    const scale = state.currency === 'USD' ? 100 : 1;
+    const dist = computeDistribution();
+    const units = Math.round(dist.savingsManualLimit * scale);
+    const leftover = units - Math.round((emergency + risk) * scale);
+    const destination = savingsRemainderTargets(state, dist).find(item => item.id === fields.destination.value);
+    form.querySelector('output').textContent = leftover < 0
+      ? `Superas el disponible por ${fmtMoney(-leftover / scale)}`
+      : `Sobrante: ${fmtMoney(leftover / scale)}`;
+    fields.destination.required = leftover > 0;
+    fields.saveManual.disabled = emergency === null || risk === null || units <= 0 || leftover < 0 || (leftover > 0 && !destination);
+    return { dist, emergency, risk, remainder: leftover / scale, destination };
+  };
+  envelopesList.addEventListener('input', event => {
+    if (event.target.form?.id === 'manualSavingsForm') updateManualSavings(event.target.form);
+  });
+  envelopesList.addEventListener('submit', event => {
+    const form = event.target;
+    if (form.id !== 'manualSavingsForm') return;
+    event.preventDefault();
+    const { dist, emergency, risk, remainder, destination } = updateManualSavings(form);
+    if (form.elements.saveManual.disabled) return;
+    const old = dist.savingsPayment;
+    const changes = reversedGoalCredits(old ? [old] : []);
+    const creditedGoalId = remainder > 0 ? destination.goalId : undefined;
+    if (creditedGoalId) changes[creditedGoalId] = (changes[creditedGoalId] || 0) + remainder;
+    const record = {
+      id: old?.id ?? 'envelope_' + (globalThis.crypto?.randomUUID?.() || Date.now()),
+      kind: 'envelopePayment', envelopeId: 'savings', concept: 'Ahorro e inversión',
+      date: old?.date ?? new Date().toISOString(), budgetDate: old?.budgetDate ?? movementDate(dist.period),
+      paymentPeriodKey: old?.paymentPeriodKey ?? dist.period.key,
+      income: dist.savingsManualLimit, emergencyCredit: emergency, riskCredit: risk,
+      savingsRemainder: remainder,
+      ...(remainder > 0 && { savingsDestination: destination.id, savingsDestinationName: destination.name }),
+      ...(creditedGoalId && { creditedGoalId, creditedGoalAmount: remainder })
+    };
+    const history = old ? state.history.map(entry => entry === old ? record : entry) : [record, ...state.history];
+    if (!changeEnvelopePayments(history, { ...state.checkedKeys, savings: true }, changes)) return;
+    renderSplitView();
+    showToast('Reparto del ahorro guardado');
+  });
+
+  envelopesList.addEventListener('change', event => {
+    if (event.target.form?.id === 'manualSavingsForm') {
+      updateManualSavings(event.target.form);
+      return;
+    }
     const { id, value } = event.target;
     const field = id === 'savingsStrategy' ? 'savingsStrategy' : null;
     if (!field) {

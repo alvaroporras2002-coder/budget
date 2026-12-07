@@ -107,6 +107,7 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
           ${spending !== null ? `<p class="txt-sec">${formatDate(entry.periodStart)} – ${formatDate(entry.periodEnd)}</p>` : ''}
           ${rows.map(row => `<div class="history-detail-row"><span>${esc(row.name?.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, ''))}</span><strong>${fmtMoney(row.amount)}</strong></div>`).join('')}
           ${entry.emergencyCredit > 0 ? `<p>Fondo de emergencia <strong>${fmtMoney(entry.emergencyCredit)}</strong></p>` : ''}
+          ${entry.savingsRemainder > 0 ? `<p>Sobrante a ${esc(entry.savingsDestinationName)} <strong>${fmtMoney(entry.savingsRemainder)}</strong></p>` : ''}
           ${entry.riskCredit > 0 ? `<p>Inversión de riesgo <strong>${fmtMoney(entry.riskCredit)}</strong></p>` : ''}
           ${isPayment ? '<p>Sobre marcado como listo</p>' : entry.allocations ? '<p>Aplicado al presupuesto del período</p>' : entry.connected ? '<p>Reparto propuesto como referencia</p>' : `<p>Ahorro o meta <strong>${fmtMoney(saved || 0)}</strong></p>`}
           ${spending !== null ? `<p>Gastos registrados <strong>${fmtMoney(spending)}</strong></p>` : ''}
