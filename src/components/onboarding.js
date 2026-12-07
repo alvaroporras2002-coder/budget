@@ -7,13 +7,13 @@ import { convertReportedIncome, syncIncome } from '../state/pay-periods.js?v=mon
 import { CORE_CATEGORIES } from '../state/defaults.js';
 
 const guide = [
-  { title: 'Conoce a Bugy', icon: 'savings', copy: 'La misión de MONI es ayudarte a organizar cada cobro: separar lo que debes pagar, repartir lo que queda y ahorrar para lo que te importa.', rows: [] },
-  { title: 'Tu presupuesto por cobro', icon: 'budget', copy: 'Primero apartas los fijos. Los sobres automáticos reparten lo que queda. Cambia la frecuencia para ver el ingreso previsto equivalente.', rows: [['Ingreso quincenal', '₡240.000'], ['Fijos por cobro', '₡90.000'], ['Para tus sobres', '₡150.000'], ['Ingreso mensual previsto', '₡480.000']] },
-  { title: 'Reparte un ingreso extra', icon: 'coins', copy: 'Al guardar un extra, el reparto elegido pasa a Presupuesto. Con Manual decides cuánto recibe cada sobre.', rows: [['Bono recibido', '₡30.000'], ['Carro', '+₡20.000'], ['Salidas', '+₡10.000']] },
-  { title: 'Ahorra para una meta', icon: 'flag', copy: 'Cada meta pendiente tiene su propio sobre. Cuando hay otros sobres automáticos, las metas comparten hasta el 15 % del remanente después de los fijos. La proyección usa tu aporte regular.', rows: [['Carro · saldo pendiente', '₡540.000'], ['Aporte mensual estimado', '₡45.000'], ['Proyección', '12 meses']] },
-  { title: 'Encuentra tus pagos', icon: 'clock', copy: 'Marca un sobre cuando esté listo. La app celebra y sigues en Presupuesto. Puedes consultar el registro en Historial → Pagos.', rows: [['Sobre Vivienda', 'Marcar como listo'], ['Presupuesto', 'Sobre listo ✓'], ['Historial → Pagos', 'Pago · Vivienda']] },
-  { title: 'Configura tu fondo de emergencia', icon: 'savings', copy: 'En la configuración inicial, indica cuánto tenías reservado y elige una estrategia. La meta usa tres meses de gastos básicos como referencia. Cuando apartes el dinero, marca Ahorro e inversión como listo. MONI suma la parte de emergencias en Metas. Si te equivocaste, desmarca el sobre para retirar ese aporte.', rows: [['Ahorro de este cobro', '₡10,000'], ['Estrategia 80 / 20', '₡8,000 al fondo'], ['Después de marcar como listo', 'Ver avance en Metas']] },
-  { title: 'Ajusta tus sobres automáticos', icon: 'layers', copy: 'En Presupuesto, abre un sobre automático para ajustar su porcentaje. Primero se cubren los pagos fijos y los porcentajes fijados. Las metas con porcentaje personalizado toman su parte del remanente libre y los demás sobres automáticos comparten lo que queda. Borra el porcentaje de una meta para volver al cálculo sugerido según su plazo.', rows: [['Remanente libre', '₡20,000'], ['Meta al 25 % del libre', '₡5,000'], ['Otros sobres automáticos', '₡15,000']] },
+  { title: 'Bienvenido a MONI', copy: 'Organiza cada cobro en tres pasos: aparta tus pagos, reparte lo disponible y ahorra para tus metas.', rows: [] },
+  { title: 'Tu presupuesto por cobro', icon: 'budget', copy: 'Reporta tu cobro en Presupuesto. MONI separa los pagos fijos y reparte el resto entre tus sobres automáticos. Usa 1M, 1S o 1Q para consultar otra frecuencia.', rows: [['Ingreso quincenal', '₡240.000'], ['Fijos por cobro', '₡90.000'], ['Para tus sobres', '₡150.000'], ['Ingreso mensual previsto', '₡480.000']] },
+  { title: 'Reparte un ingreso extra', icon: 'coins', copy: 'En Extras, ingresa el monto y revisa el reparto. Elige Manual para decidir cuánto recibe cada sobre. Al guardar, el dinero se refleja en Presupuesto.', rows: [['Bono recibido', '₡30.000'], ['Carro', '+₡20.000'], ['Salidas', '+₡10.000']] },
+  { title: 'Ahorra para una meta', icon: 'flag', copy: 'Crea una meta con un monto y un plazo. MONI estima cuánto tardarás según el aporte. Si hay otros sobres automáticos, el reparto sugerido reserva hasta el 15 % del remanente para las metas.', rows: [['Carro · saldo pendiente', '₡540.000'], ['Aporte mensual estimado', '₡45.000'], ['Proyección', '12 meses']] },
+  { title: 'Encuentra tus pagos', icon: 'clock', copy: 'Cuando hagas un pago o apartes el dinero, marca el sobre como listo. Busca el movimiento en Historial → Pagos. Desmárcalo si necesitas corregirlo.', rows: [['Sobre Vivienda', 'Marcar como listo'], ['Presupuesto', 'Sobre listo ✓'], ['Historial → Pagos', 'Pago · Vivienda']] },
+  { title: 'Configura tu fondo de emergencia', icon: 'savings', copy: 'Indica cuánto ya tienes reservado. MONI sugiere una meta de tres meses de gastos básicos y puedes editarla desde Metas. Cuando confirmes Ahorro e inversión, cada aporte se suma a su destino.', rows: [['Ahorro de este cobro', '₡10,000'], ['Estrategia 80 / 20', '₡8,000 al fondo'], ['Después de marcar como listo', 'Ver avance en Metas']] },
+  { title: 'Ajusta tus sobres automáticos', icon: 'layers', copy: 'Abre un sobre en Presupuesto para ajustar su porcentaje. Después de los pagos fijos y los porcentajes fijados, las metas personalizadas reciben su parte. Los demás sobres automáticos comparten el resto. Borra el porcentaje de una meta para volver a la sugerencia.', rows: [['Remanente libre', '₡20,000'], ['Meta al 25 % del libre', '₡5,000'], ['Otros sobres automáticos', '₡15,000']] },
   { title: 'Personaliza tu app', icon: 'settings', copy: 'En Ajustes puedes cambiar cuándo cobras, editar categorías y deudas, elegir un tema o descargar un respaldo.', rows: [['Calendario de cobros', 'Frecuencia y fechas'], ['Apariencia', 'Claro u oscuro'], ['Datos', 'Descargar respaldo']] }
 ];
 
@@ -84,7 +84,6 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
   }
 
   function close() {
-    content.querySelector('video')?.pause?.();
     modal.classList.remove('open');
     setBodyLocked(false);
     if (shell && !shell.contains(modal)) shell.inert = false;
@@ -276,9 +275,9 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
 
   function render(fieldName) {
     const previousScroll = content.scrollTop;
-    content.querySelector('video')?.pause?.();
     const inGuide = stage === 'guide';
-    modal.classList.toggle('design-setup-mode', !inGuide);
+    modal.classList.add('design-setup-mode');
+    modal.classList.toggle('design-guide-mode', inGuide);
     const setupSteps = 5;
     const totalSteps = setupSteps + (startedWithGuide ? guide.length : 0);
     const position = step + 1 + (!inGuide && startedWithGuide ? guide.length : 0);
@@ -290,53 +289,33 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     const deferGoal = !inGuide && step === 4 && !creatingGoal;
     next.classList.toggle('btn-primary', !deferGoal);
     next.classList.toggle('btn-secondary', deferGoal);
-    next.textContent = inGuide ? 'Siguiente' : step === 2 && debtEditor ? 'Guardar deuda'
+    next.textContent = inGuide ? (step === guide.length - 1 ? 'Ir a la configuración' : 'Siguiente') : step === 2 && debtEditor ? 'Guardar deuda'
       : step === 2 && !draft.debts.length ? 'Continuar sin deudas'
       : step === 4 ? (creatingGoal ? 'Guardar meta y empezar' : 'Ahora no') : 'Continuar';
-    const scene = guide[inGuide ? step : step + 1];
-    const isBugy = inGuide && step === 0;
-    const [title, copy, body] = isBugy ? [
-      scene.title, '', `<video class="ob-bugy-video" autoplay loop playsinline preload="auto"
-        disablepictureinpicture disableremoteplayback aria-label="Bugy, la mascota de MONI">
-        <source src="./assets/bugy-intro.mp4?v=7" type="video/mp4" />
-      </video><button type="button" class="btn-secondary ob-bugy-sound" hidden>Activar sonido</button><p class="ob-bugy-mission txt-sec">${scene.copy}</p>`
-    ] : inGuide ? [
-      scene.title, scene.copy, `
-      <div class="ob-scene" aria-hidden="true">
-        ${sceneIcons[step].map((name, index) =>
-          `<span class="ob-scene-node" style="--step:${index}">${icon(name)}</span>`).join('')}
-      </div>
-      <ul class="ob-demo ob-demo-animated" ${step === 3 ? 'aria-live="polite"' : ''}>${scene.rows.map(([label, value], idx) =>
-        `<li style="--step:${idx}"><span>${label}</span><strong>${value}</strong></li>`).join('')}</ul>`
-    ] : setupPage();
+    const scene = guide[step];
+    const [title, copy, body] = !inGuide ? setupPage() : [
+      scene.title, scene.copy, step === 0 ? `
+        <div class="ob-welcome" aria-hidden="true">
+          <div class="ob-welcome-wallet">${icon('wallet')}</div>
+          ${[['calendar', 'Pagos'], ['layers', 'Sobres'], ['target', 'Metas']].map(([symbol, label], index) =>
+            `<div class="ob-welcome-tile" style="--step:${index}">${icon(symbol)}<strong>${label}</strong></div>`).join('')}
+        </div>` : `
+        <div class="ob-guide-example">
+          <div class="ob-scene" aria-hidden="true">
+            ${sceneIcons[step].map((name, index) =>
+              `<span class="ob-scene-node" style="--step:${index}">${icon(name)}</span>`).join('')}
+          </div>
+          <ul class="ob-demo ob-demo-animated" ${step === 3 ? 'aria-live="polite"' : ''}>${scene.rows.map(([label, value], idx) =>
+            `<li style="--step:${idx}"><span>${label}</span><strong>${value}</strong></li>`).join('')}</ul>
+        </div>`
+    ];
     content.innerHTML = `
       <div class="ob-intro">
-        ${isBugy || !inGuide ? '' : icon(scene.icon)}
         <h2 tabindex="-1">${title}</h2>
         ${copy ? `<p class="txt-sec">${copy}</p>` : ''}
       </div>
       ${inGuide ? body : `<form id="obSetupForm" class="ob-fields">${body}<p id="obError" class="txt-red" role="alert" hidden></p></form>`}`;
     renderDebtReserve();
-    const video = content.querySelector('video');
-    if (video) {
-      const sound = content.querySelector('.ob-bugy-sound');
-      sound.addEventListener('click', async () => {
-        video.muted = false;
-        try {
-          await video.play();
-          sound.hidden = true;
-        } catch {
-          video.muted = true;
-          video.play?.()?.catch(() => {});
-        }
-      });
-      video.play?.()?.catch(() => {
-        if (!video.isConnected) return;
-        video.muted = true;
-        sound.hidden = false;
-        video.play?.()?.catch(() => {});
-      });
-    }
     if (inGuide && step === 3) {
       content.insertAdjacentHTML('beforeend', '<button type="button" class="btn-secondary" data-try-goal aria-pressed="false">Probar con otro aporte</button>');
     }

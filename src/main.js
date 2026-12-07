@@ -1,7 +1,7 @@
 import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
-import { createOnboarding } from './components/onboarding.js?v=productos-ahorro';
+import { createOnboarding } from './components/onboarding.js?v=guia-completa';
 import { formatDate, getPayPeriod, monthlyShare } from './domain/calendar.js';
 import { activatePeriod, convertReportedIncome, rememberPeriod, reportedIncomeForPeriod, syncIncome } from './state/pay-periods.js?v=moni-design';
 import { createCalendarControls } from './components/pay-calendar.js?v=moni-design';
@@ -17,7 +17,7 @@ import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js';
 import { editAmount, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js?v=fondo-emergencia';
 import * as split from './views/split.js?v=productos-ahorro';
 import * as extras from './views/extras.js?v=fondo-emergencia';
-import * as goals from './views/goals.js?v=productos-ahorro';
+import * as goals from './views/goals.js?v=guia-completa';
 import * as advice from './views/advice.js?v=fondo-emergencia';
 import * as history from './views/history.js?v=productos-ahorro';
 import * as settings from './views/settings.js?v=moni-design';
