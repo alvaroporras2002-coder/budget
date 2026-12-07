@@ -325,12 +325,19 @@ export function computeDistribution(state, period) {
 
   const isEnvelopeDone = key => amounts[key] > 0
     ? (paidByEnvelope[key] || 0) >= amounts[key] : Boolean(state.checkedKeys[key] || paidByEnvelope[key]);
-  const emergencyTarget = monthlyBasics * 3;
   const savingsConfig = state.core.savings;
+  const emergencyTarget = savingsConfig.emergencyTarget || monthlyBasics * 3;
+  const riskTarget = savingsConfig.riskTarget || 0;
   const transfersFromSavings = goalTransfersForPeriod(state.history, period).savings || 0;
-  const emergencyBalance = Math.round(((savingsConfig.emergencyBalance || 0) + state.history
-    .reduce((sum, entry) => sum + (entry.kind === 'envelopePayment' && entry.envelopeId === 'savings'
-      && Number.isFinite(entry.emergencyCredit) ? Math.max(0, entry.emergencyCredit) : 0), 0)) * scale) / scale;
+  let emergencyBalance = savingsConfig.emergencyBalance || 0;
+  let riskBalance = savingsConfig.riskBalance || 0;
+  for (const entry of state.history) {
+    if (entry.kind !== 'envelopePayment' || entry.envelopeId !== 'savings') continue;
+    if (Number.isFinite(entry.emergencyCredit)) emergencyBalance += Math.max(0, entry.emergencyCredit);
+    if (Number.isFinite(entry.riskCredit)) riskBalance += Math.max(0, entry.riskCredit);
+  }
+  emergencyBalance = Math.round(emergencyBalance * scale) / scale;
+  riskBalance = Math.round(riskBalance * scale) / scale;
   const currentSavings = Math.max(0, Math.round(((amounts.savings || 0) - (paidByEnvelope.savings || 0) - transfersFromSavings) * scale));
   const emergencyGap = emergencyTarget > 0
     ? Math.max(0, Math.round((emergencyTarget - emergencyBalance) * scale))
@@ -340,7 +347,7 @@ export function computeDistribution(state, period) {
   const emergencySuggestion = emergencyUnits / scale;
   const riskSuggestion = (currentSavings - emergencyUnits) / scale;
   return {
-    emergencyTarget, emergencyBalance, remainingFreePercent, emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
+    emergencyTarget, emergencyBalance, riskTarget, riskBalance, remainingFreePercent, emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
     activeDebts, totalDebtsPeriod, totalDebtsMonthly, totalDebtBalance, totalDebtInterestMonth,
     allItems, activeItems: allItems.filter(it => it.mode !== 'unused'),
     fixedItems, variableItems, unusedItems,

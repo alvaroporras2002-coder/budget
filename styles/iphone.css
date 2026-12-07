@@ -180,7 +180,11 @@ body:has(.app-shell:not([hidden]))::before { opacity: .16; }
 .design-envelope-movements li { display: flex; justify-content: space-between; gap: .6rem; padding: .45rem 0; border-bottom: 1px solid var(--separator); }
 #unassignedCard { background: var(--fill-med); border-color: var(--glass-border) !important; }
 #unassignedCard :is(p, strong) { color: var(--text-primary); }
-#view-extras .extra-entry { padding: 1rem; background: var(--balance-bg); color: white; }
+#view-extras { gap: 1.15rem; }
+#view-extras .extra-entry { display: grid; gap: 1rem; padding: 1.2rem; background: var(--balance-bg); color: white; }
+#view-extras .extra-concept { gap: .55rem; }
+#view-extras #extraConceptChips { gap: .55rem; }
+#view-extras .extra-plan:not([hidden]) { display: grid; gap: .8rem; }
 #view-extras .extra-entry :is(h2, .extra-concept, .extra-amount input, #extraCurrencyPrefix) { color: white; }
 #view-extras .extra-entry .input-box { color: var(--text-primary); }
 #view-extras .extra-entry .chip-btn { background: var(--glass-bg-strong); color: var(--text-primary); min-height: 44px; padding-inline: .65rem; }

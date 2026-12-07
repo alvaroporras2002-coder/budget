@@ -1,4 +1,5 @@
-import { goalTransfersForPeriod } from '../domain/budget.js?v=fondo-emergencia';
+import { annualSavingsProjection, normalizeSavingsProduct, savingsProducts } from '../domain/savings.js';
+import { goalTransfersForPeriod } from '../domain/budget.js?v=productos-ahorro';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { movementDate } from '../domain/movements.js';
 import { editAmount } from '../domain/format.js?v=fondo-emergencia';
@@ -22,15 +23,70 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
       })).filter(item => item.available > 0);
   }
 
+  function savingsCard(kind, balance, target) {
+    const config = state.core.savings;
+    const isEmergency = kind === 'emergency';
+    const title = isEmergency ? 'Fondo de emergencia' : 'Inversión de riesgo';
+    const product = normalizeSavingsProduct(config[kind + 'Product'], kind);
+    const projection = annualSavingsProjection(balance, product);
+    const customTarget = config[kind + 'Target'];
+    const pct = target > 0 ? Math.min(100, 100 * balance / target) : 0;
+
+    return `
+      <article class="glass-card goal-card" data-savings-card="${kind}">
+        <div class="goal-heading">
+          <span class="goal-icon">${icon(isEmergency ? 'savings' : 'target')}</span>
+          <div><h2>${title}</h2><p><strong>${fmtMoney(balance)}</strong> acumulados</p></div>
+        </div>
+        ${target > 0 ? `<progress class="money-progress" max="100" value="${pct}" aria-label="Avance de ${title}"></progress>
+          <p class="txt-sec">${customTarget ? 'Objetivo' : 'Objetivo sugerido'}: ${fmtMoney(target)}${customTarget ? '' : ' · 3 meses de gastos básicos'}</p>`
+          : isEmergency ? '<p class="txt-sec">Define tu objetivo o agrega gastos básicos para ver una sugerencia.</p>' : ''}
+        <p class="txt-sec">Dónde lo tienes: <strong>${savingsProducts[kind][product.type] || 'Sin indicar'}</strong></p>
+        ${projection ? `<div class="savings-allocation">
+          <div><span>Rendimiento estimado en 1 año</span><strong>${fmtMoney(projection.earnings)}</strong></div>
+          <div><span>Saldo estimado en 1 año</span><strong>${fmtMoney(projection.total)}</strong></div>
+        </div><p class="txt-sec">Estimación al ${product.annualRate.toLocaleString('es-CR')} % anual sobre el saldo actual, sin nuevos aportes. Tasas variables, impuestos y comisiones pueden cambiar el resultado.</p>`
+          : product.type && product.type !== 'cash' ? '<p class="txt-sec">Indica una tasa anual para calcular el rendimiento estimado.</p>' : ''}
+        <details class="secondary-details">
+          <summary>${isEmergency ? 'Editar fondo de emergencia' : 'Editar inversión de riesgo'}</summary>
+          <form class="goal-contribution-controls" data-savings-form="${kind}">
+            <label>Objetivo (opcional)
+              <input class="input-box" name="target" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}"
+                value="${fmtInput(customTarget)}" placeholder="${isEmergency ? 'Usar objetivo sugerido' : 'Sin objetivo'}" />
+            </label>
+            <label>Saldo inicial
+              <input class="input-box" name="initialBalance" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}"
+                value="${fmtInput(config[kind + 'Balance'] || 0)}" required />
+            </label>
+            <p class="txt-sec">Ingresa el saldo que tenías antes de tus aportes en MONI. Los aportes de Ahorro e inversión se suman al confirmar el sobre.</p>
+            <label>Dónde lo tienes
+              <select class="input-box" name="product">
+                <option value="">Sin indicar</option>
+                ${Object.entries(savingsProducts[kind]).map(([id, label]) =>
+                  `<option value="${id}" ${id === product.type ? 'selected' : ''}>${label}</option>`).join('')}
+              </select>
+            </label>
+            <label ${!product.type || product.type === 'cash' ? 'hidden' : ''}>Tasa anual efectiva (%) · opcional
+              <input class="input-box" name="annualRate" type="number" inputmode="decimal" step="any" min="-100" max="1000"
+                value="${product.annualRate ?? ''}" ${!product.type || product.type === 'cash' ? 'disabled' : ''} />
+            </label>
+            <button class="btn-secondary" type="submit">Guardar cambios</button>
+          </form>
+        </details>
+      </article>
+    `;
+  }
+
   function renderGoalsView() {
     document.getElementById('openNewGoalBtn').hidden = state.activeTab !== 'goals' || !state.goals.length;
     const dist = computeDistribution();
     const sources = fundingSources(dist);
     const distributionGoals = new Map(dist.activeItems.filter(item => item.type === 'goal').map(item => [item.goalId, item]));
-    const totalTarget = state.goals.reduce((s, g) => s + g.target, dist.emergencyTarget);
-    const totalSaved = state.goals.reduce((s, g) => s + g.saved, dist.emergencyBalance);
-    const emergencyProgress = dist.emergencyTarget > 0 ? Math.min(100, 100 * dist.emergencyBalance / dist.emergencyTarget) : 0;
-    const overallPct = totalTarget > 0 ? Math.min(100, Math.round((totalSaved / totalTarget) * 100)) : 0;
+    const totalTarget = state.goals.reduce((s, g) => s + g.target, dist.emergencyTarget + dist.riskTarget);
+    const totalSaved = state.goals.reduce((s, g) => s + g.saved, dist.emergencyBalance + dist.riskBalance);
+    const progressSaved = state.goals.reduce((s, g) => s + Math.min(g.saved, g.target),
+      Math.min(dist.emergencyBalance, dist.emergencyTarget) + Math.min(dist.riskBalance, dist.riskTarget));
+    const overallPct = totalTarget > 0 ? Math.min(100, Math.round((progressSaved / totalTarget) * 100)) : 0;
 
     const cardsHtml = state.goals.map(g => {
       const pct = g.target > 0 ? Math.min(100, Math.round((g.saved / g.target) * 100)) : 0;
@@ -79,31 +135,12 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
     }).join('');
 
     document.getElementById('goalsContainer').innerHTML = `
-      ${state.goals.length ? `<section class="balance-hero goals-hero">
+      ${totalSaved || state.goals.length ? `<section class="balance-hero goals-hero">
         <strong>${fmtMoney(totalSaved)}</strong>
-        <p>ahorrados</p>
+        <p>en ahorro, inversión y metas</p>
       </section>` : ''}
-      <article class="glass-card goal-card">
-        <div class="goal-heading">
-          <span class="goal-icon">${icon('savings')}</span>
-          <div><h2>Fondo de emergencia</h2><p><strong>${fmtMoney(dist.emergencyBalance)}</strong> acumulados</p></div>
-        </div>
-        ${dist.emergencyTarget > 0 ? `<progress class="money-progress" max="100" value="${emergencyProgress}" aria-label="Avance del fondo de emergencia"></progress>
-          <p class="txt-sec">Objetivo de referencia: ${fmtMoney(dist.emergencyTarget)} · 3 meses de gastos básicos</p>`
-          : '<p class="txt-sec">Configura tus gastos básicos para calcular un objetivo de referencia.</p>'}
-        <p class="txt-sec">En Presupuesto, abre Ahorro e inversión y marca el sobre como listo cuando hayas separado el dinero. Aquí verás la parte destinada a emergencias.</p>
-        <details class="secondary-details">
-          <summary>Corregir saldo inicial</summary>
-          <form id="initialEmergencyForm" class="goal-contribution-controls">
-            <label>Saldo antes de tus aportes en MONI
-              <input class="input-box" name="initialBalance" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}"
-                value="${fmtInput(state.core.savings.emergencyBalance || 0)}" required />
-            </label>
-            <p class="txt-sec">Ingresa solo el dinero que ya tenías separado. MONI suma los aportes que confirmaste desde tu sobre.</p>
-            <button class="btn-secondary" type="submit">Guardar saldo inicial</button>
-          </form>
-        </details>
-      </article>
+      ${savingsCard('emergency', dist.emergencyBalance, dist.emergencyTarget)}
+      ${savingsCard('risk', dist.riskBalance, dist.riskTarget)}
       ${cardsHtml || `
         <section class="empty-state design-goal-empty">
           <span class="design-empty-icon">${icon('target')}</span>
@@ -112,27 +149,48 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
           <button class="btn-primary create-first-goal" type="button">Crear primera meta</button>
         </section>
       `}
-      ${state.goals.length ? `
+      ${totalTarget > 0 ? `
         <details class="glass-card p-16 compact-section">
           <summary>Avance global</summary>
-          <p>${fmtMoney(totalSaved)} de ${fmtMoney(totalTarget)} · ${overallPct} %</p>
+          <p>${fmtMoney(progressSaved)} de ${fmtMoney(totalTarget)} · ${overallPct} %</p>
           <progress class="money-progress" value="${overallPct}" max="100" aria-label="Avance total"></progress>
         </details>
       ` : ''}
     `;
 
-    const emergencyForm = document.getElementById('initialEmergencyForm');
-    const initialBalance = emergencyForm.elements.initialBalance;
-    initialBalance.addEventListener('input', () => editAmount(initialBalance, state.currency));
-    emergencyForm.addEventListener('submit', event => {
-      event.preventDefault();
-      const amount = editAmount(initialBalance, state.currency);
-      if (amount === null) { showToast('Ingresa un monto válido'); return; }
-      const previous = state.core.savings.emergencyBalance;
-      state.core.savings.emergencyBalance = amount;
-      if (!saveState()) { state.core.savings.emergencyBalance = previous; return; }
-      renderGoalsView();
-      showToast('Saldo inicial actualizado');
+    document.querySelectorAll('[data-savings-form]').forEach(form => {
+      const kind = form.dataset.savingsForm;
+      const { initialBalance, target, product, annualRate } = form.elements;
+      for (const field of [initialBalance, target]) {
+        field.addEventListener('input', () => {
+          field.setCustomValidity(editAmount(field, state.currency) === null ? 'Ingresa un monto válido.' : '');
+        });
+      }
+      product.addEventListener('change', () => {
+        annualRate.value = '';
+        annualRate.disabled = !product.value || product.value === 'cash';
+        annualRate.closest('label').hidden = annualRate.disabled;
+      });
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const amount = editAmount(initialBalance, state.currency);
+        const goal = editAmount(target, state.currency);
+        if (amount === null || goal === null) { showToast('Ingresa un monto válido'); return; }
+        const previous = state.core.savings;
+        state.core.savings = {
+          ...previous,
+          [kind + 'Balance']: amount,
+          [kind + 'Target']: goal || null,
+          [kind + 'Product']: normalizeSavingsProduct({
+            type: product.value,
+            annualRate: annualRate.valueAsNumber
+          }, kind)
+        };
+        if (!saveState()) { state.core.savings = previous; return; }
+        renderGoalsView();
+        document.querySelector(`[data-savings-card="${kind}"] summary`)?.focus();
+        showToast('Cambios guardados');
+      });
     });
 
     document.querySelector('.create-first-goal')?.addEventListener('click', () => openGoalSheet());

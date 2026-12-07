@@ -1,7 +1,7 @@
 import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
-import { createOnboarding } from './components/onboarding.js?v=fondo-emergencia';
+import { createOnboarding } from './components/onboarding.js?v=productos-ahorro';
 import { formatDate, getPayPeriod, monthlyShare } from './domain/calendar.js';
 import { activatePeriod, convertReportedIncome, rememberPeriod, reportedIncomeForPeriod, syncIncome } from './state/pay-periods.js?v=moni-design';
 import { createCalendarControls } from './components/pay-calendar.js?v=moni-design';
@@ -9,17 +9,17 @@ import { createExpenseLog } from './components/expense-log.js?v=fondo-emergencia
 import { themes } from './components/appearance.js';
 import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
 import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js?v=moni-design';
-import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=fondo-emergencia';
-import { computeDistribution as distribute, proposeGoalAllocation } from './domain/budget.js?v=fondo-emergencia';
+import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=productos-ahorro';
+import { computeDistribution as distribute, proposeGoalAllocation } from './domain/budget.js?v=productos-ahorro';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js';
 import { editAmount, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js?v=fondo-emergencia';
-import * as split from './views/split.js?v=fondo-emergencia';
+import * as split from './views/split.js?v=productos-ahorro';
 import * as extras from './views/extras.js?v=fondo-emergencia';
-import * as goals from './views/goals.js?v=fondo-emergencia';
+import * as goals from './views/goals.js?v=productos-ahorro';
 import * as advice from './views/advice.js?v=fondo-emergencia';
-import * as history from './views/history.js?v=fondo-emergencia';
+import * as history from './views/history.js?v=productos-ahorro';
 import * as settings from './views/settings.js?v=moni-design';
 
 const state = createFreshZeroState();
@@ -484,7 +484,11 @@ function applyCurrencyChange(convertAmounts) {
       }
       d.balance = conv(d.balance);
     });
-    state.core.savings.emergencyBalance = conv(state.core.savings.emergencyBalance);
+    const savings = state.core.savings;
+    savings.emergencyBalance = conv(savings.emergencyBalance);
+    savings.riskBalance = conv(savings.riskBalance);
+    if (savings.emergencyTarget) savings.emergencyTarget = conv(savings.emergencyTarget) || null;
+    if (savings.riskTarget) savings.riskTarget = conv(savings.riskTarget) || null;
     state.goals.forEach(g => {
       g.target = conv(g.target);
       g.saved = conv(g.saved);
@@ -499,6 +503,7 @@ function applyCurrencyChange(convertAmounts) {
       h.income = conv(h.income);
       if (h.savingsAmount) h.savingsAmount = conv(h.savingsAmount);
       if (h.emergencyCredit) h.emergencyCredit = conv(h.emergencyCredit);
+      if (h.riskCredit) h.riskCredit = conv(h.riskCredit);
       if (h.amounts) Object.keys(h.amounts).forEach(k => { h.amounts[k] = conv(h.amounts[k]); });
       if (Array.isArray(h.allocations)) h.allocations.forEach(a => { a.amount = conv(a.amount); });
       if (Array.isArray(h.buckets) && h.buckets !== h.allocations) h.buckets.forEach(b => { b.amount = conv(b.amount); });
@@ -648,7 +653,7 @@ function toggleEnvelopePayment(dist, key) {
     history.unshift({
       id: 'envelope_' + (globalThis.crypto?.randomUUID?.() || Date.now()), kind: 'envelopePayment',
       date: new Date().toISOString(), budgetDate: movementDate(dist.period), paymentPeriodKey: dist.period.key,
-      envelopeId: key, creditedGoalId, ...(key === 'savings' && { emergencyCredit: dist.emergencySuggestion }), income: amount, concept: envelope?.name || 'Deudas'
+      envelopeId: key, creditedGoalId, ...(key === 'savings' && { emergencyCredit: dist.emergencySuggestion, riskCredit: dist.riskSuggestion }), income: amount, concept: envelope?.name || 'Deudas'
     });
   }
   if (!changeEnvelopePayments(history, { ...state.checkedKeys, [key]: !checked }, goalChanges)) return;
