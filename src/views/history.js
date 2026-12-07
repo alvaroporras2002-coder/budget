@@ -14,7 +14,7 @@ export const markup = `
     ${Object.entries(filters).map(([value, label]) => `<button type="button" data-filter="${value}" aria-pressed="${value === 'all'}">${label}</button>`).join('')}
   </div>
   <section class="balance-hero design-history-hero">
-    <span>Ingresos registrados</span><strong id="totalIncomeHero">₡0</strong>
+    <span id="historyTotalLabel">Ingresos registrados</span><strong id="totalIncomeHero">₡0</strong>
     <span id="historyCountText">0 movimientos</span>
   </section>
   <div id="historyList" class="history-list"></div>
@@ -129,10 +129,12 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
     const inMonth = date => !month || date.startsWith(month);
     const history = visibleHistory.filter(entry => inMonth(entryDate(entry)));
     const expenses = state.expenses.filter(item => inMonth(item.date));
-    const total = history.reduce((sum, entry) => sum + (['envelopePayment', 'goal'].includes(entry.kind) ? 0 : (entry.income || 0)), 0);
-    const count = history.length + expenses.length;
+    const activeExpenses = filter === 'expense';
+    document.getElementById('historyTotalLabel').textContent = activeExpenses ? 'Gastos del período' : 'Ingresos registrados · todo el período';
+    const total = activeExpenses ? expenses.reduce((sum, expense) => sum + expense.amount, 0) : history.reduce((sum, entry) => sum + (['envelopePayment', 'goal'].includes(entry.kind) ? 0 : (entry.income || 0)), 0);
+    const count = activeExpenses ? expenses.length : history.length + expenses.length;
     document.getElementById('totalIncomeHero').textContent = fmtMoney(total);
-    document.getElementById('historyCountText').textContent = `${count} ${count === 1 ? 'movimiento' : 'movimientos'}`;
+    document.getElementById('historyCountText').textContent = `${count} ${activeExpenses ? (count === 1 ? 'gasto' : 'gastos') : (count === 1 ? 'movimiento en el período' : 'movimientos en el período')}`;
 
     const movements = [];
     for (const entry of history) {

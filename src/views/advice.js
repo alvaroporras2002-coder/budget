@@ -1,4 +1,4 @@
-import { activeInvestmentsMarkup, createActiveInvestments } from './active-investments.js?v=bosque-ux';
+import { activeInvestmentsMarkup, createActiveInvestments } from './active-investments.js?v=recorrido-corregido';
 import { editAmount } from '../domain/format.js?v=fondo-emergencia';
 import { calculatePosition, projectInterest } from '../domain/investment.js?v=lotaje';
 

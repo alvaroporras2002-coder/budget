@@ -16,7 +16,7 @@ export const markup = `
   <div class="budget-report-row">
   <button id="editAvailableBtn" type="button" class="balance-hero editable-balance"
     aria-controls="incomeEditor" aria-expanded="false" aria-describedby="incomeEditorLabel">
-    <span class="editable-balance-label">Pago reportado ${icon('edit')}</span>
+    <span class="editable-balance-label"><span id="budgetHeroLabel">Pago reportado</span> ${icon('edit')}</span>
     <strong id="availableBudgetAmount">₡0</strong>
     <small id="reportedIncomeOrigin" hidden></small>
   <span class="design-next-pay">${icon('calendar')}<span id="nextBudgetPayday"></span></span>
@@ -39,11 +39,16 @@ export const markup = `
   </section>
   <button type="button" id="budgetPrimaryAction" class="btn-primary" aria-describedby="addExpenseHint">Registrar cobro</button>
 
+  <section class="glass-card p-16 ux-available">
+    <span id="spendableLabel">Disponible para gastar</span>
+    <strong id="spendableAmount">—</strong>
+    <small id="spendableHint">Reporta tu cobro para calcularlo.</small>
+  </section>
   <section class="budget-totals" aria-label="Movimientos del período">
     <button type="button" id="editIncomeBtn" aria-controls="incomeEditor" aria-expanded="false" aria-label="Editar ingreso recibido">
       <span id="budgetIncomeLabel">Ingreso previsto</span><strong id="receivedBudgetAmount">₡0</strong>
     </button>
-    <div><div class="budget-total-label"><span>Comprometido</span><details class="commitment-help"><summary aria-label="Qué significa Comprometido">ⓘ</summary><small>Dinero reservado para pagos, ahorro y metas pendientes.</small></details></div><strong id="committedBudgetAmount">₡0</strong></div>
+    <div><div class="budget-total-label"><span>Reservado</span><details class="commitment-help"><summary aria-label="Qué significa Comprometido">ⓘ</summary><small>Pendiente de apartar para pagos, ahorro y metas, después de restar lo que ya registraste.</small></details></div><strong id="committedBudgetAmount">₡0</strong></div>
     <div><span>Gastos</span><strong id="spentBudgetAmount">₡0</strong></div>
   </section>
 
@@ -90,6 +95,7 @@ export const markup = `
         Quitar
       </button>
     </div>
+    <button id="useIncomeEstimate" type="button" class="btn-secondary" hidden>Usar monto estimado</button>
     <button id="closeIncomeEditorBtn" type="submit" class="btn-primary mt-12">Guardar cobro</button>
     </form>
   </dialog>
@@ -199,13 +205,21 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     document.getElementById('committedBudgetAmount').textContent = fmtMoney(committed);
     document.getElementById('spentBudgetAmount').textContent = fmtMoney(spending);
     const reported = reportedIncomeForPeriod(state, dist.period);
-    document.getElementById('availableBudgetAmount').textContent = reported ? fmtMoney(reported.original) : 'Sin reportar';
+    const available = Math.round((dist.totalIncome - committed - spending - transferred) * 100) / 100;
+    document.getElementById('spendableLabel').textContent = available < 0 && reported ? 'Faltante del período' : 'Disponible para gastar';
+    document.getElementById('spendableAmount').textContent = reported ? fmtMoney(Math.abs(available)) : '—';
+    document.getElementById('spendableHint').textContent = reported
+      ? 'Ingresos de esta vista menos reservas, gastos y transferencias.'
+      : 'Reporta tu cobro para calcularlo.';
+    document.getElementById('budgetHeroLabel').textContent = reported && !reported.exact
+      ? 'Equivalente ' + frequencyLabel[state.period].toLowerCase() : 'Pago reportado';
+    document.getElementById('availableBudgetAmount').textContent = reported ? fmtMoney(reported.amount) : 'Sin reportar';
     const origin = document.getElementById('reportedIncomeOrigin');
     origin.hidden = !reported;
     origin.textContent = reported ? `Cobro ${frequencyLabel[reported.frequency].toLowerCase()}${reported.record.periodStart ? ' · ' + formatDate(reported.record.periodStart) : ''}` : '';
     document.getElementById('equivalentIncome').hidden = !reported || reported.exact;
-    document.getElementById('equivalentIncomeLabel').textContent = `Equivalente ${frequencyLabel[state.period].toLowerCase()}`;
-    document.getElementById('equivalentIncomeAmount').textContent = reported ? fmtMoney(reported.amount) : '';
+    document.getElementById('equivalentIncomeLabel').textContent = `Cobro original ${reported ? '· ' + frequencyLabel[reported.frequency].toLowerCase() : ''}`;
+    document.getElementById('equivalentIncomeAmount').textContent = reported ? fmtMoney(reported.original) : '';
     document.getElementById('budgetViewFrequency').value = state.period;
     document.querySelectorAll('[data-view-frequency]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.viewFrequency === state.period));
