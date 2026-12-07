@@ -21,7 +21,7 @@ export const markup = `
     <small id="reportedIncomeOrigin" hidden></small>
   </button>
   <label class="budget-view-selector">Vista<select id="budgetViewFrequency" aria-label="Vista de presupuesto" class="input-box">
-    <option value="monthly" aria-label="Mensual">1M</option><option value="weekly" aria-label="Semanal">1S</option><option value="biweekly" aria-label="Quincenal">1Q</option>
+    <option value="monthly" aria-label="Mensual">1M</option><option value="biweekly" aria-label="Quincenal">1Q</option><option value="weekly" aria-label="Semanal">1S</option>
   </select></label>
   </div>
   <section id="equivalentIncome" class="design-equivalent" hidden>
