@@ -1,4 +1,4 @@
-import { createTour } from './components/tour.js?v=por-pantalla';
+import { createTour } from './components/tour.js?v=foco-ajustado';
 import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
