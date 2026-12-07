@@ -3,8 +3,8 @@ import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
 import { createOnboarding } from './components/onboarding.js?v=bienvenida-simple';
 import { formatDate, getPayPeriod, monthlyShare } from './domain/calendar.js';
-import { activatePeriod, rememberPeriod, syncIncome } from './state/pay-periods.js';
-import { createCalendarControls } from './components/pay-calendar.js';
+import { activatePeriod, rememberPeriod, reportedIncomeForPeriod, syncIncome } from './state/pay-periods.js?v=vista';
+import { createCalendarControls } from './components/pay-calendar.js?v=vista';
 import { createExpenseLog } from './components/expense-log.js';
 import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
 import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js';
@@ -14,7 +14,7 @@ import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/d
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js';
 import { editColones, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js';
-import * as split from './views/split.js';
+import * as split from './views/split.js?v=vista';
 import * as extras from './views/extras.js';
 import * as goals from './views/goals.js';
 import * as advice from './views/advice.js?v=lotaje-limpio';
@@ -716,11 +716,11 @@ function initEvents() {
   });
 
   // Frecuencia reactiva
-  document.querySelectorAll('#periodControl .segmented-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const frequency = btn.dataset.period;
-      if (frequency !== state.period) previewPaySchedule({ frequency });
-    });
+  document.getElementById('budgetViewFrequency').addEventListener('change', event => {
+    const frequency = event.target.value;
+    if (['monthly', 'biweekly', 'weekly'].includes(frequency) && frequency !== state.period) {
+      changePeriod({ date: state.selectedPeriodDate, frequency });
+    }
   });
 
   // Salario reactivo
@@ -741,7 +741,7 @@ function initEvents() {
   });
   const budgetAction = document.getElementById('budgetPrimaryAction');
   budgetAction.addEventListener('click', () => {
-    if (state.history.some(entry => entry.periodKey === activePayPeriod.key)) openExpense(null, null, budgetAction);
+    if (reportedIncomeForPeriod(state, activePayPeriod)) openExpense(null, null, budgetAction);
     else {
       document.getElementById('editAvailableBtn').click();
       incomeOpener = budgetAction;
@@ -760,9 +760,9 @@ function initEvents() {
   const closeIncomeEditor = () => {
     const amount = parseNum(salIn.value);
     if (amount <= 0) { showToast('Ingresa el monto recibido'); return; }
-    const previous = state.salary;
-    state.salary = amount;
-    if (!saveBudgetRecord()) { state.salary = previous; return; }
+    const previous = { salary: state.salary, incomeSource: state.incomeSource, incomeByFrequency: { ...state.incomeByFrequency } };
+    setSalary(amount);
+    if (!saveBudgetRecord()) { Object.assign(state, previous); rememberPeriod(state); return; }
     incomeEditor.open = false;
     (incomeOpener || document.getElementById('incomeEditorLabel')).focus();
   };

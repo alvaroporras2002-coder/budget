@@ -3,18 +3,27 @@ import { goalTransfersForPeriod } from '../domain/budget.js';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon, savedIconName, goalIconName } from '../components/icons.js';
 import { formatDate, monthlyShare } from '../domain/calendar.js';
-import { calendarMarkup } from '../components/pay-calendar.js';
+import { calendarMarkup } from '../components/pay-calendar.js?v=vista';
+import { reportedIncomeForPeriod } from '../state/pay-periods.js?v=vista';
+
+const frequencyLabel = { monthly: 'Mensual', biweekly: 'Quincenal', weekly: 'Semanal' };
 import { expenseMarkup } from '../components/expense-log.js';
 
 export const markup = `
 <main id="view-split" class="tab-view active">
 
+  <div class="budget-report-row">
   <button id="editAvailableBtn" type="button" class="balance-hero editable-balance"
     aria-controls="incomeEditor" aria-expanded="false" aria-describedby="incomeEditorLabel">
     <span class="editable-balance-label">Pago reportado ${icon('edit')}</span>
     <strong id="availableBudgetAmount">₡0</strong>
     <span id="nextBudgetPayday"></span>
+    <small id="reportedIncomeOrigin" hidden></small>
   </button>
+  <label class="budget-view-selector">Vista<select id="budgetViewFrequency" aria-label="Vista de presupuesto" class="input-box">
+    <option value="monthly">Mensual</option><option value="biweekly">Quincenal</option><option value="weekly">Semanal</option>
+  </select></label>
+  </div>
   <button type="button" id="budgetPrimaryAction" class="btn-primary">Registrar cobro</button>
   ${calendarMarkup}
 
@@ -162,7 +171,7 @@ export const markup = `
 </main>
 `;
 
-export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI,
+export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, simulateDebtPayoffPlan, state, syncCurrencyUI,
   renderCalendar, toggleEnvelopePayment }) {
   function renderSplitView() {
     const dist = computeDistribution();
@@ -181,8 +190,13 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     const committed = [...reserved].reduce((sum, key) => sum + Math.max(0, (dist.amounts[key] || 0) - paid(key) - (transfers[key] || 0)), 0);
     document.getElementById('committedBudgetAmount').textContent = fmtMoney(committed);
     document.getElementById('spentBudgetAmount').textContent = fmtMoney(spending);
-    const reported = state.history.find(entry => entry.periodKey === dist.period.key);
-    document.getElementById('availableBudgetAmount').textContent = reported ? fmtMoney(reported.income) : 'Sin reportar';
+    const reported = reportedIncomeForPeriod(state, dist.period);
+    document.getElementById('availableBudgetAmount').textContent = reported ? fmtMoney(reported.amount) : 'Sin reportar';
+    const origin = document.getElementById('reportedIncomeOrigin');
+    origin.hidden = !reported || reported.exact;
+    origin.textContent = reported ? `Equivalente de ${fmtMoney(reported.original)} · ${frequencyLabel[reported.frequency]}` : '';
+    document.getElementById('budgetViewFrequency').value = state.period;
+    document.querySelector('label[for="salaryInput"]').textContent = `Ingreso neto del cobro · ${frequencyLabel[state.period]}`;
 
 
     const transferNote = document.getElementById('budgetTransferNote');
@@ -192,8 +206,6 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     const saved = Boolean(reported);
     document.getElementById('budgetPrimaryAction').textContent = saved ? 'Registrar gasto' : 'Registrar cobro';
 
-    const pIdx = state.period === 'monthly' ? 0 : (state.period === 'biweekly' ? 1 : 2);
-    setSegmentedIndex(document.getElementById('periodControl'), pIdx);
 
     document.getElementById('budgetIncomeLabel').textContent = 'Ingreso previsto';
     document.getElementById('receivedBudgetAmount').textContent = fmtMoney(state.incomeByFrequency[state.period] ?? state.incomeSource?.amount ?? 0);

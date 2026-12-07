@@ -39,9 +39,7 @@ export function rememberPeriod(state) {
   };
 }
 
-export function syncIncome(state) {
-  const source = state.incomeSource;
-  if (!source) return;
+export function convertReportedIncome(state, source, frequency) {
   const annualPayments = {
     monthly: 12,
     biweekly: state.paySchedule.fortnightMode === 'semimonthly' ? 24
@@ -49,10 +47,27 @@ export function syncIncome(state) {
     weekly: 52
   };
   const precision = state.currency === 'USD' ? 100 : 1;
+  return frequency === source.frequency ? source.amount
+    : Math.round(source.amount * annualPayments[source.frequency] / annualPayments[frequency] * precision) / precision;
+}
+
+export function syncIncome(state) {
+  if (!state.incomeSource) return;
   for (const frequency of frequencies) {
-    state.incomeByFrequency[frequency] = frequency === source.frequency ? source.amount
-      : Math.round(source.amount * annualPayments[source.frequency] / annualPayments[frequency] * precision) / precision;
+    state.incomeByFrequency[frequency] = convertReportedIncome(state, state.incomeSource, frequency);
   }
+}
+
+export function reportedIncomeForPeriod(state, period, reference = state.selectedPeriodDate || todayDate()) {
+  const records = state.history.filter(entry => entry.periodKey && (!entry.kind || entry.kind === 'salary') && Number.isFinite(entry.income));
+  const exact = records.find(entry => entry.periodKey === period.key);
+  const date = reference >= period.start && reference <= period.end ? reference : period.start;
+  const entry = exact || records.find(item => item.periodStart <= date && date <= item.periodEnd &&
+    frequencies.includes(item.period || item.periodKey.split(':')[0]));
+  if (!entry) return null;
+  const frequency = entry.period || entry.periodKey.split(':')[0];
+  if (!frequencies.includes(frequency)) return null;
+  return { amount: convertReportedIncome(state, { frequency, amount: entry.income }, period.key.split(':')[0]), original: entry.income, frequency, exact: Boolean(exact) };
 }
 
 export function activatePeriod(state, date = state.selectedPeriodDate || todayDate()) {
@@ -84,9 +99,9 @@ export function activatePeriod(state, date = state.selectedPeriodDate || todayDa
     state.checkedKeys = draft ? { ...draft.checkedKeys } : {};
     state.connectedExtra = draft?.connectedExtra ? { ...draft.connectedExtra } : null;
   }
-  if (isCurrent && state.incomeSource && !state.history.some(entry => entry.periodKey === period.key)) {
-    state.salary = state.incomeByFrequency[state.period];
-  }
+  const reported = reportedIncomeForPeriod(state, period, date);
+  if (reported) state.salary = reported.amount;
+  else if (isCurrent && state.incomeSource) state.salary = state.incomeByFrequency[state.period];
   if (state.incomeByFrequency[state.period] == null) state.incomeByFrequency[state.period] = state.salary;
   state.activePeriodKey = period.key;
   return period;

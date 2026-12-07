@@ -114,3 +114,9 @@ button:disabled { opacity: .52; cursor: default; }
 .ob-envelope summary small { color: var(--text-secondary); white-space: nowrap; }
 .ob-envelope-fields { padding: .6rem .7rem .8rem; border-top: 1px solid var(--separator); }
 .ob-inactive > summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
+
+.budget-report-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6.5rem, 8rem); align-items: start; gap: .55rem; }
+.budget-view-selector { display: grid; gap: .25rem; font-size: .82rem; }
+.budget-view-selector select { width: 100%; padding-inline: .45rem; }
+#reportedIncomeOrigin { font-size: .75rem; font-weight: 600; }
+.budget-report-row .balance-hero strong { overflow-wrap: anywhere; }
