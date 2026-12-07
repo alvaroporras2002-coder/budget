@@ -67,7 +67,7 @@ export function reportedIncomeForPeriod(state, period, reference = state.selecte
   if (!entry) return null;
   const frequency = entry.period || entry.periodKey.split(':')[0];
   if (!frequencies.includes(frequency)) return null;
-  return { amount: convertReportedIncome(state, { frequency, amount: entry.income }, period.key.split(':')[0]), original: entry.income, frequency, exact: Boolean(exact) };
+  return { amount: convertReportedIncome(state, { frequency, amount: entry.income }, period.key.split(':')[0]), original: entry.income, frequency, exact: Boolean(exact), record: entry };
 }
 
 export function activatePeriod(state, date = state.selectedPeriodDate || todayDate()) {

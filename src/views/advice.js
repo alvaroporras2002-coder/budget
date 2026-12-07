@@ -20,10 +20,13 @@ function readNumber(value, grouped = false) {
 
 export const markup = `
 <main id="view-advice" class="tab-view">
-  <button id="backToBudgetBtn" type="button" class="text-control">‹ Volver a Presupuesto</button>
-  <section id="investmentBudgetSummary" class="glass-card p-16"></section>
-  <section class="glass-card p-16 investment-tool">
-    <h2>Simulador de interés compuesto</h2>
+  <div class="design-switch design-invest-switch" role="group" aria-label="Herramienta de inversión">
+    <button type="button" data-invest="interest" aria-pressed="true">Interés compuesto</button>
+    <button type="button" data-invest="position" aria-pressed="false">Lotaje</button>
+  </div>
+  <section class="investment-tool design-invest-tool" data-invest-panel="interest">
+    <div class="balance-hero design-interest-summary" id="interestResults" aria-live="polite"></div>
+    <div id="interestChart" class="investment-chart"></div>
     <p class="txt-sec">Proyección educativa con tasa constante y aportes al cierre de cada período.</p>
     <form id="interestForm" class="investment-grid">
       <label>Monto inicial<input name="principal" class="input-box" inputmode="decimal" placeholder="0"></label>
@@ -34,22 +37,22 @@ export const markup = `
       <label>Capitalización<select name="compounding" class="input-box">${frequency}</select></label>
     </form>
     <button id="useMonthlySavings" type="button" class="btn-secondary">Usar mi ahorro mensual estimado</button>
-    <div id="interestResults" class="investment-results" aria-live="polite"></div>
-    <div id="interestChart" class="investment-chart"></div>
   </section>
-  <section class="glass-card p-16 investment-tool">
+  <section class="glass-card p-16 investment-tool design-invest-tool" data-invest-panel="position" hidden>
     <h2>Calculadora de riesgo y volumen</h2>
     <label>Instrumento<select name="instrument" id="marketSymbol" class="input-box">${symbols.map(([id, name]) => `<option value="${id}" ${id === 'EUR/USD' ? 'selected' : ''}>${id} · ${name}</option>`).join('')}</select></label>
     <form id="positionForm" class="investment-grid">
       <label>Divisa de depósito<select name="currency" class="input-box">${Object.entries(accountCurrencies).map(([id, name]) => `<option value="${id}">${name} (${id})</option>`).join('')}</select></label>
       <label>Stop loss (en pips)<input name="stopPips" class="input-box" inputmode="decimal" value="200" required></label>
       <label>Saldo de la cuenta<input name="balance" class="input-box" inputmode="decimal" value="100000" required></label>
-      <label>Tamaño de 1 pip<input name="pipSize" class="input-box" inputmode="decimal" value="0,0001" required></label>
       <div class="position-risk">
         <label>Riesgo<input name="riskInput" class="input-box" inputmode="decimal" value="2" required></label>
         <label>Modo<select name="riskMode" class="input-box"><option value="percent">%</option><option value="amount">Monto fijo</option></select></label>
       </div>
-      <label>Tamaño del contrato (unidades por lote)<input name="unitsPerLot" class="input-box" inputmode="decimal" value="100000" required></label>
+      <details class="design-contract"><summary>Datos del contrato</summary>
+        <label>Tamaño de 1 pip<input name="pipSize" class="input-box" inputmode="decimal" value="0,0001" required></label>
+        <label>Unidades por lote<input name="unitsPerLot" class="input-box" inputmode="decimal" value="100000" required></label>
+      </details>
       <label id="positionConversion" hidden><span id="positionConversionLabel"></span><input name="conversion" class="input-box" inputmode="decimal" disabled></label>
       <button type="submit" class="btn-primary position-submit">Calcular</button>
     </form>
@@ -65,6 +68,16 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
   const selectedMarket = get('marketSymbol');
   const conversionField = position.elements.conversion;
   let initialized = false;
+  const switches = [...document.querySelectorAll('[data-invest]')];
+  const panels = [...document.querySelectorAll('[data-invest-panel]')];
+  switches.forEach(button => button.addEventListener('click', () => {
+    switches.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    panels.forEach(panel => { panel.hidden = panel.dataset.investPanel !== button.dataset.invest; });
+  }));
+  position.addEventListener('invalid', event => {
+    const details = event.target.closest('details');
+    if (details) details.open = true;
+  }, true);
 
   function grouped(field) {
     if (state.currency !== 'USD') { editColones(field); return; }
@@ -103,9 +116,9 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
       years: Math.max(1, Math.min(60, Number(interest.elements.years.value) || 5)),
       deposits, compounding: Number(interest.elements.compounding.value)
     });
-    get('interestResults').innerHTML = `<p>Aportado <strong>${fmtMoney(result.contributed)}</strong></p>
-      <p>Interés acumulado <strong>${fmtMoney(result.interest)}</strong></p>
-      <p>Monto final <strong>${fmtMoney(result.total)}</strong></p>`;
+    get('interestResults').innerHTML = `<span>Monto final estimado</span><strong>${fmtMoney(result.total)}</strong>
+      <div class="design-interest-breakdown"><span>Aportes <b>${fmtMoney(result.contributed)}</b></span>
+      <span>Intereses <b>${fmtMoney(result.interest)}</b></span></div>`;
     get('interestChart').innerHTML = `<div role="img" aria-label="Aportes ${fmtMoney(result.contributed)} más interés ${fmtMoney(result.interest)}">
       <span style="width:${result.total ? result.contributed / result.total * 100 : 0}%"></span>
     </div><small>Aportes <span>Interés</span></small>`;
@@ -118,6 +131,7 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
     const isForex = forex.has(symbol);
     position.elements.pipSize.value = isForex ? '0,0001' : '';
     position.elements.unitsPerLot.value = isForex ? '100000' : '';
+    position.querySelector('.design-contract').open = !isForex;
   }
 
   function updatePositionCurrency() {
@@ -187,8 +201,6 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
       interest.elements.compounding.value = sim.compounding || 12;
       initialized = true;
     }
-    const dist = computeDistribution();
-    get('investmentBudgetSummary').innerHTML = `<h2>Tu presupuesto</h2><p>Ahorro e inversión en este cobro <strong>${fmtMoney(dist.amounts.savings || 0)}</strong></p>`;
     renderProjection();
   };
 }

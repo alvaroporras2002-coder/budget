@@ -1,15 +1,22 @@
 import { themes } from '../components/appearance.js';
-import { formatDate, todayDate } from '../domain/calendar.js';
+import { formatDate, getPayPeriod, monthlyShare, todayDate } from '../domain/calendar.js';
 import { nextPaymentDate, paymentReminder } from '../domain/commitments.js';
 import { icon, iconChoices, savedIconName } from '../components/icons.js';
+import { calendarFields } from '../components/pay-calendar.js?v=moni-design';
 
 export const sections = {
   profile: { label: 'Perfil', icon: 'person' },
   calendar: { label: 'Calendario de cobros', icon: 'calendar' },
-  categories: { label: 'Categorías y deudas', icon: 'layers' },
+  categories: { label: 'Sobres y deudas', icon: 'layers' },
   appearance: { label: 'Apariencia', icon: 'appearance' },
-  data: { label: 'Datos', icon: 'data' }
+  data: { label: 'Datos y respaldos', icon: 'data' }
 };
+
+const setupGroups = [
+  ['Presupuesto', ['calendar', 'categories']],
+  ['Preferencias', ['appearance']],
+  ['Ayuda y datos', ['data', 'guide']]
+];
 
 export const markup = `
 <main id="view-settings" class="tab-view">
@@ -18,39 +25,45 @@ export const markup = `
     <button type="button" data-settings-section="profile" class="glass-card settings-profile">
       <span class="profile-avatar">${icon('person')}</span>
       <span><strong id="settingsProfileName">Tu perfil</strong><small id="settingsProfileCurrency">CRC · Colón costarricense</small></span>
+      ${icon('chevron')}
     </button>
-    <div class="glass-card row-list">
-      ${Object.entries(sections).map(([key, section]) => `
-        <button type="button" class="ledger-row settings-row" data-settings-section="${key}">
-          ${icon(section.icon)}<span>${section.label}</span>${icon('chevron')}
-        </button>
-      `).join('')}
-      <button id="openAppGuideBtn" type="button" class="ledger-row settings-row">
-        ${icon('book')}<span>Cómo funciona</span>${icon('chevron')}
-      </button>
-    </div>
+    ${setupGroups.map(([title, keys]) => `
+      <section class="design-settings-group">
+        <h2>${title}</h2>
+        <div class="glass-card row-list">
+          ${keys.map(key => key === 'guide' ? `<button id="openAppGuideBtn" type="button" class="ledger-row settings-row">
+            ${icon('book')}<span>Cómo funciona</span>${icon('chevron')}
+          </button>` : `<button type="button" class="ledger-row settings-row" data-settings-section="${key}">
+            ${icon(sections[key].icon)}<span>${sections[key].label}</span>
+            <small id="settingsPreview-${key}"></small>${icon('chevron')}
+          </button>`).join('')}
+        </div>
+      </section>`).join('')}
   </div>
 
   <div class="settings-section" data-settings-panel="profile" hidden>
     <section class="glass-card p-16">
-      <p id="settingsProfileSub" class="txt-sec"></p>
-      <button id="settingsCurrencyBtn" type="button" class="btn-secondary mb-10">
+      <h2>Moneda</h2>
+      <button id="settingsCurrencyBtn" type="button" class="category-row">
         <span id="settingsCurrencyLabel">₡ Colones</span>
+        ${icon('chevron')}
       </button>
-
-    <!-- Edición reactiva del perfil -->
-    <div class="flex flex-col gap-10">
-      <div class="grid-2">
+    </section>
+    <section class="glass-card p-16 design-profile-fields">
+      <h2>Información personal</h2>
+      <div class="design-profile-fields">
         <div>
           <label for="profileNameInput" class="txt-sec" style="font-size:0.71875rem;font-weight:700;display:block;margin-bottom:0.25rem;">Nombre</label>
           <input id="profileNameInput" type="text" maxlength="28" placeholder="Tu nombre" class="input-box" />
         </div>
         <div>
-          <label for="profileAgeInput" class="txt-sec" style="font-size:0.71875rem;font-weight:700;display:block;margin-bottom:0.25rem;">Edad</label>
+          <label for="profileAgeInput" class="txt-sec" style="font-size:0.71875rem;font-weight:700;display:block;margin-bottom:0.25rem;">Edad (opcional)</label>
           <input id="profileAgeInput" type="number" min="15" max="99" placeholder="Ej. 25" class="input-box" />
         </div>
       </div>
-
+    </section>
+    <section class="glass-card p-16 design-profile-fields">
+      <h2>Preferencias</h2>
       <div>
         <label for="profileGoalSelect" class="txt-sec" style="font-size:0.71875rem;font-weight:700;display:block;margin-bottom:0.25rem;">Meta principal</label>
         <select id="profileGoalSelect" class="input-box">
@@ -70,25 +83,26 @@ export const markup = `
           <button type="button" class="segmented-btn" data-risk="aggressive">Crecimiento</button>
         </div>
       </div>
-
-    </div>
+      <p class="txt-sec">Tu preferencia de riesgo se guarda en el perfil. Puedes elegir la tasa de cada simulación en Inversión.</p>
     </section>
   </div>
 
   <div class="settings-section" data-settings-panel="calendar" hidden>
+    <section class="balance-hero design-next-pay-hero"><span>Próximo cobro</span><strong id="settingsNextPay"></strong><small>Fecha programada</small></section>
+    <section class="glass-card p-16"><h2>Cómo cobras</h2>${calendarFields}</section>
+    <div class="design-equivalent"><span>Reserva estimada por cobro</span><strong id="settingsPayReserve"></strong></div>
     <section class="glass-card p-16" id="settingsUpcomingPayments"></section>
-    <section class="glass-card p-16" id="settingsCalendarFields"></section>
   </div>
 
   <div class="settings-section" data-settings-panel="appearance" hidden>
     <fieldset class="glass-card theme-picker">
-      <legend>Paleta de colores</legend>
+      <legend>Tema</legend>
       <div class="theme-options">
         ${Object.entries(themes).map(([id, name]) => `
           <label class="theme-option">
             <input type="radio" name="colorTheme" value="${id}" />
-            <span class="theme-swatch swatch-${id}" aria-hidden="true"></span>
-            <span>${name}</span>
+            <span class="theme-preview swatch-${id}" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span>${name}</span><span class="theme-tick">${icon('check')}</span>
           </label>`).join('')}
       </div>
     </fieldset>
@@ -112,22 +126,32 @@ export const markup = `
 
     <div class="divider mt-12 mb-10"></div>
 
-    <div class="flex items-center justify-between gap-10">
-      <div>
-        <p style="font-size:0.9rem;font-weight:700;margin:0;">Modo oscuro</p>
-      </div>
-      <label class="ios-switch">
-        <input id="darkModeToggle" type="checkbox" aria-label="Modo oscuro" />
-        <span class="ios-switch-track"></span>
-      </label>
+    <h2>Modo</h2>
+    <div class="design-switch" role="group" aria-label="Modo de color">
+      <button type="button" data-color-mode="system" aria-pressed="false">Sistema</button>
+      <button type="button" data-color-mode="light" aria-pressed="false">Claro</button>
+      <button type="button" data-color-mode="dark" aria-pressed="false">Oscuro</button>
     </div>
   </section>
-
+  <section class="design-appearance-example" aria-label="Vista previa">
+    <h2>Vista previa</h2>
+    <div class="balance-hero"><span>Pago reportado</span><strong id="appearanceSampleAmount">₡240.000</strong></div>
+    <div class="glass-card ledger-row">${icon('cart')}<span>Alimentación</span>${icon('chevron')}</div>
+  </section>
   </div>
 
   <div class="settings-section" data-settings-panel="categories" hidden>
-  <details class="glass-card p-16 compact-section" id="customCategoryForm">
-    <summary>Añadir categoría</summary>
+  <div class="section-row"><h2>Sobres</h2><button type="button" class="text-control" id="settingsAddEnvelopeBtn">Añadir sobre</button></div>
+  <div class="glass-card row-list" id="settingsActiveEnvelopeList"></div>
+  <details class="glass-card p-16 compact-section" id="settingsInactiveGroup">
+    <summary>Ver sobres inactivos</summary>
+    <div id="settingsInactiveEnvelopeList"></div>
+  </details>
+  <dialog class="product-dialog design-envelope-dialog" id="customCategoryForm" aria-labelledby="customCategoryTitle">
+    <div class="product-form">
+    <header class="dialog-heading"><h2 id="customCategoryTitle">Nuevo sobre</h2>
+      <button id="cancelCategoryBtn" type="button" class="icon-control" aria-label="Cerrar">×</button>
+    </header>
 
     <div class="flex flex-col gap-10">
       <div>
@@ -166,33 +190,21 @@ export const markup = `
         + Añadir a mi lista de gastos
       </button>
     </div>
-  </details>
+    </div>
+  </dialog>
 
   <!-- Mis Deudas Detalladas -->
   <section class="glass-card p-16">
     <div class="flex items-center justify-between gap-8 mb-10">
       <div>
-        <h2 style="font-size:1rem;font-weight:800;margin:0;">Mis Deudas</h2>
-        <p class="txt-sec" style="font-size:0.75rem;margin:0.125rem 0 0;">Con saldo, tasa anual (% APR/TEA) y plazo en meses</p>
+        <h2>Deudas</h2>
       </div>
-      <button id="settingsAddDebtBtn" type="button" class="mini-pill-btn shrink-0" style="background:rgba(220,38,38,0.14);color:var(--ios-red);padding:0.38rem 0.75rem;">
-        + Agregar
+      <button id="settingsAddDebtBtn" type="button" class="text-control shrink-0">
+        Añadir deuda
       </button>
     </div>
     <div id="settingsDebtsList" class="flex flex-col gap-8"></div>
   </section>
-
-  <!-- Categorías Principales -->
-  <details class="glass-card p-16 compact-section">
-    <summary>Categorías Principales</summary>
-    <div id="settingsCoreList" class="flex flex-col gap-12"></div>
-  </details>
-
-  <!-- Servicios, Suscripciones y Otros Gastos -->
-  <details class="glass-card p-16 compact-section">
-    <summary>Servicios y Otros Gastos</summary>
-    <div id="settingsServicesList" class="flex flex-col gap-12"></div>
-  </details>
 
   <section class="glass-card p-16">
     <div class="flex items-center justify-between gap-8" style="padding:0.625rem 0.75rem;border-radius:0.875rem;background:var(--fill-soft);font-size:0.8125rem;">
@@ -204,14 +216,23 @@ export const markup = `
   </div>
 
   <div class="settings-section" data-settings-panel="data" hidden>
-    <section class="glass-card p-16 flex flex-col gap-10">
-      <button id="restartOnboardingBtn" type="button" class="btn-glass w-full">Editar configuración inicial</button>
-      <button id="exportPaymentCalendarBtn" type="button" class="btn-secondary w-full">Exportar recordatorios al calendario</button>
-      <button id="restoreBackupBtn" type="button" class="btn-secondary w-full">Restaurar respaldo</button>
-      <input id="restoreBackupFile" type="file" accept=".json,application/json" hidden />
-      <button id="exportBackupBtn" type="button" class="btn-secondary w-full">Descargar respaldo</button>
-      <button id="clearAllToZeroBtn" type="button" class="btn-secondary txt-red w-full">Borrar todos los datos</button>
+    <p class="design-equivalent">Tu presupuesto se guarda en este dispositivo.</p>
+    <section class="design-settings-group">
+      <h2>Respaldos</h2>
+      <div class="glass-card row-list">
+        <button id="exportBackupBtn" type="button" class="ledger-row settings-row">${icon('data')}<span>Exportar respaldo</span>${icon('chevron')}</button>
+        <button id="restoreBackupBtn" type="button" class="ledger-row settings-row">${icon('data')}<span>Restaurar respaldo</span>${icon('chevron')}</button>
+        <input id="restoreBackupFile" type="file" accept=".json,application/json" hidden />
+      </div>
     </section>
+    <section class="design-settings-group">
+      <h2>Configuración</h2>
+      <div class="glass-card row-list">
+        <button id="restartOnboardingBtn" type="button" class="ledger-row settings-row">${icon('settings')}<span>Editar configuración inicial</span>${icon('chevron')}</button>
+        <button id="exportPaymentCalendarBtn" type="button" class="ledger-row settings-row">${icon('calendar')}<span>Exportar recordatorios</span>${icon('chevron')}</button>
+      </div>
+    </section>
+    <button id="clearAllToZeroBtn" type="button" class="glass-card ledger-row settings-row txt-red"><span>Borrar datos del dispositivo</span>${icon('chevron')}</button>
   </div>
 </main>
 `;
@@ -242,14 +263,17 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
     renderInlineEmojiPicker();
 
     const upcoming = [...dist.fixedItems, ...state.debts.filter(debt => debt.active)]
-      .map(item => ({ name: item.name, date: nextPaymentDate(item) }))
+      .map(item => ({ name: item.name, date: nextPaymentDate(item), amount: item.paymentAmount ?? item.fixedAmount ?? item.amount }))
       .filter(item => item.date && item.date >= todayDate())
       .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
+    const payPeriod = getPayPeriod(state.payFrequency, state.paySchedule);
+    document.getElementById('settingsNextPay').textContent = formatDate(payPeriod.next);
+    document.getElementById('settingsPayReserve').textContent = fmtMoney(monthlyShare(dist.totalFixedMonthly, payPeriod, state.currency));
+    document.getElementById('settingsPreview-calendar').textContent = { monthly: 'Mensual', biweekly: 'Quincenal', weekly: 'Semanal' }[state.payFrequency];
+    document.getElementById('settingsPreview-appearance').textContent = themes[state.colorTheme];
     document.getElementById('settingsUpcomingPayments').innerHTML = `
-      <h2>Próximos pagos</h2>
-      <p>Próximo cobro del período: <strong>${formatDate(dist.period.next)}</strong></p>
-      <p>Fijos por reservar en este cobro: <strong>${fmtMoney(dist.totalFixedRequired)}</strong></p>
-      ${upcoming.length ? `<ul>${upcoming.map(item => `<li>${esc(item.name)} · ${formatDate(item.date)}</li>`).join('')}</ul>`
+      <h2>Próximos vencimientos</h2>
+      ${upcoming.length ? `<ul>${upcoming.map(item => `<li><span>${esc(item.name)}<small>${formatDate(item.date)}</small></span><strong>${fmtMoney(item.amount)}</strong></li>`).join('')}</ul>`
         : '<p class="txt-sec">Añade fechas de vencimiento a tus compromisos para verlos aquí.</p>'}`;
     const pNameEl = document.getElementById('profileNameInput');
     const pAgeEl = document.getElementById('profileAgeInput');
@@ -262,13 +286,11 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
     setSegmentedIndex(document.getElementById('profileRiskControl'), riskIdx);
 
     const nm = state.profile.name.trim();
-    const riskLabel = state.profile.risk === 'conservative' ? 'Conservador' : (state.profile.risk === 'aggressive' ? 'Crecimiento' : 'Moderado');
     document.getElementById('settingsProfileName').textContent = nm || 'Tu perfil';
-    document.getElementById('settingsProfileSub').textContent = `Riesgo: ${riskLabel} · ${state.goals.length} metas · ${state.debts.length} deudas`;
 
     const dEl = document.getElementById('settingsDebtsList');
     dEl.innerHTML = state.debts.length === 0
-      ? `<p class="txt-sec" style="font-size:0.8125rem;margin:0;">Sin deudas registradas (0). Toca "+ Agregar" para crear una.</p>`
+      ? `<p class="txt-sec" style="font-size:0.8125rem;margin:0;">Aún no tienes deudas registradas.</p>`
       : state.debts.map(d => {
           const info = analyzeDebt(d);
           return `
@@ -287,7 +309,7 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
 
     function buildModeRow(type, id, emoji, name, cfg) {
       const pct = (dist.normalizedShare[id] || 0).toFixed(0);
-      const rightTxt = cfg.mode === 'fixed' ? fmtMoney(cfg.fixedAmount) : (cfg.mode === 'variable' ? `${pct} % automático` : 'Inactivo');
+      const rightTxt = cfg.mode === 'fixed' ? `Fijo · ${fmtMoney(cfg.fixedAmount)}/mes` : (cfg.mode === 'variable' ? `${pct} % automático` : 'Inactivo');
       return `
         <div class="flex flex-col gap-6">
           <button type="button" class="category-row set-open-item" data-type="${type}" data-id="${id}">
@@ -303,8 +325,16 @@ export function createView({ CORE_CATEGORIES, analyzeDebt, applyFontScale, compu
       `;
     }
 
-    document.getElementById('settingsCoreList').innerHTML = CORE_CATEGORIES.map(c => buildModeRow('core', c.key, c.emoji, c.name, state.core[c.key])).join('');
-    document.getElementById('settingsServicesList').innerHTML = state.services.map(s => buildModeRow('service', s.id, s.emoji, s.name, s)).join('');
+    const envelopes = [
+      ...CORE_CATEGORIES.map(c => ({ type: 'core', id: c.key, emoji: c.emoji, name: c.name, cfg: state.core[c.key] })),
+      ...state.services.map(s => ({ type: 'service', id: s.id, emoji: s.emoji, name: s.name, cfg: s }))
+    ];
+    const renderRow = ({ type, id, emoji, name, cfg }) => buildModeRow(type, id, emoji, name, cfg);
+    const inactive = envelopes.filter(item => item.cfg.mode === 'unused');
+    document.getElementById('settingsActiveEnvelopeList').innerHTML = envelopes.filter(item => item.cfg.mode !== 'unused').map(renderRow).join('')
+      || '<p class="txt-sec design-list-empty">Aún no hay sobres activos.</p>';
+    document.getElementById('settingsInactiveGroup').hidden = !inactive.length;
+    document.getElementById('settingsInactiveEnvelopeList').innerHTML = inactive.map(renderRow).join('');
     document.getElementById('settingsFixedTotal').textContent = fmtMoney(dist.totalFixedMonthly);
 
     document.querySelectorAll('.set-open-item').forEach(b => {

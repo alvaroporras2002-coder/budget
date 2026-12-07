@@ -1,7 +1,12 @@
-import { formatDate, isDateKey, todayDate } from '../domain/calendar.js';
+import { formatDate, getPayPeriod, isDateKey, todayDate } from '../domain/calendar.js';
 
-const calendarFields = `
+export const calendarFields = `
   <div class="calendar-fields">
+    <label>Frecuencia de cobro
+      <select class="input-box" id="payFrequency">
+        <option value="monthly">Mensual</option><option value="biweekly">Quincenal</option><option value="weekly">Semanal</option>
+      </select>
+    </label>
     <label id="fortnightModeField">Frecuencia quincenal
       <select class="input-box" id="fortnightMode">
         <option value="semimonthly">Días 15 y último día del mes</option>
@@ -23,27 +28,14 @@ const calendarFields = `
 `;
 
 export const calendarMarkup = `
-  <div class="pay-calendar">
+  <div class="pay-calendar design-period">
+    <button type="button" class="icon-control" id="prevPayPeriod" aria-label="Período anterior">‹</button>
     <label class="period-trigger">
       <input id="budgetDatePicker" type="date" aria-label="Elegir fecha del presupuesto" min="1900-02-01" max="9998-11-30" />
       <strong id="payPeriodRange" aria-live="polite"></strong><span aria-hidden="true">⌄</span>
     </label>
-    <details id="payCalendarOptions">
-    <summary class="text-control">Opciones del período</summary>
-    <div class="pay-calendar-row">
-      <button type="button" class="icon-control" id="prevPayPeriod" aria-label="Período anterior">‹</button>
-      <div class="period-heading">
-        <span class="eyebrow" id="payPeriodCaption">Período de pago</span>
-      </div>
-      <button type="button" class="icon-control" id="nextPayPeriod" aria-label="Período siguiente">›</button>
-    </div>
-    <div class="calendar-links">
-      <div id="budgetCalendarFields">
-        ${calendarFields}
-      </div>
-      <button type="button" id="currentPayPeriod" class="text-control">Período actual</button>
-    </div>
-    </details>
+    <button type="button" class="icon-control" id="nextPayPeriod" aria-label="Período siguiente">›</button>
+    <button type="button" id="currentPayPeriod" class="text-control" hidden>Volver al período actual</button>
   </div>
 `;
 
@@ -63,6 +55,7 @@ export function createCalendarControls({ state, getPeriod, changePeriod, preview
     if (isDateKey(picker.value) && picker.validity?.valid !== false) changePeriod({ date: picker.value });
   });
   const current = get('currentPayPeriod');
+  const frequency = get('payFrequency');
   const mode = get('fortnightMode');
   const anchor = get('payAnchor');
   const monthlyDay = get('monthlyPayDay');
@@ -72,12 +65,13 @@ export function createCalendarControls({ state, getPeriod, changePeriod, preview
   prev.addEventListener('click', () => changePeriod({ date: getPeriod().previous }));
   next.addEventListener('click', () => changePeriod({ date: getPeriod().next }));
   current.addEventListener('click', () => changePeriod({ date: '' }));
+  frequency.addEventListener('change', () => previewPaySchedule({ frequency: frequency.value }));
   mode.addEventListener('change', () => previewPaySchedule({
     schedule: { fortnightMode: mode.value }
   }));
   anchor.addEventListener('change', () => {
     if (!anchor.validity.valid || !isDateKey(anchor.value)) return;
-    const field = state.period === 'weekly' ? 'weeklyAnchor' : 'fortnightAnchor';
+    const field = state.payFrequency === 'weekly' ? 'weeklyAnchor' : 'fortnightAnchor';
     previewPaySchedule({ schedule: { [field]: anchor.value } });
   });
   monthlyDay.addEventListener('change', () => previewPaySchedule({
@@ -88,20 +82,21 @@ export function createCalendarControls({ state, getPeriod, changePeriod, preview
     const today = todayDate();
     picker.value = state.selectedPeriodDate || (today >= period.start && today <= period.end ? today : period.start);
     const withinPeriod = today >= period.start && today <= period.end;
-    get('payPeriodCaption').textContent = withinPeriod ? 'Período actual' : 'Período de pago';
     get('payPeriodRange').textContent = formatRange(period.start, period.end);
     current.hidden = withinPeriod && !state.selectedPeriodDate;
     prev.disabled = period.previous < '1900-02-01';
     next.disabled = period.next > '9998-11-30';
-    get('fortnightModeField').hidden = state.period !== 'biweekly';
-    get('payAnchorField').hidden = state.period === 'monthly'
-      || (state.period === 'biweekly' && state.paySchedule.fortnightMode === 'semimonthly');
-    get('monthlyDayField').hidden = state.period !== 'monthly';
+    get('fortnightModeField').hidden = state.payFrequency !== 'biweekly';
+    get('payAnchorField').hidden = state.payFrequency === 'monthly'
+      || (state.payFrequency === 'biweekly' && state.paySchedule.fortnightMode === 'semimonthly');
+    get('monthlyDayField').hidden = state.payFrequency !== 'monthly';
     mode.value = state.paySchedule.fortnightMode;
-    anchor.value = state.period === 'weekly' ? state.paySchedule.weeklyAnchor : state.paySchedule.fortnightAnchor;
+    anchor.value = state.payFrequency === 'weekly' ? state.paySchedule.weeklyAnchor : state.paySchedule.fortnightAnchor;
     monthlyDay.value = state.paySchedule.monthlyDay;
-    get('fixedScheduleHint').textContent = period.paymentsInMonth === 1
+    frequency.value = state.payFrequency;
+    const payPeriod = getPayPeriod(state.payFrequency, state.paySchedule, today);
+    get('fixedScheduleHint').textContent = payPeriod.paymentsInMonth === 1
       ? 'Los fijos mensuales se reservan en este cobro. Si el día elegido no existe, se usa el último del mes.'
-      : `Este cobro reserva una parte de tus fijos mensuales (${period.paymentIndex + 1} de ${period.paymentsInMonth} cobros).`;
+      : `Este cobro reserva una parte de tus fijos mensuales (${payPeriod.paymentIndex + 1} de ${payPeriod.paymentsInMonth} cobros).`;
   };
 }

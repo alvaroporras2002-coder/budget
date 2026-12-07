@@ -1,13 +1,19 @@
-import { formatDate, todayDate } from '../domain/calendar.js';
+import { formatDate, isDateKey, todayDate } from '../domain/calendar.js';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon } from '../components/icons.js';
 
 const filters = { all: 'Todos', salary: 'Pagos', extra: 'Extras', goal: 'Aportes', expense: 'Gastos' };
+const monthHeading = new Intl.DateTimeFormat('es-CR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const dateHeading = new Intl.DateTimeFormat('es-CR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const typeIcon = { salary: 'calendar', extra: 'clock', goal: 'savings' };
 
 export const markup = `
 <main id="view-history" class="tab-view">
+  <label class="design-history-date">Período<select id="historyMonth" class="input-box"><option value="">Todos los meses</option></select></label>
+  <section class="balance-hero design-history-hero">
+    <span>Ingresos registrados</span><strong id="totalIncomeHero">₡0</strong>
+    <span id="historyCountText">0 movimientos</span>
+  </section>
   <div class="history-filters" role="group" aria-label="Filtrar movimientos">
     ${Object.entries(filters).map(([value, label]) => `<button type="button" data-filter="${value}" aria-pressed="${value === 'all'}">${label}</button>`).join('')}
   </div>
@@ -15,16 +21,16 @@ export const markup = `
   <details class="glass-card p-16 compact-section">
     <summary>Resumen del historial</summary>
     <p>Total ahorrado e invertido <strong id="totalSavedHero">₡0</strong></p>
-    <p id="historyCountText">0 registros</p>
-    <p id="totalIncomeHero">Total de registros: ₡0</p>
   </details>
 </main>
 `;
 
-export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm, openExpenseFromHistory, addExpense, saveState, showToast, state }) {
+export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm, openExpenseFromHistory, openIncomeFromHistory, addExpense, saveState, showToast, state }) {
   const view = document.getElementById('view-history');
   const list = document.getElementById('historyList');
   let filter = 'all';
+  const monthPicker = document.getElementById('historyMonth');
+  monthPicker.addEventListener('change', () => renderHistoryView());
 
   view.querySelector('.history-filters').addEventListener('click', event => {
     const button = event.target.closest('[data-filter]');
@@ -38,6 +44,12 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
 
   list.addEventListener('click', event => {
     if (event.target.closest('[data-history-add]')) { addExpense(); return; }
+    const incomeButton = event.target.closest('[data-edit-income]');
+    if (incomeButton) {
+      const entry = state.history.find(item => item.id === incomeButton.dataset.editIncome);
+      if (entry) openIncomeFromHistory(entry);
+      return;
+    }
     const expenseButton = event.target.closest('[data-open-expense]');
     if (expenseButton) {
       const expense = state.expenses.find(item => item.id === expenseButton.dataset.openExpense);
@@ -67,8 +79,8 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
   });
 
   function historyEntry(entry, kind) {
-    const isSalary = kind === 'salary';
     const isPayment = entry.kind === 'envelopePayment';
+    const isSalary = kind === 'salary' && !isPayment;
     const isGoal = kind === 'goal';
     const frequency = { weekly: 'semanal', biweekly: 'quincenal', monthly: 'mensual' }[entry.period];
     const title = isPayment ? `Pago · ${entry.concept}` : isSalary ? ['Pago', frequency].filter(Boolean).join(' ')
@@ -85,10 +97,12 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
     return `
       <details>
         <summary class="ledger-row">
-          ${icon(typeIcon[kind])}<span>${esc(title)}</span>
+          ${icon(typeIcon[kind])}<span>${esc(title)}${isSalary ? '<small>Cobro registrado</small>' : ''}</span>
           <strong class="${isGoal || isPayment ? '' : 'txt-green'}">${isPayment ? '−' : isGoal ? '' : '+'}${fmtMoney(entry.income)}</strong>
+          ${icon('chevron')}
         </summary>
         <div class="row-detail">
+          ${isSalary && entry.id && entry.periodKey ? `<button type="button" class="btn-secondary" data-edit-income="${esc(entry.id)}">Corregir cobro</button>` : ''}
           ${entry.sourceName ? `<p class="txt-sec">Desde ${esc(entry.sourceName)}</p>` : ''}
           ${spending !== null ? `<p class="txt-sec">${formatDate(entry.periodStart)} – ${formatDate(entry.periodEnd)}</p>` : ''}
           ${rows.map(row => `<div class="history-detail-row"><span>${esc(row.name?.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, ''))}</span><strong>${fmtMoney(row.amount)}</strong></div>`).join('')}
@@ -101,25 +115,36 @@ export function createView({ esc, fmtMoney, getTotalSavedInHistory, openConfirm,
 
   function renderHistoryView() {
     document.getElementById('totalSavedHero').textContent = fmtMoney(getTotalSavedInHistory());
-    const total = state.history.reduce((sum, entry) => sum + (['envelopePayment', 'goal', 'surplusAllocation', 'savingsHold'].includes(entry.kind) ? 0 : (entry.income || 0)), 0);
-    document.getElementById('totalIncomeHero').textContent = `Ingresos registrados: ${fmtMoney(total)}`;
-    document.getElementById('historyCountText').textContent =
-      `${state.history.length} ${state.history.length === 1 ? 'registro' : 'registros'}`;
+    const visibleHistory = state.history.filter(entry => !['surplusAllocation', 'savingsHold'].includes(entry.kind));
+    const entryDate = entry => entry.budgetDate || entry.date?.slice(0, 10) || '';
+    const months = [...new Set([...visibleHistory.map(entryDate), ...state.expenses.map(item => item.date)]
+      .filter(isDateKey).map(date => date.slice(0, 7)))].sort().reverse();
+    const month = months.includes(monthPicker.value) ? monthPicker.value : '';
+    monthPicker.innerHTML = '<option value="">Todos los meses</option>' + months.map(key =>
+      `<option value="${key}">${monthHeading.format(new Date(key + '-01'))}</option>`).join('');
+    monthPicker.value = month;
+    const inMonth = date => !month || date.startsWith(month);
+    const history = visibleHistory.filter(entry => inMonth(entryDate(entry)));
+    const expenses = state.expenses.filter(item => inMonth(item.date));
+    const total = history.reduce((sum, entry) => sum + (['envelopePayment', 'goal'].includes(entry.kind) ? 0 : (entry.income || 0)), 0);
+    const count = history.length + expenses.length;
+    document.getElementById('totalIncomeHero').textContent = fmtMoney(total);
+    document.getElementById('historyCountText').textContent = `${count} ${count === 1 ? 'movimiento' : 'movimientos'}`;
 
     const movements = [];
-    for (const entry of state.history) {
+    for (const entry of history) {
       if (entry.kind === 'surplusAllocation' || entry.kind === 'savingsHold') continue;
       const kind = entry.kind === 'extra' || entry.kind === 'goal' ? entry.kind : 'salary';
       if (filter !== 'all' && filter !== kind) continue;
-      const recorded = new Date(entry.budgetDate ? entry.budgetDate + 'T12:00:00' : entry.date);
+      const date = entryDate(entry);
       movements.push({
-        date: Number.isNaN(recorded.getTime()) ? '' : todayDate(recorded),
+        date: isDateKey(date) ? date : '',
         html: historyEntry(entry, kind)
       });
     }
 
     if (filter === 'all' || filter === 'expense') {
-      for (const expense of state.expenses) {
+      for (const expense of expenses) {
         movements.push({
           date: expense.date,
           html: `<button type="button" class="ledger-row" data-open-expense="${esc(expense.id)}">

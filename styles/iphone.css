@@ -120,3 +120,134 @@ button:disabled { opacity: .52; cursor: default; }
 .budget-view-selector select { width: 100%; padding-inline: .45rem; }
 #reportedIncomeOrigin { font-size: .75rem; font-weight: 600; }
 .budget-report-row .balance-hero strong { overflow-wrap: anywhere; }
+
+/* MONI mobile design system */
+html:not(.dark)[data-theme="navy"] {
+  --bg-base: #edf3fa;
+  --glass-bg: #f5f9ff;
+  --glass-bg-strong: #fbfdff;
+  --glass-border: #d5dfec;
+  --separator: #d5dfec;
+  --text-primary: #142442;
+  --text-secondary: #435673;
+  --text-tertiary: #536989;
+  --fill-soft: #e9f0fa;
+  --fill-med: #dceafa;
+  --action-bg: #254a84;
+  --balance-bg: #1d3e6e;
+  --ios-blue: #254a84;
+}
+body:has(.app-shell:not([hidden]))::before { opacity: .16; }
+.app-shell { min-height: 100dvh; }
+.ios-header { align-items: start; padding-top: calc(1rem + env(safe-area-inset-top, 0px)); }
+.header-title { font-size: clamp(1.75rem, calc(2.1rem * var(--font-scale, 1)), 2.75rem); line-height: 1.12; letter-spacing: -.035em; }
+#settingsBackBtn { color: var(--ios-blue); font-size: .95rem; }
+.tab-view { gap: 1rem; }
+.tab-view h2 { font-size: 1.18em; margin-block: 0 .45rem; }
+.tab-view :is(button, input, select, summary):focus-visible,
+.onboarding-card :is(button, input, select, summary):focus-visible { outline: 2px solid var(--ios-blue); outline-offset: 2px; }
+.tab-btn:focus-visible { outline-offset: -3px; }
+.tab-btn span { font-size: clamp(.62rem, 2.5vw, .79rem); }
+.tab-view .glass-card { border-radius: .95rem; }
+.ios-tabbar { border-top: 1px solid var(--glass-border); box-shadow: none; }
+.tabbar-wrap { bottom: max(0px, env(safe-area-inset-bottom, 0px)); }
+.design-switch { display: flex; gap: .25rem; padding: .25rem; border-radius: .85rem; background: var(--fill-soft); }
+.design-switch button { flex: 1; min-width: 0; min-height: 44px; padding: .35rem; border: 0; color: var(--text-primary); background: transparent; border-radius: .65rem; font: inherit; font-weight: 650; overflow-wrap: anywhere; cursor: pointer; }
+.design-switch button[aria-pressed="true"] { color: var(--ios-blue); background: var(--glass-bg-strong); box-shadow: 0 1px 3px #192b4814; }
+.balance-hero { box-shadow: 0 3px 10px #17264012; }
+.balance-hero > strong { display: block; margin-block: .22rem; font-size: clamp(1.8rem, 8vw, 2.75rem); }
+.design-equivalent { margin: 0; padding: .85rem 1rem; border-radius: .85rem; background: var(--fill-med); color: var(--text-primary); }
+.design-equivalent strong { display: block; font-size: 1.55em; font-variant-numeric: tabular-nums; margin-top: .25rem; }
+.design-equivalent .line-icon { vertical-align: middle; }
+.design-next-pay { display: flex; align-items: center; gap: .65rem; padding: .65rem .8rem; min-height: 44px; background: var(--glass-bg-strong); border: 1px solid var(--glass-border); border-radius: .8rem; }
+.design-period { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: .45rem; margin: 0; }
+.design-period .period-trigger { width: 100%; justify-content: center; padding-inline: .35rem; text-align: center; white-space: normal; }
+.design-period #currentPayPeriod { grid-column: 1 / -1; justify-self: center; }
+.budget-report-row { grid-template-columns: minmax(0, 1fr) minmax(6.4rem, 25%); align-items: center; }
+.budget-report-row .budget-view-selector { font-size: .85rem; }
+.budget-report-row .budget-view-selector select { font-size: .9rem; }
+#budgetIncomeLabel + strong:only-of-type { overflow-wrap: anywhere; }
+.design-repartition .budget-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; background: none; border: 0; overflow: visible; }
+.design-repartition .budget-summary > div { background: var(--glass-bg-strong); padding: .8rem !important; text-align: start; border: 1px solid var(--glass-border); border-radius: .85rem !important; }
+.design-repartition .budget-summary > div > :first-child { color: var(--text-secondary); font-size: .88rem !important; }
+.design-repartition .budget-summary > div > p:last-child { color: var(--text-primary); font-size: 1.19rem !important; font-variant-numeric: tabular-nums; }
+.design-repartition .budget-summary > div + div { border-inline-start: 1px solid var(--glass-border); }
+.envelope-summary { grid-template-columns: auto minmax(0, 1fr) auto; gap: .55rem; min-height: 60px; }
+.envelope-summary .envelope-numbers { display: none; }
+.design-envelope-right { display: flex; align-items: center; gap: .35rem; white-space: nowrap; }
+.design-envelope-right .line-icon, .design-history-hero + .history-filters .line-icon { width: .95rem; }
+.design-envelope-movements { padding: 0; list-style: none; }
+.design-envelope-movements li { display: flex; justify-content: space-between; gap: .6rem; padding: .45rem 0; border-bottom: 1px solid var(--separator); }
+#unassignedCard { background: var(--fill-med); border-color: var(--glass-border) !important; }
+#unassignedCard :is(p, strong) { color: var(--text-primary); }
+#view-extras .extra-entry { padding: 1rem; background: var(--balance-bg); color: white; }
+#view-extras .extra-entry :is(h2, .extra-concept, .extra-amount input, #extraCurrencyPrefix) { color: white; }
+#view-extras .extra-entry .input-box { color: var(--text-primary); }
+#view-extras .extra-entry .chip-btn { background: var(--glass-bg-strong); color: var(--text-primary); min-height: 44px; padding-inline: .65rem; }
+#view-extras .extra-amount input::placeholder { color: #f0f4fbe0; }
+#extraNudge, #extraManualRemaining, #extraStrategySubtitle { margin: 0; }
+.design-goal-empty { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .8rem; min-height: min(57dvh, 33rem); padding: 1rem 0; }
+.design-goal-empty p { margin: 0; }
+.design-goal-empty .btn-primary { width: 100%; }
+.design-empty-icon { width: 5rem; height: 5rem; display: inline-grid; place-items: center; border-radius: 50%; background: var(--fill-med); color: var(--ios-blue); }
+.design-empty-icon .line-icon { width: 2.5rem; height: 2.5rem; }
+.design-history-date { display: grid; gap: .3rem; }
+#historyList summary.ledger-row { grid-template-columns: auto minmax(0, 1fr) auto auto; min-height: 56px; gap: .45rem; }
+#historyList summary.ledger-row > .line-icon:last-child { width: 1rem; }
+.history-filters { display: flex; overflow-x: auto; }
+.history-filters button { flex: 1 0 auto; padding-inline: .55rem; }
+.design-invest-tool .investment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.design-contract, #positionConversion { grid-column: 1 / -1; }
+.design-contract summary { cursor: pointer; min-height: 44px; align-content: center; }
+.design-contract label + label { margin-top: .55rem; }
+.design-interest-breakdown { display: flex; flex-wrap: wrap; gap: .55rem 1rem; }
+.design-interest-breakdown b { white-space: nowrap; }
+.design-settings-group h2 { margin-bottom: .45rem; }
+.settings-row { text-align: start; min-height: 52px; gap: .55rem; }
+.settings-row small { color: var(--text-secondary); }
+.settings-row:has(small) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.settings-profile > span:nth-child(2) { flex: 1; min-width: 0; }
+#clearAllToZeroBtn { grid-template-columns: minmax(0, 1fr) auto; margin-top: .4rem; }
+.design-profile-fields, .design-appearance-example { display: grid; gap: .75rem; }
+.design-profile-fields h2, .design-appearance-example h2 { margin: 0; }
+#settingsUpcomingPayments li { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
+#settingsUpcomingPayments li small { display: block; color: var(--text-secondary); }
+.design-list-empty { padding: .5rem .8rem; }
+.theme-option { position: relative; display: grid; grid-template-columns: 1fr auto; border-radius: .8rem; }
+.theme-option input { position: absolute; opacity: 0; }
+.theme-option:has(input:focus-visible) { outline: 2px solid var(--ios-blue); outline-offset: 2px; }
+.theme-option:has(input:checked) { border: 2px solid var(--ios-blue); }
+.theme-tick { opacity: 0; }
+.theme-option:has(input:checked) .theme-tick { opacity: 1; }
+.theme-tick .line-icon { width: 1rem; height: 1rem; }
+.theme-preview { grid-column: 1 / -1; display: grid; gap: .23rem; min-height: 3.1rem; padding: .45rem; border-radius: .5rem; }
+.theme-preview i { display: block; width: 70%; height: .32rem; border-radius: 1rem; background: #ffffffaa; }
+.theme-preview i:first-child { width: 46%; height: .52rem; }
+.design-setup-mode.open { padding: 0; background: var(--bg-base); backdrop-filter: none; }
+.design-setup-mode .onboarding-card { width: min(100%, 40rem); height: 100dvh; max-height: 100dvh; gap: .65rem; padding: max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px)); border: 0; border-radius: 0; background: var(--bg-base); box-shadow: none; overflow: hidden; }
+.design-setup-mode .ob-step-body { flex: 1; min-height: 0; overflow-y: auto; padding: .1rem .15rem .65rem; }
+.design-setup-mode .ob-intro { text-align: start; padding: .55rem 0 .85rem; }
+.design-setup-mode .ob-intro h2 { font-size: clamp(1.7rem, 6vw, 2.25rem); line-height: 1.16; }
+.design-setup-mode .ob-fields { gap: .85rem; }
+.design-setup-mode .ob-fields label { display: grid; gap: .3rem; }
+.design-setup-mode .ob-progress-track { flex: none; }
+.design-setup-mode #obNextBtn { min-height: 48px; }
+.design-setup-mode #obPrevBtn { min-width: 0 !important; min-height: 44px; }
+.design-onboarding-empty { text-align: center; padding: clamp(1.6rem, 8vh, 4.5rem) 0 1rem; }
+.design-ob-optional { padding: .6rem .75rem; }
+.design-ob-optional summary { min-height: 44px; cursor: pointer; align-content: center; }
+.design-ob-optional label { margin-top: .5rem; }
+@media (max-width: 600px) {
+  #incomeEditor { width: 100%; max-width: none; margin: auto 0 0; border-radius: 1.35rem 1.35rem 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+@media (max-width: 380px) {
+  .design-envelope-right { white-space: normal; overflow-wrap: anywhere; text-align: right; }
+  .design-invest-tool .investment-grid { grid-template-columns: minmax(0, 1fr); }
+  .budget-report-row .balance-hero > strong { font-size: 1.55rem; }
+}
+.app-shell.viewing-settings { padding-bottom: max(1.2rem, env(safe-area-inset-bottom, 0px)); }
+.design-setup-mode .onboarding-card { max-width: 40rem; }
+.design-envelope-right .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 600px) {
+  .design-envelope-dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: 1.35rem 1.35rem 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+}

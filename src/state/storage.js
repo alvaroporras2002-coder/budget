@@ -2,8 +2,8 @@ import { normalizeWallpaper, themes } from '../components/appearance.js';
 import { normalizeDueDay, paymentCadences } from '../domain/commitments.js';
 import { isDateKey, normalizeSchedule } from '../domain/calendar.js';
 import { normalizeExpense } from '../domain/expenses.js';
-import { normalizePeriodData } from './pay-periods.js';
-import { CORE_CATEGORIES, zeroCore } from './defaults.js';
+import { normalizePeriodData } from './pay-periods.js?v=moni-design';
+import { CORE_CATEGORIES, zeroCore } from './defaults.js?v=moni-design';
 
 const GUEST_STORAGE_KEY = 'mi_salario_zero_v1';
 export let STORAGE_KEY = GUEST_STORAGE_KEY;
@@ -41,6 +41,7 @@ export function loadState(state, backup) {
     state.fontScale = [0.95, 1, 1.12, 1.25].includes(Number(p.fontScale)) ? Number(p.fontScale) : 1;
     state.lowMonthMode = Boolean(p.lowMonthMode);
     state.darkMode = Boolean(p.darkMode);
+    state.colorMode = ['system', 'light', 'dark'].includes(p.colorMode) ? p.colorMode : state.darkMode ? 'dark' : 'light';
     state.colorTheme = Object.hasOwn(themes, p.colorTheme) ? p.colorTheme : 'forest';
     state.wallpaper = normalizeWallpaper(p.wallpaper);
     state.checkedKeys = p.checkedKeys && typeof p.checkedKeys === 'object' ? p.checkedKeys : {};
@@ -48,6 +49,13 @@ export function loadState(state, backup) {
     state.history = Array.isArray(p.history) ? p.history : [];
     state.paySchedule = normalizeSchedule(p.paySchedule);
     Object.assign(state, normalizePeriodData(p));
+    state.payFrequency = ['monthly', 'biweekly', 'weekly'].includes(p.payFrequency) ? p.payFrequency
+      : state.incomeSource?.frequency || state.period;
+    const legacyIncome = state.incomeSource;
+    const matchesReport = legacyIncome && state.history.some(entry => entry.kind === 'salary'
+      && entry.period === legacyIncome.frequency && entry.income === legacyIncome.amount);
+    state.incomeForecast = p.incomeForecast == null ? (matchesReport ? 0 : legacyIncome?.amount || 0)
+      : Math.max(0, Number(p.incomeForecast) || 0);
     state.expenses = Array.isArray(p.expenses) ? p.expenses.map(normalizeExpense).filter(Boolean) : [];
 
     if (p.profile && typeof p.profile === 'object') {
@@ -170,6 +178,8 @@ export function persistState(state) {
       currency: state.currency,
       exchangeRate: state.exchangeRate,
       period: state.period,
+      payFrequency: state.payFrequency,
+      incomeForecast: state.incomeForecast,
       paySchedule: state.paySchedule,
       selectedPeriodDate: state.selectedPeriodDate,
       activePeriodKey: state.activePeriodKey,
@@ -181,6 +191,7 @@ export function persistState(state) {
       fontScale: state.fontScale,
       lowMonthMode: state.lowMonthMode,
       darkMode: state.darkMode,
+      colorMode: state.colorMode,
       colorTheme: state.colorTheme,
       wallpaper: state.wallpaper,
       checkedKeys: state.checkedKeys,
