@@ -16,10 +16,10 @@ import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/d
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js?v=reparto-manual';
 import { editAmount, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js?v=fondo-emergencia';
-import * as split from './views/split.js?v=bosque-ux';
+import * as split from './views/split.js?v=alineacion';
 import * as extras from './views/extras.js?v=bosque-ux';
 import * as goals from './views/goals.js?v=bosque-ux';
-import * as advice from './views/advice.js?v=bosque-ux';
+import * as advice from './views/advice.js?v=alineacion';
 import * as history from './views/history.js?v=bosque-ux';
 import * as settings from './views/settings.js?v=bosque-ux';
 
