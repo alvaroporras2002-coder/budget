@@ -41,6 +41,15 @@ export function proposeGoalAllocation(goals, amounts, surplus, scale) {
   return Object.fromEntries(rows.map(row => [row.id, row.assigned / scale]));
 }
 
+export function savingsRemainderTargets(state, distribution) {
+  const envelopes = distribution.activeItems.filter(item => item.id !== 'savings' && item.type !== 'goal');
+  return [
+    ...envelopes.sort((a, b) => Number(b.id === 'couple') - Number(a.id === 'couple')),
+    ...(distribution.activeDebts.length ? [{ id: 'debts', name: 'Deudas' }] : []),
+    ...state.goals.map(goal => ({ id: 'goal:' + goal.id, goalId: goal.id, name: goal.name }))
+  ];
+}
+
 export function computeDistribution(state, period) {
   const div = period.paymentsInMonth;
   const baseSalary = Math.max(0, state.salary);
@@ -257,13 +266,29 @@ export function computeDistribution(state, period) {
       manuallyAllocated += row.amount;
     }
   }
+  const savingsPayments = payments.filter(entry => entry.envelopeId === 'savings');
+  const routedSavings = Object.create(null);
+  let savingsOutflow = 0;
+  for (const entry of savingsPayments) {
+    const remainder = entry.savingsRemainder;
+    if (!Number.isFinite(remainder) || remainder <= 0 ||
+        (entry.creditedGoalId && state.goals.some(goal => goal.id === entry.creditedGoalId))) continue;
+    const target = entry.savingsDestination;
+    savingsOutflow += remainder;
+    if (target !== 'savings' && !entry.creditedGoalId && activeIds.has(target)) {
+      routedSavings[target] = (routedSavings[target] || 0) + remainder;
+      amounts[target] = (amounts[target] || 0) + remainder;
+    } else {
+      unassignedExtras += remainder;
+    }
+  }
   let preserved = 0;
   for (const item of allItems.filter(item => item.mode !== 'unused')) {
     const paid = paidByEnvelope[item.id] || 0;
     if (!paid) continue;
     const current = amounts[item.id] || 0;
     const manual = manualByEnvelope[item.id] || 0;
-    const protectedAmount = Math.max(paid, manual);
+    const protectedAmount = Math.max(paid, routedSavings[item.id] ? current : manual);
     amounts[item.id] = protectedAmount;
     preserved += protectedAmount - current;
   }
@@ -271,17 +296,21 @@ export function computeDistribution(state, period) {
     - Math.max(0, totalFixedRequired + heldSavings + paidInactiveSavings - baseIncome - Math.max(0, totalFixedRequired - baseIncome));
   if (balance < 0) {
     const adjustable = freeItems.filter(item => !paidByEnvelope[item.id]);
-    const capacity = adjustable.reduce((sum, item) => sum + Math.max(0, amounts[item.id] - (manualByEnvelope[item.id] || 0)), 0);
+    const capacity = adjustable.reduce((sum, item) => sum + Math.max(0, amounts[item.id] - (manualByEnvelope[item.id] || 0) - (routedSavings[item.id] || 0)), 0);
     const reduction = Math.min(Math.round(-balance * scale), Math.round(capacity * scale));
     let running = 0;
     let previous = 0;
     for (const item of adjustable) {
-      running += Math.max(0, amounts[item.id] - (manualByEnvelope[item.id] || 0));
+      running += Math.max(0, amounts[item.id] - (manualByEnvelope[item.id] || 0) - (routedSavings[item.id] || 0));
       const cumulative = capacity > 0 ? Math.round(reduction * running / capacity) : 0;
       amounts[item.id] -= (cumulative - previous) / scale;
       previous = cumulative;
     }
     balance += reduction / scale;
+  }
+  if (state.core.savings.mode !== 'unused' && savingsOutflow > 0) {
+    amounts.savings = Math.max(0, (amounts.savings || 0) - savingsOutflow);
+    paidByEnvelope.savings = Math.max(0, (paidByEnvelope.savings || 0) - savingsOutflow);
   }
   for (const goal of goalItems) {
     const pending = Math.max(0, (amounts[goal.id] || 0) - (paidByEnvelope[goal.id] || 0));
@@ -323,8 +352,8 @@ export function computeDistribution(state, period) {
     }
   });
 
-  const isEnvelopeDone = key => amounts[key] > 0
-    ? (paidByEnvelope[key] || 0) >= amounts[key] : Boolean(state.checkedKeys[key] || paidByEnvelope[key]);
+  const isEnvelopeDone = key => (key === 'savings' && savingsPayments.some(payment => payment.savingsRemainder != null)) ||
+    (amounts[key] > 0 ? (paidByEnvelope[key] || 0) >= amounts[key] : Boolean(state.checkedKeys[key] || paidByEnvelope[key]));
   const savingsConfig = state.core.savings;
   const emergencyTarget = savingsConfig.emergencyTarget || monthlyBasics * 3;
   const riskTarget = savingsConfig.riskTarget || 0;
@@ -339,6 +368,11 @@ export function computeDistribution(state, period) {
   emergencyBalance = Math.round(emergencyBalance * scale) / scale;
   riskBalance = Math.round(riskBalance * scale) / scale;
   const currentSavings = Math.max(0, Math.round(((amounts.savings || 0) - (paidByEnvelope.savings || 0) - transfersFromSavings) * scale));
+  const savingsPayment = savingsPayments.length === 1 ? savingsPayments[0] : null;
+  const savingsManualLimit = savingsPayment
+    ? (savingsPayment.savingsRemainder != null ? savingsPayment.income
+      : Math.round(((savingsPayment.emergencyCredit || 0) + (savingsPayment.riskCredit || 0)) * scale) / scale)
+    : savingsPayments.length ? 0 : currentSavings / scale;
   const emergencyGap = emergencyTarget > 0
     ? Math.max(0, Math.round((emergencyTarget - emergencyBalance) * scale))
     : currentSavings;
@@ -347,7 +381,7 @@ export function computeDistribution(state, period) {
   const emergencySuggestion = emergencyUnits / scale;
   const riskSuggestion = (currentSavings - emergencyUnits) / scale;
   return {
-    emergencyTarget, emergencyBalance, riskTarget, riskBalance, remainingFreePercent, emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
+    savingsPayment, savingsManualLimit, emergencyTarget, emergencyBalance, riskTarget, riskBalance, remainingFreePercent, emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
     activeDebts, totalDebtsPeriod, totalDebtsMonthly, totalDebtBalance, totalDebtInterestMonth,
     allItems, activeItems: allItems.filter(it => it.mode !== 'unused'),
     fixedItems, variableItems, unusedItems,

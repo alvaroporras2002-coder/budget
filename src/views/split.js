@@ -1,6 +1,6 @@
 import { editAmount } from '../domain/format.js?v=fondo-emergencia';
 import { paymentReminder } from '../domain/commitments.js';
-import { goalTransfersForPeriod } from '../domain/budget.js?v=productos-ahorro';
+import { goalTransfersForPeriod, savingsRemainderTargets } from '../domain/budget.js?v=reparto-manual';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon, savedIconName, goalIconName } from '../components/icons.js';
 import { formatDate, getPayPeriod, monthlyShare } from '../domain/calendar.js';
@@ -273,6 +273,10 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
 
     const listEl = document.getElementById('envelopesList');
     const expanded = new Set([...listEl.querySelectorAll('details[open]')].map(card => card.dataset.cardKey));
+    const savingsTargets = savingsRemainderTargets(state, dist);
+    const savingsPayment = dist.savingsPayment;
+    const savingsDestination = savingsTargets.some(item => item.id === savingsPayment?.savingsDestination)
+      ? savingsPayment.savingsDestination : savingsTargets[0]?.id;
     const displayedItems = [dist.allItems.find(item => item.id === 'savings'),
       ...dist.activeItems.filter(item => item.id !== 'savings')];
     const unusedItems = dist.unusedItems.filter(item => item.id !== 'savings');
@@ -327,6 +331,26 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
                 <div><span>Fondo de emergencias</span><strong>${fmtMoney(dist.emergencySuggestion)}</strong></div>
                 <div><span>Inversión con riesgo</span><strong>${fmtMoney(dist.riskSuggestion)}</strong></div>
               </div>
+              ${savingsPayment?.savingsRemainder != null ? `<p>Aporte registrado: ${fmtMoney(savingsPayment.emergencyCredit || 0)} a emergencias y ${fmtMoney(savingsPayment.riskCredit || 0)} a inversión.</p>
+                ${savingsPayment.savingsRemainder > 0 ? `<p>Sobrante enviado a ${esc(savingsPayment.savingsDestinationName)}: ${fmtMoney(savingsPayment.savingsRemainder)}</p>` : ''}` : ''}
+              ${it.mode !== 'unused' && dist.savingsManualLimit > 0 ? `<details class="secondary-details">
+                <summary>${savingsPayment ? 'Editar montos confirmados' : 'Registrar montos manuales'}</summary>
+                <form id="manualSavingsForm" class="goal-contribution-controls">
+                  <p>Disponible para repartir: <strong>${fmtMoney(dist.savingsManualLimit)}</strong></p>
+                  <label>Fondo de emergencia <input class="input-box" name="emergency" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}"
+                    value="${fmtInput(savingsPayment?.emergencyCredit ?? dist.emergencySuggestion)}" /></label>
+                  <label>Inversión de riesgo <input class="input-box" name="risk" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}"
+                    value="${fmtInput(savingsPayment?.riskCredit ?? dist.riskSuggestion)}" /></label>
+                  <label>Destino del sobrante
+                    <select class="input-box" name="destination" ${!savingsTargets.length ? 'disabled' : ''}>
+                      ${savingsTargets.map(item => `<option value="${esc(item.id)}" ${item.id === savingsDestination ? 'selected' : ''}>${esc(item.name)}${item.goalId ? ' · Meta' : ''}</option>`).join('')
+                        || '<option value="">Activa otro sobre o crea una meta personal</option>'}
+                    </select>
+                  </label>
+                  <output aria-live="polite">Sobrante: ${fmtMoney(savingsPayment?.savingsRemainder || 0)}</output>
+                  <button class="btn-primary" type="submit" name="saveManual">Guardar reparto manual</button>
+                </form>
+              </details>` : ''}
               <p>Fondo de emergencia acumulado <strong>${fmtMoney(dist.emergencyBalance)}</strong></p>
               <p>Inversión de riesgo acumulada <strong>${fmtMoney(dist.riskBalance)}</strong></p>
               <small>Al confirmar el ahorro, cada aporte se suma a su tarjeta en Metas. Puedes desmarcarlo para corregirlo.</small>

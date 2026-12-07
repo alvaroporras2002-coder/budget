@@ -1,5 +1,5 @@
 import { annualSavingsProjection, normalizeSavingsProduct, savingsProducts } from '../domain/savings.js';
-import { goalTransfersForPeriod } from '../domain/budget.js?v=productos-ahorro';
+import { goalTransfersForPeriod } from '../domain/budget.js?v=reparto-manual';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { movementDate } from '../domain/movements.js';
 import { editAmount } from '../domain/format.js?v=fondo-emergencia';
