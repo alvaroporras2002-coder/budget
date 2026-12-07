@@ -14,6 +14,7 @@ const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' 
 
 export const markup = `
 <main id="view-advice" class="tab-view">
+  <button id="backToBudgetBtn" type="button" class="text-control">‹ Volver a Presupuesto</button>
   <section id="investmentBudgetSummary" class="glass-card p-16"></section>
   <section class="glass-card p-16 investment-tool">
     <h2>Simulador de interés compuesto</h2>

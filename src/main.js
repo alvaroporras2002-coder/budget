@@ -17,7 +17,7 @@ import { editColones, esc, fmtInput as inputMoney, fmtMoney as money, getSym as 
 import * as split from './views/split.js';
 import * as extras from './views/extras.js';
 import * as goals from './views/goals.js';
-import * as advice from './views/advice.js';
+import * as advice from './views/advice.js?v=acceso-local';
 import * as history from './views/history.js';
 import * as settings from './views/settings.js';
 
@@ -1310,6 +1310,8 @@ function initAccess() {
   const face = document.getElementById('authFaceId');
   const enrollment = document.getElementById('faceIdEnrollment');
   let busy = false;
+  let localMode = false;
+  try { localMode = sessionStorage.getItem(LOCAL_ACCESS_KEY) === '1'; } catch { /* El acceso local puede continuar. */ }
 
   function validateRegistrationPassword() {
     const signup = screen.dataset.mode === 'signup';
@@ -1323,6 +1325,8 @@ function initAccess() {
   }
 
   function finishAccess(newAccount, user, displayName = user.displayName) {
+    localMode = false;
+    try { sessionStorage.removeItem(LOCAL_ACCESS_KEY); } catch { /* La sesión de cuenta puede continuar. */ }
     activeAccountUid = user.uid;
     selectAccountStorage(user.uid);
     Object.assign(state, createFreshZeroState());
@@ -1430,6 +1434,7 @@ function initAccess() {
   });
   document.getElementById('authLocal').addEventListener('click', () => {
     if (busy) return;
+    localMode = true;
     form.reset();
     try { sessionStorage.setItem(LOCAL_ACCESS_KEY, '1'); } catch { /* Se puede entrar sin persistir la sesión. */ }
     showLocalApp();
@@ -1440,22 +1445,17 @@ function initAccess() {
       window.location.reload();
     }
   });
-  busy = true;
+  if (localMode) showLocalApp();
   connectFirebaseAccess().then(access => {
     accountAccess = access;
     face.hidden = !access.signInWithFaceId || screen.dataset.mode === 'signup';
     const user = access.currentUser();
-    if (user) finishAccess(false, user);
+    if (user && !localMode) finishAccess(false, user);
     access.watchSession(currentUser => {
       if (!busy && activeAccountUid && currentUser?.uid !== activeAccountUid) window.location.reload();
     });
   }).catch(() => {
     status.textContent = 'No se pudo conectar con Firebase. Recarga para volver a intentar.';
-  }).finally(() => {
-    busy = false;
-    try {
-      if (!activeAccountUid && sessionStorage.getItem(LOCAL_ACCESS_KEY) === '1') showLocalApp();
-    } catch { /* Mostrar acceso inicial. */ }
   });
 }
 
