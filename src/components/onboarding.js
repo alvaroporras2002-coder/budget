@@ -194,19 +194,12 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
         `<section class="ob-expense-start">
           <button type="button" class="btn-primary" data-add-commitment>+ Agregar gasto</button>
           ${inactive.length ? `<small>Gastos frecuentes</small><div class="ob-expense-shortcuts">
-            ${inactive.slice(0, 6).map(row => `<button type="button" class="btn-secondary" data-ob-quick="${esc(row.key)}" data-envelope-id="${esc(row.id)}">+ ${esc(row.name)}</button>`).join('')}
+            ${inactive.map(row => `<button type="button" class="btn-secondary" data-ob-quick="${esc(row.key)}" data-envelope-id="${esc(row.id)}">+ ${esc(row.name)}</button>`).join('')}
           </div>` : ''}
         </section>
         <h3 class="ob-envelope-title">Tus sobres (${active.length})</h3>
         ${customFirst.map(card).join('') || '<p class="txt-sec">Puedes agregar tu primer gasto ahora o hacerlo después.</p>'}
-        ${inactive.length ? `<details data-envelope="inactive" class="ob-inactive" ${openEnvelopes.has('inactive') ? 'open' : ''}>
-          <summary>Ver sobres sin activar (${inactive.length})</summary>
-          ${inactive.map(card).join('')}
-        </details>` : ''}
-        <details class="ob-inactive"><summary>Cómo funciona el reparto</summary>
-          <p>Primero se apartan los gastos fijos. Los sobres automáticos comparten el resto. Puedes fijar un porcentaje para reservarlo.</p>
-          <p>Fijado: ${lockedTotal()}% · Disponible para repartir: ${100 - lockedTotal()}%</p>
-        </details>`
+        `
       ];
     }
     if (step === 2) return [
@@ -352,7 +345,6 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     }
     target[key] = name === 'hasDebt' ? checked : name === 'schedule.monthlyDay' ? Number(value) : value;
     if (key === 'mode' && value !== 'variable') target.lockedPercent = null;
-    if (key === 'mode' && value === 'unused') openEnvelopes.add('inactive');
     if (name === 'period' && state.onboardingDone) draft.salary = state.incomeByFrequency[draft.period] ?? '';
     if (name === 'period' || name === 'hasDebt' || name === 'schedule.fortnightMode' || key === 'mode') render(name);
   }

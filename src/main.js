@@ -1,7 +1,7 @@
 import { connectFirebaseAccess } from './state/firebase-access.js';
 import { movementDate } from './domain/movements.js';
 import { commitmentDate, paymentCalendar, paymentDetails, paymentReminder, weightForShare } from './domain/commitments.js';
-import { createOnboarding } from './components/onboarding.js?v=mercado-sobres';
+import { createOnboarding } from './components/onboarding.js?v=bienvenida-simple';
 import { formatDate, getPayPeriod, monthlyShare } from './domain/calendar.js';
 import { activatePeriod, rememberPeriod, syncIncome } from './state/pay-periods.js';
 import { createCalendarControls } from './components/pay-calendar.js';
