@@ -1,7 +1,7 @@
 import { commitmentDate, paymentCadences, paymentDetails } from '../domain/commitments.js';
 import { icon, savedIconName } from './icons.js';
 import { formatDate, getPayPeriod, monthlyShare, normalizeSchedule } from '../domain/calendar.js';
-import { computeDistribution } from '../domain/budget.js?v=productos-ahorro';
+import { computeDistribution } from '../domain/budget.js?v=reparto-manual';
 import { editAmount, fmtMoney } from '../domain/format.js?v=fondo-emergencia';
 import { convertReportedIncome, syncIncome } from '../state/pay-periods.js?v=moni-design';
 import { CORE_CATEGORIES } from '../state/defaults.js';
