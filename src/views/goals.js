@@ -29,27 +29,28 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
     const title = 'Fondo de emergencia';
     const product = normalizeSavingsProduct(config[kind + 'Product'], kind);
     const projection = annualSavingsProjection(balance, product);
-    const customTarget = config[kind + 'Target'];
+    const customTarget = config[kind + "Target"];
     const pct = target > 0 ? Math.min(100, 100 * balance / target) : 0;
 
     return `
       <article class="glass-card goal-card" data-savings-card="${kind}">
         <div class="goal-heading">
           <span class="goal-icon">${icon('savings')}</span>
-          <div><h2>${title}</h2><p><strong>${fmtMoney(balance)}</strong> acumulados</p></div>
+          <div><h2>${title}</h2><p><strong>${fmtMoney(balance)}</strong>${target > 0 ? ` <span>de ${fmtMoney(target)}</span>` : ''}</p></div>
         </div>
-        ${target > 0 ? `<progress class="money-progress" max="100" value="${pct}" aria-label="Avance de ${title}"></progress>
-          <p class="txt-sec">${customTarget ? 'Objetivo' : 'Objetivo sugerido'}: ${fmtMoney(target)}${customTarget ? '' : ' · 3 meses de gastos básicos'}</p>`
-          : '<p class="txt-sec">Define tu objetivo o agrega gastos básicos para ver una sugerencia.</p>'}
-        <p class="txt-sec">Dónde lo tienes: <strong>${savingsProducts[kind][product.type] || 'Sin indicar'}</strong></p>
-        ${projection ? `<div class="savings-allocation">
-          <div><span>Rendimiento estimado en 1 año</span><strong>${fmtMoney(projection.earnings)}</strong></div>
-          <div><span>Saldo estimado en 1 año</span><strong>${fmtMoney(projection.total)}</strong></div>
-        </div><p class="txt-sec">Estimación al ${product.annualRate.toLocaleString('es-CR')} % anual sobre el saldo actual, sin nuevos aportes. Tasas variables, impuestos y comisiones pueden cambiar el resultado.</p>`
-          : product.type && product.type !== 'cash' ? '<p class="txt-sec">Indica una tasa anual para calcular el rendimiento estimado.</p>' : ''}
+        ${target > 0 ? `<progress class="money-progress" max="100" value="${pct}" aria-label="Avance de ${title}"></progress>` : ''}
+        ${product.type ? `<p class="txt-sec goal-product">${savingsProducts[kind][product.type]}</p>` : ''}
+        ${projection ? `<details class="secondary-details goal-projection">
+          <summary>Proyección a 1 año <strong>${fmtMoney(projection.total)}</strong></summary>
+          <div class="savings-allocation">
+            <div><span>Rendimiento estimado</span><strong>${fmtMoney(projection.earnings)}</strong></div>
+          </div>
+          <p class="txt-sec">Estimación al ${product.annualRate.toLocaleString('es-CR')} % anual sobre el saldo actual, sin nuevos aportes. Tasas variables, impuestos y comisiones pueden cambiar el resultado.</p>
+        </details>` : ''}
         <details class="secondary-details">
           <summary>Editar fondo de emergencia</summary>
           <form class="goal-contribution-controls" data-savings-form="${kind}">
+            <p class="txt-sec">El objetivo sugerido equivale a tres meses de gastos básicos. Puedes definir el tuyo.</p>
             <label>Objetivo (opcional)
               <input class="input-box" name="target" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}"
                 value="${fmtInput(customTarget)}" placeholder="Usar objetivo sugerido" />
