@@ -43,7 +43,7 @@ export const markup = `
     <button type="button" id="editIncomeBtn" aria-controls="incomeEditor" aria-expanded="false" aria-label="Editar ingreso recibido">
       <span id="budgetIncomeLabel">Ingreso previsto</span><strong id="receivedBudgetAmount">₡0</strong>
     </button>
-    <div><span>Comprometido</span><details class="commitment-help"><summary aria-label="Qué significa Comprometido">ⓘ</summary><small>Dinero reservado para pagos, ahorro y metas pendientes.</small></details><strong id="committedBudgetAmount">₡0</strong></div>
+    <div><div class="budget-total-label"><span>Comprometido</span><details class="commitment-help"><summary aria-label="Qué significa Comprometido">ⓘ</summary><small>Dinero reservado para pagos, ahorro y metas pendientes.</small></details></div><strong id="committedBudgetAmount">₡0</strong></div>
     <div><span>Gastos</span><strong id="spentBudgetAmount">₡0</strong></div>
   </section>
 

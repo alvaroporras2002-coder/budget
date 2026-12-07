@@ -35,7 +35,7 @@ export const markup = `
       <label>Tasa anual nominal (%)<input name="rate" class="input-box" type="number" min="0" max="100" step="any" value="5"></label>
       <label>Plazo en años<input name="years" class="input-box" type="number" min="1" max="60" value="5"></label>
       <label>Frecuencia de aporte<select name="deposits" class="input-box">${frequency}</select></label>
-      <label>Capitalización<select name="compounding" class="input-box">${frequency}</select><small class="txt-sec">Si eliges mensual, el interés se suma al saldo cada mes.</small></label>
+      <label>Capitalización<select name="compounding" class="input-box">${frequency}</select><small class="txt-sec field-note">Si eliges mensual, el interés se suma al saldo cada mes.</small></label>
     </form>
   </section>
   <section class="glass-card p-16 investment-tool design-invest-tool" data-invest-panel="position" hidden>
@@ -48,7 +48,7 @@ export const markup = `
         <label>Riesgo<input name="riskInput" class="input-box" inputmode="decimal" value="2" required></label>
         <label>Modo<select name="riskMode" class="input-box"><option value="percent">%</option><option value="amount">Monto fijo</option></select></label>
       </div>
-      <label>Stop loss (en pips)<input name="stopPips" class="input-box" inputmode="decimal" value="200" required><small class="txt-sec">Distancia a la que cerrarías si el precio va en tu contra.</small></label>
+      <label>Stop loss (en pips)<input name="stopPips" class="input-box" inputmode="decimal" value="200" required><small class="txt-sec field-note">Distancia a la que cerrarías si el precio va en tu contra.</small></label>
       <details class="design-contract"><summary>Datos del contrato</summary>
         <label>Tamaño de 1 pip<input name="pipSize" class="input-box" inputmode="decimal" value="0.0001" required></label>
         <label>Unidades por lote<input name="unitsPerLot" class="input-box" inputmode="decimal" value="100,000" required></label>

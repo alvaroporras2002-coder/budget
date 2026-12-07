@@ -6,7 +6,7 @@
 #editAvailableBtn { width: 100%; }
 #editAvailableBtn .design-next-pay { display: flex; gap: .45rem; align-items: center; padding: 0; border: 0; background: none; color: inherit; font-size: .85rem; margin-top: .42rem; }
 #editAvailableBtn .design-next-pay .line-icon { width: .95rem; }
-.period-dashboard { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem; align-items: end; }
+.period-dashboard { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem; align-items: start; }
 .period-dashboard .pay-calendar { min-width: 0; }
 .period-dashboard .period-trigger strong { font-size: .8rem; }
 .period-dashboard .budget-view-selector { width: 4.4rem; }
@@ -79,7 +79,7 @@
 }
 #budgetViewToggle > button {
   min-width: 40px;
-  min-height: 44px;
+  min-height: calc(44px - .4rem);
   padding: .22rem;
   border: 0;
   color: inherit;
@@ -95,3 +95,19 @@
 }
 .savings-progress-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
 @media (max-width: 420px) { .period-dashboard { grid-template-columns: 1fr; } .period-dashboard .budget-view-selector { justify-content: space-between; } #budgetViewToggle > button { flex: 1; } }
+
+.period-dashboard .period-trigger,
+.period-dashboard .design-period > .icon-control,
+.period-dashboard #budgetViewToggle { box-sizing: border-box; min-height: 44px; }
+.period-dashboard .design-period { grid-auto-rows: minmax(44px, auto); }
+.budget-total-label { display: flex; align-items: baseline; gap: .22em; min-width: 0; }
+.budget-total-label > span { min-width: 0; overflow-wrap: anywhere; }
+.budget-total-label .commitment-help { margin-inline-start: 0; flex: none; }
+#interestForm, #positionForm, #positionForm .position-risk { align-items: start; }
+#interestForm label, #positionForm label { align-content: start; min-width: 0; }
+#interestForm :is(input,select), #positionForm :is(input,select),
+[data-invest-panel="position"] #marketSymbol { width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; }
+#positionForm > .position-risk { min-width: 0; }
+#positionForm .position-risk { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#interestForm .field-note, #positionForm .field-note { line-height: 1.35; overflow-wrap: anywhere; }
+#interestForm .ux-use-savings { min-height: 36px; padding-block: .25rem; margin-block: -.35rem 0; }
