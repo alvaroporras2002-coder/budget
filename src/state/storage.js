@@ -130,6 +130,7 @@ export function loadState(state, backup) {
         target: Math.max(1, Number(g.target) || 0),
         saved: Math.max(0, Number(g.saved) || 0),
         months: Math.max(1, parseInt(g.months, 10) || 12),
+        freePercent: Number.isFinite(g.freePercent) ? Math.max(0, Math.min(100, g.freePercent)) : null,
         color: String(g.color || '#0EA5E9')
       }));
     }

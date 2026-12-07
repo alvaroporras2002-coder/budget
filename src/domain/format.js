@@ -11,10 +11,48 @@ export function fmtMoney(amount, currency) {
 
 export function fmtInput(num, currency) {
   if (!num && num !== 0) return '';
-  return Number(num).toLocaleString('en-US', { maximumFractionDigits: currency === 'USD' ? 2 : 0, useGrouping: currency !== 'USD' });
+  return Number(num).toLocaleString('en-US', { maximumFractionDigits: currency === 'USD' ? 2 : 0 });
 }
 
 // While editing, the browser can leave the previous grouping separators in place.
+export function editAmount(field, currency, maximumFractionDigits = currency === 'USD' ? 2 : 0) {
+  if (!maximumFractionDigits) return editColones(field);
+  const raw = field.value;
+  let normalized = raw.trim().replace(/^[₡$]\s*/, '').replace(/\s/g, '');
+  if (/^\d{1,3}(\.\d{3})+,\d*$/.test(normalized)) {
+    normalized = normalized.replaceAll('.', '').replace(',', '.');
+  } else if (/^\d*,$/.test(normalized)) {
+    normalized = normalized.replace(',', '.');
+  } else {
+    if (!/^[\d,]*(?:\.\d*)?$/.test(normalized)) return null;
+    if (normalized.startsWith('0,') && /^0,\d+$/.test(normalized)) {
+      normalized = normalized.replace(',', '.');
+    } else normalized = normalized.replaceAll(',', '');
+  }
+  const [whole, fraction] = normalized.split('.');
+  if (!/^\d*$/.test(whole) || (fraction !== undefined &&
+      (!/^\d*$/.test(fraction) || fraction.length > maximumFractionDigits))) return null;
+  const amount = Number(normalized === '.' ? 0 : normalized);
+  if (!Number.isFinite(amount) || amount > Number.MAX_SAFE_INTEGER) return null;
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const formatted = fraction === undefined ? grouped : grouped + '.' + fraction;
+  updateGroupedField(field, formatted);
+  return amount;
+}
+
+function updateGroupedField(field, formatted) {
+  const raw = field.value;
+  if (formatted === raw) return;
+  const cursor = field.selectionStart ?? raw.length;
+  let digitsAfter = (raw.slice(cursor).match(/\d/g) || []).length;
+  let next = formatted.length;
+  while (next > 0 && digitsAfter > 0) {
+    if (/\d/.test(formatted[--next])) digitsAfter--;
+  }
+  field.value = formatted;
+  field.setSelectionRange?.(next, next);
+}
+
 export function editColones(field) {
   const raw = field.value;
   const digits = raw.trim().replace(/^₡\s*/, '').replace(/[.,\s]/g, '');
@@ -22,16 +60,7 @@ export function editColones(field) {
   if (!/^\d*$/.test(digits) || !Number.isSafeInteger(amount)) return null;
 
   const formatted = digits ? fmtInput(amount, 'CRC') : '';
-  if (formatted !== raw) {
-    const cursor = field.selectionStart ?? raw.length;
-    let digitsAfter = (raw.slice(cursor).match(/\d/g) || []).length;
-    let next = formatted.length;
-    while (next > 0 && digitsAfter > 0) {
-      if (/\d/.test(formatted[--next])) digitsAfter--;
-    }
-    field.value = formatted;
-    field.setSelectionRange?.(next, next);
-  }
+  updateGroupedField(field, formatted);
   return amount;
 }
 

@@ -1,5 +1,6 @@
+import { editAmount } from '../domain/format.js?v=fondo-emergencia';
 import { paymentReminder } from '../domain/commitments.js';
-import { goalTransfersForPeriod } from '../domain/budget.js?v=ahorro';
+import { goalTransfersForPeriod } from '../domain/budget.js?v=fondo-emergencia';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon, savedIconName, goalIconName } from '../components/icons.js';
 import { formatDate, getPayPeriod, monthlyShare } from '../domain/calendar.js';
@@ -20,7 +21,7 @@ export const markup = `
     <small id="reportedIncomeOrigin" hidden></small>
   </button>
   <label class="budget-view-selector">Vista<select id="budgetViewFrequency" aria-label="Vista de presupuesto" class="input-box">
-    <option value="monthly">Mensual</option><option value="biweekly">Quincenal</option><option value="weekly">Semanal</option>
+    <option value="monthly" aria-label="Mensual">1M</option><option value="weekly" aria-label="Semanal">1S</option><option value="biweekly" aria-label="Quincenal">1Q</option>
   </select></label>
   </div>
   <section id="equivalentIncome" class="design-equivalent" hidden>
@@ -169,7 +170,7 @@ export const markup = `
 </main>
 `;
 
-export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, parseNum, saveState, simulateDebtPayoffPlan, state, syncCurrencyUI,
+export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, saveState, simulateDebtPayoffPlan, state, syncCurrencyUI,
   renderCalendar, toggleEnvelopePayment }) {
   function renderSplitView() {
     const dist = computeDistribution();
@@ -272,89 +273,95 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
 
     const listEl = document.getElementById('envelopesList');
     const expanded = new Set([...listEl.querySelectorAll('details[open]')].map(card => card.dataset.cardKey));
-    if (dist.activeItems.length === 0) {
-      listEl.innerHTML = `<div class="glass-card p-18 text-center txt-sec" style="font-size:0.8125rem;">Aún no tienes sobres activos. Añade uno para empezar a repartir tu cobro.</div>`;
-    } else {
-      listEl.innerHTML = dist.activeItems.map(it => {
-        const isFixed = it.mode === 'fixed';
-        const amt = dist.amounts[it.id] || 0;
-        const isDone = dist.isEnvelopeDone(it.id);
-        const reminder = isFixed ? paymentReminder(it, dist.period) : '';
-        const fixedTag = 'Fijo';
+    const displayedItems = [dist.allItems.find(item => item.id === 'savings'),
+      ...dist.activeItems.filter(item => item.id !== 'savings')];
+    const unusedItems = dist.unusedItems.filter(item => item.id !== 'savings');
+    listEl.innerHTML = displayedItems.map(it => {
+      const isFixed = it.mode === 'fixed';
+      const amt = dist.amounts[it.id] || 0;
+      const isDone = dist.isEnvelopeDone(it.id);
+      const reminder = isFixed ? paymentReminder(it, dist.period) : '';
+      const fixedTag = 'Fijo';
 
-        const isGoal = it.type === 'goal';
-        const pillHtml = isGoal ? '<span class="badge-pill">Automático · Meta</span>' : isFixed
-          ? `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(217,119,6,0.15);color:var(--ios-orange);">${fixedTag}</button>`
-          : `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(0,122,255,0.14);color:var(--ios-blue);">${icon('bolt')} ${(dist.normalizedShare[it.id] || 0).toFixed(0)}% Auto</button>`;
+      const isGoal = it.type === 'goal';
+      const goal = isGoal ? state.goals.find(item => item.id === it.goalId) : null;
+      const freeLimit = goal ? Math.max(0, 100 - state.goals.reduce((sum, item) =>
+        sum + (item !== goal ? item.freePercent || 0 : 0), 0)) : 0;
+      const pillHtml = it.mode === 'unused' ? '<span class="badge-pill">En pausa</span>' : isGoal ? '<span class="badge-pill">Automático · Meta</span>' : isFixed
+        ? `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(217,119,6,0.15);color:var(--ios-orange);">${fixedTag}</button>`
+        : `<button type="button" class="badge-pill edit-item-btn" data-type="${it.type}" data-id="${it.id}" style="background:rgba(0,122,255,0.14);color:var(--ios-blue);">${icon('bolt')} ${(dist.normalizedShare[it.id] || 0).toFixed(0)}% Auto</button>`;
 
-        const envelopeExpenses = expenses.items.filter(expense => expense.category === it.id);
-        const categoryIcon = it.type === 'core' ? icon(envelopeIcons[it.id]) : icon(isGoal ? goalIconName(it.name, it.emoji) : savedIconName(it.emoji));
-        return `
-          <details class="glass-card envelope-card ${isDone ? 'is-done' : ''}" data-card-key="${esc(it.id)}" ${expanded.has(it.id) ? 'open' : ''}>
-            <summary class="envelope-summary">
-              <span class="envelope-icon">${categoryIcon}</span>
-              <span class="envelope-label">
-                <strong class="envelope-name">${esc(it.name)} ${isDone ? icon('check') : ''}</strong>
-                ${paid(it.id) ? `<small class="txt-sec">${fmtMoney(paid(it.id))} gastado o pagado</small>` : ''}
-                ${dist.paidByEnvelope[it.id] > 0 && !isDone
-                  ? `<small class="txt-sec">Pendiente: ${fmtMoney(amt - dist.paidByEnvelope[it.id])}</small>` : ''}
-                ${transfers[it.id] ? `<small class="txt-sec">${fmtMoney(transfers[it.id])} aportado a metas</small>` : ''}
-                ${reminder ? `<small class="txt-sec">${reminder}</small>` : ''}
-                ${isGoal ? `<small class="txt-sec">${it.recommendedPercent === null
-                  ? 'Ingresa tu salario para ver el porcentaje recomendado'
-                  : ` Recomendado: ${it.recommendedPercent.toLocaleString('es-CR', { maximumFractionDigits: 1 })} % del ingreso mensual`}</small>
-                  <small class="txt-sec">${it.projectedMonths
-                    ? `Meta en aproximadamente ${it.projectedMonths} ${it.projectedMonths === 1 ? 'mes' : 'meses'}`
-                    : 'Sin proyección con el aporte actual'}</small>` : ''}
-              </span>
-              <span class="design-envelope-right"><strong>${fmtMoney(amt - paid(it.id) - (transfers[it.id] || 0))}</strong><small class="sr-only">disponible</small>${icon('chevron')}</span>
-            </summary>
-            <div class="envelope-actions">
-              ${envelopeExpenses.length ? `<ul class="design-envelope-movements">${envelopeExpenses.map(expense => `<li><span>${esc(expense.note || formatDate(expense.date))}</span><strong>${fmtMoney(expense.amount)}</strong></li>`).join('')}</ul>` : ''}
-              ${it.id === 'savings' ? `<div class="savings-suggestion">
-                <strong>Cómo repartir el ahorro de este cobro</strong>
-                <label for="savingsStrategy">Estrategia de reparto
-                  <select id="savingsStrategy" class="input-box">
-                    <option value="balanced" ${state.core.savings.savingsStrategy !== 'emergency' ? 'selected' : ''}>Reparto sugerido · 80 % / 20 %</option>
-                    <option value="emergency" ${state.core.savings.savingsStrategy === 'emergency' ? 'selected' : ''}>Completar el fondo primero</option>
-                  </select>
-                </label>
-                <div class="savings-allocation" aria-live="polite">
-                  <div><span>Fondo de emergencias</span><strong>${fmtMoney(dist.emergencySuggestion)}</strong></div>
-                  <div><span>Inversión con riesgo</span><strong>${fmtMoney(dist.riskSuggestion)}</strong></div>
-                </div>
-                <label>Fondo de emergencia acumulado
-                  <input id="emergencyBalance" class="input-box" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}" value="${fmtInput(state.core.savings.emergencyBalance || 0)}" />
-                </label>
-                <small>${dist.emergencyTarget > 0 ? 'Meta de emergencia: ' + fmtMoney(dist.emergencyTarget) + ' (3 meses de gastos básicos).' : 'Configura tus gastos básicos para calcular la meta de emergencia.'}</small>
-                <small>${state.core.savings.savingsStrategy === 'emergency'
-                  ? 'Se cubre primero lo que falta del fondo.'
-                  : 'El 80 % va al fondo y el 20 % a inversión. Cuando completas la meta del fondo, el resto queda disponible para invertir.'} Es una sugerencia.</small>
-              </div>` : ''}
-              <p class="txt-sec">${isGoal ? `Aporte mensual estimado: ${fmtMoney(it.projectedMonthly)} · Para tu plazo original: ${fmtMoney(it.recommendedMonthly)} al mes` : esc(it.desc)}</p>
-              <div class="flex items-center gap-8 flex-wrap">
-                <button type="button" class="check-circle ${isDone ? 'checked' : ''}" data-check="${esc(it.id)}" aria-pressed="${isDone}" aria-label="Marcar ${esc(it.name)}">
-                  ${isDone ? icon('check') : ''}
-                </button>
-                ${pillHtml}
-                ${it.id === 'savings' ? '<button type="button" class="btn-secondary edit-item-btn" data-type="core" data-id="savings">Editar ahorro</button>' : ''}
-                ${isGoal || it.id === 'savings' ? '' : `<button type="button" class="btn-secondary" data-envelope-expense="${esc(it.id)}">Registrar gasto</button>`}
+      const envelopeExpenses = expenses.items.filter(expense => expense.category === it.id);
+      const categoryIcon = it.type === 'core' ? icon(envelopeIcons[it.id]) : icon(isGoal ? goalIconName(it.name, it.emoji) : savedIconName(it.emoji));
+      return `
+        <details class="glass-card envelope-card ${isDone ? 'is-done' : ''}" data-card-key="${esc(it.id)}" ${expanded.has(it.id) ? 'open' : ''}>
+          <summary class="envelope-summary">
+            <span class="envelope-icon">${categoryIcon}</span>
+            <span class="envelope-label">
+              <strong class="envelope-name">${esc(it.name)} ${isDone ? icon('check') : ''}</strong>
+              ${paid(it.id) ? `<small class="txt-sec">${fmtMoney(paid(it.id))} gastado o pagado</small>` : ''}
+              ${dist.paidByEnvelope[it.id] > 0 && !isDone
+                ? `<small class="txt-sec">Pendiente: ${fmtMoney(amt - dist.paidByEnvelope[it.id])}</small>` : ''}
+              ${transfers[it.id] ? `<small class="txt-sec">${fmtMoney(transfers[it.id])} aportado a metas</small>` : ''}
+              ${reminder ? `<small class="txt-sec">${reminder}</small>` : ''}
+              ${isGoal ? `<small class="txt-sec">${it.recommendedPercent === null
+                ? 'Ingresa tu salario para ver el porcentaje recomendado'
+                : ` Recomendado: ${it.recommendedPercent.toLocaleString('es-CR', { maximumFractionDigits: 1 })} % del ingreso mensual`}</small>
+                <small class="txt-sec">${it.projectedMonths
+                  ? `Meta en aproximadamente ${it.projectedMonths} ${it.projectedMonths === 1 ? 'mes' : 'meses'}`
+                  : 'Sin proyección con el aporte actual'}</small>` : ''}
+            </span>
+            <span class="design-envelope-right"><strong>${fmtMoney(amt - paid(it.id) - (transfers[it.id] || 0))}</strong><small class="sr-only">disponible</small>${icon('chevron')}</span>
+          </summary>
+          <div class="envelope-actions">
+            ${envelopeExpenses.length ? `<ul class="design-envelope-movements">${envelopeExpenses.map(expense => `<li><span>${esc(expense.note || formatDate(expense.date))}</span><strong>${fmtMoney(expense.amount)}</strong></li>`).join('')}</ul>` : ''}
+            ${it.id === 'savings' ? `<div class="savings-suggestion">
+              <strong>Cómo repartir el ahorro de este cobro</strong>
+              <label for="savingsStrategy">Estrategia de reparto
+                <select id="savingsStrategy" class="input-box">
+                  <option value="balanced" ${state.core.savings.savingsStrategy !== 'emergency' ? 'selected' : ''}>Reparto sugerido · 80 % / 20 %</option>
+                  <option value="emergency" ${state.core.savings.savingsStrategy === 'emergency' ? 'selected' : ''}>Completar el fondo primero</option>
+                </select>
+              </label>
+              <div class="savings-allocation" aria-live="polite">
+                <div><span>Fondo de emergencias</span><strong>${fmtMoney(dist.emergencySuggestion)}</strong></div>
+                <div><span>Inversión con riesgo</span><strong>${fmtMoney(dist.riskSuggestion)}</strong></div>
               </div>
+              <p>Fondo de emergencia acumulado <strong>${fmtMoney(dist.emergencyBalance)}</strong></p>
+              <small>Al marcar este sobre como listo, el aporte de emergencia se suma a tu fondo en Metas. Puedes desmarcarlo para corregirlo.</small>
+              <small>${dist.emergencyTarget > 0 ? 'Meta de emergencia: ' + fmtMoney(dist.emergencyTarget) + ' (3 meses de gastos básicos).' : 'Configura tus gastos básicos para calcular la meta de emergencia.'}</small>
+              <small>${state.core.savings.savingsStrategy === 'emergency'
+                ? 'Se cubre primero lo que falta del fondo.'
+                : 'El 80 % va al fondo y el 20 % a inversión. Cuando completas la meta del fondo, el resto queda disponible para invertir.'} Es una sugerencia.</small>
+            </div>` : ''}
+            ${goal ? `<label>Aporte del remanente libre (%)
+              <input class="input-box" type="number" data-goal-free-percent data-goal="${esc(goal.id)}"
+                min="0" max="${freeLimit}" step="1" placeholder="Sugerido" value="${goal.freePercent ?? ''}" />
+            </label><p class="txt-sec">Disponible para esta meta: hasta ${freeLimit} %. Borra el valor para usar el aporte sugerido. El cambio solo afecta el reparto automático libre.</p>` : ''}
+            <p class="txt-sec">${isGoal ? `Aporte mensual estimado: ${fmtMoney(it.projectedMonthly)} · Para tu plazo original: ${fmtMoney(it.recommendedMonthly)} al mes` : esc(it.desc)}</p>
+            <div class="flex items-center gap-8 flex-wrap">
+              ${it.mode === 'unused' && !isDone ? '' : `<button type="button" class="check-circle ${isDone ? 'checked' : ''}" data-check="${esc(it.id)}" aria-pressed="${isDone}" aria-label="${isDone ? 'Desmarcar' : 'Marcar'} ${esc(it.name)}">
+                ${isDone ? icon('check') : ''}
+              </button>`}
+              ${it.id === 'savings' && it.mode !== 'unused' ? `<small>${isDone ? 'Ahorro confirmado' : 'Confirmar ahorro'}</small>` : ''}
+              ${pillHtml}
+              ${it.id === 'savings' ? '<button type="button" class="btn-secondary edit-item-btn" data-type="core" data-id="savings">Editar ahorro</button>' : ''}
+              ${isGoal || it.id === 'savings' ? '' : `<button type="button" class="btn-secondary" data-envelope-expense="${esc(it.id)}">Registrar gasto</button>`}
             </div>
-          </details>
+          </div>
+        </details>
         `;
-      }).join('');
-    }
+    }).join('');
 
     const unusedSec = document.getElementById('unusedSection');
     const unusedList = document.getElementById('unusedList');
-    if (dist.unusedItems.length > 0) {
+    if (unusedItems.length > 0) {
       unusedSec.classList.remove('hidden');
-      document.getElementById('unusedCountLabel').textContent = ` En "No uso" (${dist.unusedItems.length})`;
+      document.getElementById('unusedCountLabel').textContent = ` En "No uso" (${unusedItems.length})`;
       document.getElementById('unusedChevron').textContent = state.unusedExpanded ? 'Ocultar' : 'Ver / Activar';
       unusedList.classList.toggle('hidden', !state.unusedExpanded);
 
-      unusedList.innerHTML = dist.unusedItems.map(it => `
+      unusedList.innerHTML = unusedItems.map(it => `
         <button type="button" class="chip-btn reactivate-btn" data-type="${it.type}" data-id="${it.id}">
           ${icon(savedIconName(it.emoji))} ${esc(it.name)} <span class="txt-blue">+</span>
         </button>
@@ -445,7 +452,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
 
             <div class="flex items-center gap-8">
               <label for="debtExtraSimInput" class="txt-sec" style="font-size:0.8125rem;font-weight:700;">Abono adicional por mes</label>
-              <input id="debtExtraSimInput" type="text" inputmode="numeric" value="${state.debtSim.extraMonthly > 0 ? fmtInput(state.debtSim.extraMonthly) : ''}" placeholder="0" class="input-box" style="padding:0.45rem 0.65rem;font-size:0.84375rem;font-weight:800;" />
+              <input id="debtExtraSimInput" type="text" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}" value="${state.debtSim.extraMonthly > 0 ? fmtInput(state.debtSim.extraMonthly) : ''}" placeholder="0" class="input-box" style="padding:0.45rem 0.65rem;font-size:0.84375rem;font-weight:800;" />
             </div>
 
             <div class="grid-2 mt-8" style="gap:0.45rem;">
@@ -527,15 +534,17 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     const simIn = document.getElementById('debtExtraSimInput');
     if (simIn) {
       simIn.addEventListener('input', (e) => {
-        const v = parseNum(e.target.value);
-        state.debtSim.extraMonthly = v;
-        e.target.value = v > 0 ? fmtInput(v) : '';
+        const amount = editAmount(e.target, state.currency);
+        if (amount === null) return;
+        const { value, selectionStart } = e.target;
+        state.debtSim.extraMonthly = amount;
         saveState();
         renderSplitView();
-        const reIn = document.getElementById('debtExtraSimInput');
-        if (reIn) {
-          reIn.focus();
-          try { reIn.setSelectionRange(reIn.value.length, reIn.value.length); } catch (_) {}
+        const field = document.getElementById('debtExtraSimInput');
+        if (field) {
+          field.value = value;
+          field.focus();
+          field.setSelectionRange(selectionStart, selectionStart);
         }
       });
     }

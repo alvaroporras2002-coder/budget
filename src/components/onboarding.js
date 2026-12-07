@@ -1,8 +1,8 @@
 import { commitmentDate, paymentCadences, paymentDetails } from '../domain/commitments.js';
 import { icon, savedIconName } from './icons.js';
 import { formatDate, getPayPeriod, monthlyShare, normalizeSchedule } from '../domain/calendar.js';
-import { computeDistribution } from '../domain/budget.js';
-import { editColones, fmtMoney, parseNum } from '../domain/format.js';
+import { computeDistribution } from '../domain/budget.js?v=fondo-emergencia';
+import { editAmount, fmtMoney } from '../domain/format.js?v=fondo-emergencia';
 import { convertReportedIncome, syncIncome } from '../state/pay-periods.js?v=moni-design';
 import { CORE_CATEGORIES } from '../state/defaults.js';
 
@@ -12,6 +12,8 @@ const guide = [
   { title: 'Reparte un ingreso extra', icon: 'coins', copy: 'Al guardar un extra, el reparto elegido pasa a Presupuesto. Con Manual decides cuánto recibe cada sobre.', rows: [['Bono recibido', '₡30.000'], ['Carro', '+₡20.000'], ['Salidas', '+₡10.000']] },
   { title: 'Ahorra para una meta', icon: 'flag', copy: 'Cada meta pendiente tiene su propio sobre. Cuando hay otros sobres automáticos, las metas comparten hasta el 15 % del remanente después de los fijos. La proyección usa tu aporte regular.', rows: [['Carro · saldo pendiente', '₡540.000'], ['Aporte mensual estimado', '₡45.000'], ['Proyección', '12 meses']] },
   { title: 'Encuentra tus pagos', icon: 'clock', copy: 'Marca un sobre cuando esté listo. La app celebra y sigues en Presupuesto. Puedes consultar el registro en Historial → Pagos.', rows: [['Sobre Vivienda', 'Marcar como listo'], ['Presupuesto', 'Sobre listo ✓'], ['Historial → Pagos', 'Pago · Vivienda']] },
+  { title: 'Configura tu fondo de emergencia', icon: 'savings', copy: 'En la configuración inicial, indica cuánto tenías reservado y elige una estrategia. La meta usa tres meses de gastos básicos como referencia. Cuando apartes el dinero, marca Ahorro e inversión como listo. MONI suma la parte de emergencias en Metas. Si te equivocaste, desmarca el sobre para retirar ese aporte.', rows: [['Ahorro de este cobro', '₡10,000'], ['Estrategia 80 / 20', '₡8,000 al fondo'], ['Después de marcar como listo', 'Ver avance en Metas']] },
+  { title: 'Ajusta tus sobres automáticos', icon: 'layers', copy: 'En Presupuesto, abre un sobre automático para ajustar su porcentaje. Primero se cubren los pagos fijos y los porcentajes fijados. Las metas con porcentaje personalizado toman su parte del remanente libre y los demás sobres automáticos comparten lo que queda. Borra el porcentaje de una meta para volver al cálculo sugerido según su plazo.', rows: [['Remanente libre', '₡20,000'], ['Meta al 25 % del libre', '₡5,000'], ['Otros sobres automáticos', '₡15,000']] },
   { title: 'Personaliza tu app', icon: 'settings', copy: 'En Ajustes puedes cambiar cuándo cobras, editar categorías y deudas, elegir un tema o descargar un respaldo.', rows: [['Calendario de cobros', 'Frecuencia y fechas'], ['Apariencia', 'Claro u oscuro'], ['Datos', 'Descargar respaldo']] }
 ];
 
@@ -21,6 +23,8 @@ const sceneIcons = [
   ['coins', 'layers', 'flag'],
   ['flag', 'savings', 'car'],
   ['check', 'clock', 'calendar'],
+  ['wallet', 'savings', 'flag'],
+  ['layers', 'budget', 'target'],
   ['settings', 'appearance', 'data']
 ];
 
@@ -51,7 +55,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       currency: state.currency, period: state.payFrequency, salary: state.incomeForecast,
       schedule: { ...state.paySchedule },
       core: Object.fromEntries(Object.entries(state.core).map(([id, value]) => [id,
-        state.onboardingDone ? { ...value } : { ...value, mode: 'unused', lockedPercent: null }
+        state.onboardingDone || id === 'savings' ? { ...value } : { ...value, mode: 'unused', lockedPercent: null }
       ])),
       commitments: state.services.map(item => state.onboardingDone ? { ...item } : { ...item, mode: 'unused', lockedPercent: null }),
       debts: state.debts.filter(item => item.active).map(item => ({
@@ -190,13 +194,14 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
         ...CORE_CATEGORIES.map(item => ({ item: draft.core[item.key], id: item.key, key: 'core.' + item.key, name: item.name, emoji: item.emoji })),
         ...draft.commitments.map((item, index) => ({ item, id: item.id, key: 'commitments.' + index, name: item.name, emoji: item.emoji }))
       ];
-      const inactive = rows.filter(row => row.item.mode === 'unused' && !row.item.custom);
+      const inactive = rows.filter(row => row.id !== 'savings' && row.item.mode === 'unused' && !row.item.custom);
       const active = rows.filter(row => !inactive.includes(row));
-      const customFirst = [...active.filter(row => row.item.custom).reverse(), ...active.filter(row => !row.item.custom)];
+      const customFirst = [...active.filter(row => row.id === 'savings'), ...active.filter(row => row.item.custom).reverse(),
+        ...active.filter(row => row.id !== 'savings' && !row.item.custom)];
       const card = row => envelope(`${icon(savedIconName(row.emoji))} ${esc(row.name || 'Nuevo gasto')}`, row.key, row.item, row.id, row.item.custom);
       return [
         '¿En qué gastas cada mes?',
-        'Empieza por los gastos que ya conoces. Toca un sobre para editarlo.',
+        'Agrega los pagos que ya conoces. Usa Pago fijo si conoces el monto y Automático si quieres repartir lo que quede. Toca un sobre para ajustar su configuración.',
         `<section class="ob-expense-start">
           <button type="button" class="btn-primary" data-add-commitment>+ Agregar gasto</button>
           ${inactive.length ? `<small>Gastos frecuentes</small><div class="ob-expense-shortcuts">
@@ -237,6 +242,16 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       ];
     }
     if (step === 3) return [
+      'Prepara tu fondo de emergencia',
+      'Este fondo te ayuda a cubrir gastos imprevistos. Si ya tenías dinero separado, registra cuánto. Si vas a empezar desde cero, deja el campo en blanco.',
+      money('Saldo inicial del fondo (opcional)', 'core.savings.emergencyBalance', draft.core.savings.emergencyBalance ?? '') +
+      options('Cómo repartir tus próximos aportes', 'core.savings.savingsStrategy', draft.core.savings.savingsStrategy || 'balanced', {
+        balanced: '80 % emergencias · 20 % inversión',
+        emergency: 'Completar el fondo primero'
+      }) +
+      '<p class="design-equivalent">MONI muestra el fondo en Metas. Los nuevos aportes se suman al marcar Ahorro e inversión como listo. El saldo inicial se registra una sola vez, separado de esos aportes.</p>'
+    ];
+    if (step === 4) return [
       '¿Tienes una meta?', 'Separa dinero para algo que te importa.',
       creatingGoal
         ? field('Nombre de la meta', 'goalName', draft.goalName, 'text', 'required maxlength="34"') +
@@ -264,7 +279,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     content.querySelector('video')?.pause?.();
     const inGuide = stage === 'guide';
     modal.classList.toggle('design-setup-mode', !inGuide);
-    const setupSteps = 4;
+    const setupSteps = 5;
     const totalSteps = setupSteps + (startedWithGuide ? guide.length : 0);
     const position = step + 1 + (!inGuide && startedWithGuide ? guide.length : 0);
     document.getElementById('obStepCounter').textContent = `Paso ${position} de ${totalSteps}`;
@@ -272,12 +287,12 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
     back.classList.toggle('hidden', position === 1);
     skip.hidden = !state.onboardingDone && (inGuide || step !== 0);
     skip.textContent = state.onboardingDone ? 'Cerrar' : 'Más tarde';
-    const deferGoal = !inGuide && step === 3 && !creatingGoal;
+    const deferGoal = !inGuide && step === 4 && !creatingGoal;
     next.classList.toggle('btn-primary', !deferGoal);
     next.classList.toggle('btn-secondary', deferGoal);
     next.textContent = inGuide ? 'Siguiente' : step === 2 && debtEditor ? 'Guardar deuda'
       : step === 2 && !draft.debts.length ? 'Continuar sin deudas'
-      : step === 3 ? (creatingGoal ? 'Guardar meta y empezar' : 'Ahora no') : 'Continuar';
+      : step === 4 ? (creatingGoal ? 'Guardar meta y empezar' : 'Ahora no') : 'Continuar';
     const scene = guide[inGuide ? step : step + 1];
     const isBugy = inGuide && step === 0;
     const [title, copy, body] = isBugy ? [
@@ -354,31 +369,10 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       return;
     }
     if (field.hasAttribute('data-money')) {
-      if (draft.currency !== 'USD') {
-        const amount = editColones(field);
-        field.setCustomValidity?.(amount === null ? 'Ingresa un monto válido.' : '');
-        if (amount !== null) target[key] = field.value ? amount : '';
-        renderDebtReserve();
-        return;
-      }
-      const amount = parseNum(value, draft.currency);
-      const valid = !value.trim() || amount > 0 || /^[0.,]+$/.test(value);
-      field.setCustomValidity?.(valid ? '' : 'Ingresa un monto válido.');
-      if (!valid) return;
-      target[key] = value ? amount : '';
+      const amount = editAmount(field, draft.currency);
+      field.setCustomValidity(amount === null ? 'Ingresa un monto válido.' : '');
+      if (amount !== null) target[key] = field.value ? amount : '';
       renderDebtReserve();
-      const decimals = value.match(/\.([0-9]{0,2})$/);
-      const count = decimals?.[1].length || 0;
-      if (value) {
-        const cursor = field.selectionStart ?? value.length;
-        const digitsAfter = value.slice(cursor).replace(/\D/g, '').length;
-        field.value = amount.toLocaleString('en-US', { minimumFractionDigits: count, maximumFractionDigits: 2 })
-          + (decimals && decimals[1] === '' ? '.' : '');
-        let next = field.value.length;
-        let remaining = digitsAfter;
-        while (next > 0 && remaining > 0) if (/\d/.test(field.value[--next])) remaining--;
-        field.setSelectionRange?.(next, next);
-      }
       return;
     }
     target[key] = name === 'hasDebt' ? checked : name === 'schedule.monthlyDay' ? Number(value) : value;
@@ -512,14 +506,14 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
         return;
       }
       const goalStarted = draft.goalName.trim() || moneyValue(draft.goalTarget) || moneyValue(draft.goalSaved);
-      if (step === 3 && (goalStarted || creatingGoal) && (!draft.goalName.trim() || moneyValue(draft.goalTarget) <= 0 ||
+      if (step === 4 && (goalStarted || creatingGoal) && (!draft.goalName.trim() || moneyValue(draft.goalTarget) <= 0 ||
           moneyValue(draft.goalSaved) > moneyValue(draft.goalTarget))) {
         const error = document.getElementById('obError');
         error.textContent = 'Completa el nombre y el monto objetivo. El ahorro inicial debe ser igual o menor que el objetivo.';
         error.hidden = false;
         return;
       }
-      if (step === 3) {
+      if (step === 4) {
         if (applySetup(makeSetup())) close();
         else {
           const error = document.getElementById('obError');
@@ -543,7 +537,7 @@ export function createOnboarding({ state, setBodyLocked, esc, applySetup }) {
       render();
       return;
     }
-    if (stage === 'setup' && step === 3 && creatingGoal) {
+    if (stage === 'setup' && step === 4 && creatingGoal) {
       creatingGoal = false;
       Object.assign(draft, { goalName: '', goalTarget: '', goalSaved: '', goalMonths: 12 });
       render();

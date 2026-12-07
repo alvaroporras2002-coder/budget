@@ -1,3 +1,4 @@
+import { editAmount } from '../domain/format.js?v=fondo-emergencia';
 import { extraTargets } from '../domain/extras.js';
 import { icon } from '../components/icons.js';
 
@@ -67,8 +68,8 @@ export function createView({ computeDistribution, computeExtraPlan, allocateExtr
     if (manual) {
       manualInputs.innerHTML = extraTargets(dist).map(target =>
         `<label class="extra-concept mt-8">${esc(target.name)}
-          <input class="input-box" type="number" inputmode="decimal" min="0" step="${state.currency === 'USD' ? '0.01' : '1'}"
-            data-envelope="${esc(target.key)}" value="${state.extraDraft.manual?.[target.key] || ''}" />
+          <input class="input-box" type="text" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}"
+            data-envelope="${esc(target.key)}" value="${fmtInput(state.extraDraft.manual?.[target.key] || '')}" />
         </label>`).join('') || '<p>No hay sobres activos para repartir este extra.</p>';
       const updateRemaining = () => {
         const { remaining } = allocateExtra(dist);
@@ -79,7 +80,9 @@ export function createView({ computeDistribution, computeExtraPlan, allocateExtr
         const field = event.target;
         if (!field.dataset.envelope) return;
         state.extraDraft.manual ||= {};
-        state.extraDraft.manual[field.dataset.envelope] = field.validity.valid ? (field.valueAsNumber || 0) : 0;
+        const amount = editAmount(field, state.currency);
+        field.setCustomValidity(amount === null ? 'Ingresa un monto válido.' : '');
+        if (amount !== null) state.extraDraft.manual[field.dataset.envelope] = amount;
         updateRemaining();
         saveState();
       };

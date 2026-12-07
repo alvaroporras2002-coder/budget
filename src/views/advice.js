@@ -1,4 +1,4 @@
-import { editColones } from '../domain/format.js';
+import { editAmount } from '../domain/format.js?v=fondo-emergencia';
 import { calculatePosition, projectInterest } from '../domain/investment.js?v=lotaje';
 
 const symbols = [
@@ -11,11 +11,9 @@ const frequency = '<option value="1">Anual</option><option value="4">Trimestral<
 const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 });
 const forex = new Set(['EUR/USD', 'GBP/USD']);
 const accountCurrencies = { USD: 'Dólar estadounidense', CRC: 'Colón costarricense', EUR: 'Euro', GBP: 'Libra esterlina' };
-function readNumber(value, grouped = false) {
-  const text = value.trim().replace(/[\s\u00a0\u202f]/g, '');
-  if (grouped && /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(text)) return Number(text.replaceAll(',', ''));
-  if (grouped && /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(text)) return Number(text.replaceAll('.', '').replace(',', '.'));
-  return /^\d+(?:[.,]\d+)?$/.test(text) ? Number(text.replace(',', '.')) : NaN;
+function readNumber(value) {
+  const text = value.replaceAll(',', '').trim();
+  return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text) ? Number(text) : NaN;
 }
 
 export const markup = `
@@ -44,14 +42,14 @@ export const markup = `
     <form id="positionForm" class="investment-grid">
       <label>Divisa de depósito<select name="currency" class="input-box">${Object.entries(accountCurrencies).map(([id, name]) => `<option value="${id}">${name} (${id})</option>`).join('')}</select></label>
       <label>Stop loss (en pips)<input name="stopPips" class="input-box" inputmode="decimal" value="200" required></label>
-      <label>Saldo de la cuenta<input name="balance" class="input-box" inputmode="decimal" value="100000" required></label>
+      <label>Saldo de la cuenta<input name="balance" class="input-box" inputmode="decimal" value="100,000" required></label>
       <div class="position-risk">
         <label>Riesgo<input name="riskInput" class="input-box" inputmode="decimal" value="2" required></label>
         <label>Modo<select name="riskMode" class="input-box"><option value="percent">%</option><option value="amount">Monto fijo</option></select></label>
       </div>
       <details class="design-contract"><summary>Datos del contrato</summary>
-        <label>Tamaño de 1 pip<input name="pipSize" class="input-box" inputmode="decimal" value="0,0001" required></label>
-        <label>Unidades por lote<input name="unitsPerLot" class="input-box" inputmode="decimal" value="100000" required></label>
+        <label>Tamaño de 1 pip<input name="pipSize" class="input-box" inputmode="decimal" value="0.0001" required></label>
+        <label>Unidades por lote<input name="unitsPerLot" class="input-box" inputmode="decimal" value="100,000" required></label>
       </details>
       <label id="positionConversion" hidden><span id="positionConversionLabel"></span><input name="conversion" class="input-box" inputmode="decimal" disabled></label>
       <button type="submit" class="btn-primary position-submit">Calcular</button>
@@ -80,21 +78,13 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
   }, true);
 
   function grouped(field) {
-    if (state.currency !== 'USD') { editColones(field); return; }
-    const raw = field.value.replaceAll(',', '');
-    if (!/^\d*(\.\d{0,2})?$/.test(raw)) return;
-    const [head, tail] = raw.split('.');
-    const text = head.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (tail === undefined ? '' : '.' + tail);
-    if (text === field.value) return;
-    const after = field.value.slice(field.selectionStart).replaceAll(',', '').length;
-    field.value = text;
-    let caret = text.length;
-    let left = after;
-    while (caret && left) if (text[--caret] !== ',') left--;
-    field.setSelectionRange(caret, caret);
+    const valid = editAmount(field, state.currency) !== null;
+    field.setCustomValidity(valid ? '' : 'Ingresa un monto válido.');
+    return valid;
   }
 
   function saveProjection() {
+    if (!interest.checkValidity()) return;
     const data = new FormData(interest);
     state.marketSim.initialSum = parseNum(data.get('principal'));
     state.marketSim.monthlyContrib = parseNum(data.get('contribution'));
@@ -129,8 +119,10 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
   function updatePositionInstrument() {
     const symbol = selectedMarket.value;
     const isForex = forex.has(symbol);
-    position.elements.pipSize.value = isForex ? '0,0001' : '';
-    position.elements.unitsPerLot.value = isForex ? '100000' : '';
+    position.elements.pipSize.value = isForex ? '0.0001' : '';
+    position.elements.pipSize.setCustomValidity('');
+    position.elements.unitsPerLot.setCustomValidity('');
+    position.elements.unitsPerLot.value = isForex ? '100,000' : '';
     position.querySelector('.design-contract').open = !isForex;
   }
 
@@ -140,7 +132,8 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
     get('positionConversion').hidden = !needsConversion;
     conversionField.disabled = !needsConversion;
     conversionField.required = needsConversion;
-    conversionField.value = code === 'CRC' && state.exchangeRate > 0 ? String(state.exchangeRate) : '';
+    conversionField.value = code === 'CRC' && state.exchangeRate > 0 ? decimal.format(state.exchangeRate) : '';
+    conversionField.setCustomValidity('');
     get('positionConversionLabel').textContent = `Cuántos ${code} vale 1 USD`;
   }
 
@@ -148,9 +141,9 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
     event.preventDefault();
     const { balance, riskInput, riskMode, stopPips, pipSize, unitsPerLot, currency } = position.elements;
     const result = calculatePosition({
-      balance: readNumber(balance.value, true), riskInput: readNumber(riskInput.value, riskMode.value === 'amount'),
+      balance: readNumber(balance.value), riskInput: readNumber(riskInput.value),
       riskMode: riskMode.value, stopPips: readNumber(stopPips.value),
-      pipSize: readNumber(pipSize.value), unitsPerLot: readNumber(unitsPerLot.value, true),
+      pipSize: readNumber(pipSize.value), unitsPerLot: readNumber(unitsPerLot.value),
       conversion: conversionField.disabled ? 1 : readNumber(conversionField.value)
     });
     positionOutput.hidden = false;
@@ -163,7 +156,15 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
       <p>Unidades <strong>${decimal.format(result.units)}</strong></p>
       <p>Dinero en riesgo <strong>${money.format(result.risk)}</strong></p>`;
   });
-  position.addEventListener('input', resetPosition);
+  position.addEventListener('input', event => {
+    const { balance, riskInput, riskMode, stopPips, pipSize, unitsPerLot } = position.elements;
+    if ([balance, riskInput, stopPips, pipSize, unitsPerLot, conversionField].includes(event.target)) {
+      const precision = (event.target === riskInput && riskMode.value === 'amount') ? 2 : 8;
+      const value = editAmount(event.target, 'USD', precision);
+      event.target.setCustomValidity(value === null ? 'Ingresa un número válido.' : '');
+    }
+    resetPosition();
+  });
   position.elements.currency.addEventListener('change', updatePositionCurrency);
   updatePositionInstrument();
   updatePositionCurrency();
@@ -174,7 +175,7 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
   });
   interest.addEventListener('submit', event => event.preventDefault());
   interest.addEventListener('input', event => {
-    if (moneyFields.includes(event.target)) grouped(event.target);
+    if (moneyFields.includes(event.target) && !grouped(event.target)) return;
     renderProjection();
   });
   interest.addEventListener('change', saveProjection);

@@ -1,7 +1,7 @@
-import { goalTransfersForPeriod } from '../domain/budget.js';
+import { goalTransfersForPeriod } from '../domain/budget.js?v=fondo-emergencia';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { movementDate } from '../domain/movements.js';
-import { editColones } from '../domain/format.js';
+import { editAmount } from '../domain/format.js?v=fondo-emergencia';
 import { icon, goalIconName } from '../components/icons.js';
 
 export const markup = `
@@ -10,7 +10,7 @@ export const markup = `
 </main>
 `;
 
-export function createView({ computeDistribution, esc, fmtMoney, openGoalSheet, parseNum, saveState, showToast, state }) {
+export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openGoalSheet, saveState, showToast, state }) {
   function fundingSources(dist) {
     const transfers = goalTransfersForPeriod(state.history, dist.period);
     const { byCategory } = expensesForPeriod(state.expenses, dist.period);
@@ -27,8 +27,9 @@ export function createView({ computeDistribution, esc, fmtMoney, openGoalSheet, 
     const dist = computeDistribution();
     const sources = fundingSources(dist);
     const distributionGoals = new Map(dist.activeItems.filter(item => item.type === 'goal').map(item => [item.goalId, item]));
-    const totalTarget = state.goals.reduce((s, g) => s + g.target, 0);
-    const totalSaved = state.goals.reduce((s, g) => s + g.saved, 0);
+    const totalTarget = state.goals.reduce((s, g) => s + g.target, dist.emergencyTarget);
+    const totalSaved = state.goals.reduce((s, g) => s + g.saved, dist.emergencyBalance);
+    const emergencyProgress = dist.emergencyTarget > 0 ? Math.min(100, 100 * dist.emergencyBalance / dist.emergencyTarget) : 0;
     const overallPct = totalTarget > 0 ? Math.min(100, Math.round((totalSaved / totalTarget) * 100)) : 0;
 
     const cardsHtml = state.goals.map(g => {
@@ -82,10 +83,31 @@ export function createView({ computeDistribution, esc, fmtMoney, openGoalSheet, 
         <strong>${fmtMoney(totalSaved)}</strong>
         <p>ahorrados</p>
       </section>` : ''}
+      <article class="glass-card goal-card">
+        <div class="goal-heading">
+          <span class="goal-icon">${icon('savings')}</span>
+          <div><h2>Fondo de emergencia</h2><p><strong>${fmtMoney(dist.emergencyBalance)}</strong> acumulados</p></div>
+        </div>
+        ${dist.emergencyTarget > 0 ? `<progress class="money-progress" max="100" value="${emergencyProgress}" aria-label="Avance del fondo de emergencia"></progress>
+          <p class="txt-sec">Objetivo de referencia: ${fmtMoney(dist.emergencyTarget)} · 3 meses de gastos básicos</p>`
+          : '<p class="txt-sec">Configura tus gastos básicos para calcular un objetivo de referencia.</p>'}
+        <p class="txt-sec">En Presupuesto, abre Ahorro e inversión y marca el sobre como listo cuando hayas separado el dinero. Aquí verás la parte destinada a emergencias.</p>
+        <details class="secondary-details">
+          <summary>Corregir saldo inicial</summary>
+          <form id="initialEmergencyForm" class="goal-contribution-controls">
+            <label>Saldo antes de tus aportes en MONI
+              <input class="input-box" name="initialBalance" inputmode="${state.currency === 'USD' ? 'decimal' : 'numeric'}"
+                value="${fmtInput(state.core.savings.emergencyBalance || 0)}" required />
+            </label>
+            <p class="txt-sec">Ingresa solo el dinero que ya tenías separado. MONI suma los aportes que confirmaste desde tu sobre.</p>
+            <button class="btn-secondary" type="submit">Guardar saldo inicial</button>
+          </form>
+        </details>
+      </article>
       ${cardsHtml || `
         <section class="empty-state design-goal-empty">
           <span class="design-empty-icon">${icon('target')}</span>
-          <h2>Aún no tienes metas</h2>
+          <h2>Añade una meta personal</h2>
           <p class="txt-sec">Elige un monto objetivo y empieza a ahorrar.</p>
           <button class="btn-primary create-first-goal" type="button">Crear primera meta</button>
         </section>
@@ -99,20 +121,34 @@ export function createView({ computeDistribution, esc, fmtMoney, openGoalSheet, 
       ` : ''}
     `;
 
+    const emergencyForm = document.getElementById('initialEmergencyForm');
+    const initialBalance = emergencyForm.elements.initialBalance;
+    initialBalance.addEventListener('input', () => editAmount(initialBalance, state.currency));
+    emergencyForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const amount = editAmount(initialBalance, state.currency);
+      if (amount === null) { showToast('Ingresa un monto válido'); return; }
+      const previous = state.core.savings.emergencyBalance;
+      state.core.savings.emergencyBalance = amount;
+      if (!saveState()) { state.core.savings.emergencyBalance = previous; return; }
+      renderGoalsView();
+      showToast('Saldo inicial actualizado');
+    });
+
     document.querySelector('.create-first-goal')?.addEventListener('click', () => openGoalSheet());
     document.getElementById('goalsContainer').querySelectorAll('.edit-goal-btn').forEach(b => {
       b.addEventListener('click', () => openGoalSheet(b.dataset.gid));
     });
 
     document.getElementById('goalsContainer').querySelectorAll('.goal-custom-add-input').forEach(inp => {
-      if (state.currency !== 'USD') inp.addEventListener('input', () => editColones(inp));
+      inp.addEventListener('input', () => editAmount(inp, state.currency));
     });
 
     document.getElementById('goalsContainer').querySelectorAll('.goal-add-submit-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const gid = btn.dataset.gid;
         const inp = btn.closest('.goal-contribution').querySelector('.goal-custom-add-input');
-        const addAmt = state.currency === 'USD' ? parseNum(inp.value) : editColones(inp);
+        const addAmt = editAmount(inp, state.currency);
         if (addAmt === null) { showToast('Formato de monto no válido'); return; }
         if (addAmt <= 0) { showToast('Escribe un monto mayor a 0 para sumar'); return; }
         const g = state.goals.find(x => x.id === gid);
