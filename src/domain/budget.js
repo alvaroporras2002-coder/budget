@@ -343,20 +343,10 @@ export function computeDistribution(state, period) {
     }
   });
 
-  let monthlyActiveServices = 0;
-  let activeServicesCount = 0;
-  state.services.forEach(s => {
-    if (s.mode !== 'unused') {
-      activeServicesCount++;
-      monthlyActiveServices += s.mode === 'fixed' ? s.fixedAmount : (amounts[s.id] || 0) * div;
-    }
-  });
-
   const isEnvelopeDone = key => (key === 'savings' && savingsPayments.some(payment => payment.savingsRemainder != null)) ||
     (amounts[key] > 0 ? (paidByEnvelope[key] || 0) >= amounts[key] : Boolean(state.checkedKeys[key] || paidByEnvelope[key]));
   const savingsConfig = state.core.savings;
   const emergencyTarget = savingsConfig.emergencyTarget || monthlyBasics * 3;
-  const riskTarget = savingsConfig.riskTarget || 0;
   const transfersFromSavings = goalTransfersForPeriod(state.history, period).savings || 0;
   let emergencyBalance = savingsConfig.emergencyBalance || 0;
   let riskBalance = savingsConfig.riskBalance || 0;
@@ -381,7 +371,7 @@ export function computeDistribution(state, period) {
   const emergencySuggestion = emergencyUnits / scale;
   const riskSuggestion = (currentSavings - emergencyUnits) / scale;
   return {
-    savingsPayment, savingsManualLimit, emergencyTarget, emergencyBalance, riskTarget, riskBalance, remainingFreePercent, emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, connectedAmt, totalIncome,
+    savingsPayment, savingsManualLimit, emergencyTarget, emergencyBalance, riskBalance, remainingFreePercent, emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, totalIncome,
     activeDebts, totalDebtsPeriod, totalDebtsMonthly, totalDebtBalance, totalDebtInterestMonth,
     allItems, activeItems: allItems.filter(it => it.mode !== 'unused'),
     fixedItems, variableItems, unusedItems,
@@ -389,6 +379,6 @@ export function computeDistribution(state, period) {
     hasShortfall, fixedShortfall, unassignedSurplus,
     isLowPeriod, isHighPeriod, effectiveLowMode,
     amounts, normalizedShare, autoWeights, segments,
-    monthlyBasics, monthlyActiveServices, activeServicesCount
+    monthlyBasics
   };
 }

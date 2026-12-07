@@ -11,15 +11,15 @@ import { themes } from './components/appearance.js';
 import { icon, iconChoices, savedIconName, envelopeIcons } from './components/icons.js';
 import { createFreshZeroState, CORE_CATEGORIES } from './state/defaults.js?v=inversiones-activas';
 import { eraseLocalData, loadState, persistState, selectAccountStorage, STORAGE_KEY, LOCAL_ACCESS_KEY } from './state/storage.js?v=inversiones-activas';
-import { computeDistribution as distribute, proposeGoalAllocation, savingsRemainderTargets } from './domain/budget.js?v=reparto-manual';
+import { computeDistribution as distribute, proposeGoalAllocation, savingsRemainderTargets } from './domain/budget.js?v=limpieza';
 import { analyzeDebt, simulateDebtPayoffPlan as simulateDebts } from './domain/debts.js';
 import { computeExtraPlan as planExtra, allocateExtra as allocateExtraIncome } from './domain/extras.js';
 import { getTotalSavedInHistory as savedInHistory } from './domain/insights.js?v=reparto-manual';
 import { editAmount, esc, fmtInput as inputMoney, fmtMoney as money, getSym as currencySymbol, parseNum as parseMoney } from './domain/format.js?v=fondo-emergencia';
-import * as split from './views/split.js?v=ahorro-compacto';
+import * as split from './views/split.js?v=limpieza';
 import * as extras from './views/extras.js?v=fondo-emergencia';
 import * as goals from './views/goals.js?v=inversiones-activas';
-import * as advice from './views/advice.js?v=conversion';
+import * as advice from './views/advice.js?v=limpieza';
 import * as history from './views/history.js?v=reparto-manual';
 import * as settings from './views/settings.js?v=moni-design';
 
@@ -284,9 +284,6 @@ function syncCurrencyUI() {
 
 }
 
-/* ----------------------------------------------------------------------
-   6. RENDER PESTAÑA 1: DIVIDIR
-   ---------------------------------------------------------------------- */
 function setSegmentedIndex(containerEl, idx) {
   if (!containerEl) return;
   containerEl.setAttribute('data-index', String(idx));
@@ -525,9 +522,6 @@ function applyCurrencyChange(convertAmounts) {
   showToast(`Moneda cambiada a ${state.currency === 'USD' ? 'Dólares ($)' : 'Colones (₡)'}`);
 }
 
-/* ----------------------------------------------------------------------
-   15. NAVEGACIÓN ENTRE 6 PESTAÑAS CON ANIMACIÓN DIRECCIONAL
-   ---------------------------------------------------------------------- */
 function renderActiveTab() {
   if (state.activeTab === 'split') renderSplitView();
   if (state.activeTab === 'extras') renderExtrasView();
@@ -623,9 +617,6 @@ function openExpenseFromHistory(expense) {
   openExpense(null, expense);
 }
 
-/* ----------------------------------------------------------------------
-   16. INICIALIZACIÓN DE EVENTOS REACTIVOS
-   ---------------------------------------------------------------------- */
 function changeEnvelopePayments(history, checks, goalChanges) {
   const previous = { history: state.history, checkedKeys: state.checkedKeys, goals: state.goals };
   state.history = history;
@@ -735,7 +726,6 @@ function initEvents() {
   });
   document.getElementById('settingsCurrencyBtn').addEventListener('click', openCurrencySheet);
 
-  // Perfil reactivo en Ajustes
   document.getElementById('profileNameInput').addEventListener('input', e => {
     state.profile.name = e.target.value;
     saveState();
@@ -760,7 +750,6 @@ function initEvents() {
     });
   });
 
-  // Tamaño de letra reactivo en toda la app
   document.querySelectorAll('#fontScaleControl .segmented-btn').forEach(b => {
     b.addEventListener('click', () => {
       const sc = parseFloat(b.dataset.scale) || 1;
@@ -771,7 +760,6 @@ function initEvents() {
     });
   });
 
-  // Frecuencia reactiva
   document.getElementById('budgetViewFrequency').addEventListener('change', event => {
     const frequency = event.target.value;
     if (['monthly', 'biweekly', 'weekly'].includes(frequency) && frequency !== state.period) {
@@ -779,7 +767,6 @@ function initEvents() {
     }
   });
 
-  // Salario reactivo
   const salIn = document.getElementById('salaryInput');
   const incomeEditor = document.getElementById('incomeEditor');
   const incomeTriggers = [
@@ -1039,7 +1026,6 @@ function initEvents() {
     return true;
   }
 
-  // EXTRAS
   document.getElementById('extraAmountInput').addEventListener('input', e => {
     const v = editMoney(e.target);
     if (v === null) return;
@@ -1091,7 +1077,6 @@ function initEvents() {
     showToast(unassigned ? `Extra guardado · ${fmtMoney(unassigned)} sin asignar` : 'Ingreso extra repartido y guardado');
   });
 
-  // Ajustes: Añadir Otro Gasto
   const goalIconOptions = document.getElementById('goalEmojiInput');
   Object.entries(iconChoices).forEach(([id, label]) => goalIconOptions.appendChild(new Option(label, id)));
   document.querySelectorAll('#inlineCustomModeCtrl .segmented-btn').forEach((b, idx) => {
@@ -1209,7 +1194,6 @@ function initEvents() {
     );
   });
 
-  // Sheet Editar Item
   document.querySelectorAll('#sheetModeControl .segmented-btn').forEach(b => {
     b.addEventListener('click', () => {
       if (!editingItemRef) return;
@@ -1312,7 +1296,6 @@ function initEvents() {
   document.getElementById('sheetDoneBtn').addEventListener('click', closeItemSheet);
   document.getElementById('itemSheet').addEventListener('click', e => { if (e.target.id === 'itemSheet') closeItemSheet(); });
 
-  // Sheet Deuda Detallada
   document.getElementById('debtAmountInput').addEventListener('input', e => {
     editMoney(e.target);
     updateDebtSheetPreview();
@@ -1361,7 +1344,6 @@ function initEvents() {
   document.getElementById('closeDebtSheetBtn').addEventListener('click', closeDebtSheet);
   document.getElementById('debtSheet').addEventListener('click', e => { if (e.target.id === 'debtSheet') closeDebtSheet(); });
 
-  // Sheet Metas
   document.getElementById('goalTargetInput').addEventListener('input', e => {
     editMoney(e.target);
   });
@@ -1405,7 +1387,6 @@ function initEvents() {
   document.getElementById('closeGoalSheetBtn').addEventListener('click', closeGoalSheet);
   document.getElementById('goalSheet').addEventListener('click', e => { if (e.target.id === 'goalSheet') closeGoalSheet(); });
 
-  // Sheet Moneda
   document.querySelectorAll('#currencyTargetControl .segmented-btn').forEach((b, i) => {
     b.addEventListener('click', () => {
       currencyDraft = b.dataset.curr;
@@ -1417,7 +1398,6 @@ function initEvents() {
   document.getElementById('closeCurrencySheetBtn').addEventListener('click', closeCurrencySheet);
   document.getElementById('currencySheet').addEventListener('click', e => { if (e.target.id === 'currencySheet') closeCurrencySheet(); });
 
-  // Confirmación
   document.getElementById('confirmActionBtn').addEventListener('click', () => {
     if (typeof pendingConfirmFn === 'function') pendingConfirmFn();
     closeConfirm();

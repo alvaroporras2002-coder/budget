@@ -88,29 +88,31 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
     return valid;
   }
 
+  function readProjection() {
+    const { principal, contribution, rate, years, deposits, compounding } = interest.elements;
+    return {
+      principal: parseNum(principal.value),
+      contribution: parseNum(contribution.value),
+      rate: Math.max(0, Math.min(100, Number(rate.value) || 0)),
+      years: Math.max(1, Math.min(60, Number(years.value) || 5)),
+      deposits: Number(deposits.value),
+      compounding: Number(compounding.value)
+    };
+  }
+
   function saveProjection() {
     if (!interest.checkValidity()) return;
-    const data = new FormData(interest);
-    state.marketSim.initialSum = parseNum(data.get('principal'));
-    state.marketSim.monthlyContrib = parseNum(data.get('contribution'));
-    state.marketSim.years = Math.max(1, Math.min(60, Number(data.get('years')) || 5));
-    state.marketSim.rate = Math.max(0, Math.min(100, Number(data.get('rate')) || 0));
-    state.marketSim.deposits = Number(data.get('deposits'));
-    state.marketSim.compounding = Number(data.get('compounding'));
+    const { principal, contribution, rate, years, deposits, compounding } = readProjection();
+    Object.assign(state.marketSim, { initialSum: principal, monthlyContrib: contribution, rate, years, deposits, compounding });
     saveState();
   }
 
   function renderProjection() {
-    const deposits = Number(interest.elements.deposits.value);
+    const projection = readProjection();
     get('contributionLabel').firstElementChild.textContent = {
       1: 'Aporte anual', 4: 'Aporte trimestral', 12: 'Aporte mensual', 52: 'Aporte semanal'
-    }[deposits];
-    const result = projectInterest({
-      principal: parseNum(interest.elements.principal.value), contribution: parseNum(interest.elements.contribution.value),
-      rate: Math.max(0, Math.min(100, Number(interest.elements.rate.value) || 0)),
-      years: Math.max(1, Math.min(60, Number(interest.elements.years.value) || 5)),
-      deposits, compounding: Number(interest.elements.compounding.value)
-    });
+    }[projection.deposits];
+    const result = projectInterest(projection);
     get('interestResults').innerHTML = `<span>Monto final estimado</span><strong>${fmtMoney(result.total)}</strong>
       <div class="design-interest-breakdown"><span>Aportes <b>${fmtMoney(result.contributed)}</b></span>
       <span>Intereses <b>${fmtMoney(result.interest)}</b></span></div>`;

@@ -1,6 +1,6 @@
 import { editAmount } from '../domain/format.js?v=fondo-emergencia';
 import { paymentReminder } from '../domain/commitments.js';
-import { goalTransfersForPeriod, savingsRemainderTargets } from '../domain/budget.js?v=reparto-manual';
+import { goalTransfersForPeriod, savingsRemainderTargets } from '../domain/budget.js?v=limpieza';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon, savedIconName, goalIconName } from '../components/icons.js';
 import { formatDate, getPayPeriod, monthlyShare } from '../domain/calendar.js';
@@ -273,7 +273,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
 
     const listEl = document.getElementById('envelopesList');
     const savingsOptionsOpen = listEl.querySelector('#savingsOptions')?.open;
-    const expanded = new Set([...listEl.querySelectorAll('details[open]')].map(card => card.dataset.cardKey));
+    const expanded = new Set([...listEl.querySelectorAll('.envelope-card[open]')].map(card => card.dataset.cardKey));
     const savingsTargets = savingsRemainderTargets(state, dist);
     const savingsPayment = dist.savingsPayment;
     const savingsDestination = savingsTargets.some(item => item.id === savingsPayment?.savingsDestination)
@@ -378,7 +378,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
               </button>`}
               ${it.id === 'savings' && it.mode !== 'unused' ? `<small>${isDone ? 'Ahorro confirmado' : 'Confirmar ahorro'}</small>` : ''}
               ${pillHtml}
-              ${isGoal || it.id === 'savings' ? '' : `<button type="button" class="btn-secondary" data-envelope-expense="${esc(it.id)}">Registrar gasto</button>`}
+              ${isGoal ? '' : `<button type="button" class="btn-secondary" data-envelope-expense="${esc(it.id)}">Registrar gasto</button>`}
             </div>
             ` : ''}
           </div>
