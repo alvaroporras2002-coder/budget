@@ -57,7 +57,11 @@ export function computeDistribution(state, period) {
   const baseIncome = baseSalary + connectedAmt;
   const periodExtras = state.history.filter(entry =>
     entry.kind === 'extra' && belongsToPeriod(entry, period, 'extraPeriodKey') && Array.isArray(entry.allocations));
-  const totalIncome = baseIncome + periodExtras.reduce((sum, entry) => sum + entry.income, 0);
+  const incomeBeforeCarry = baseIncome + periodExtras.reduce((sum, entry) => sum + entry.income, 0);
+
+  const carries = state.history.filter(entry => entry.kind === 'periodClose' && entry.toKey === period.key && Number.isFinite(entry.carryTotal));
+  const carryTotal = carries.reduce((sum, entry) => sum + entry.carryTotal, 0);
+  const totalIncome = incomeBeforeCarry + carryTotal;
 
   const monthlyLowRef = state.currency === 'USD' ? 800 : 400000;
   const monthlyHighRef = state.currency === 'USD' ? 1200 : 600000;
@@ -266,6 +270,15 @@ export function computeDistribution(state, period) {
       manuallyAllocated += row.amount;
     }
   }
+  const carryAmounts = Object.create(null);
+  for (const entry of carries) {
+    for (const row of entry.allocations || []) {
+      if (!activeIds.has(row.key) || !(row.amount > 0)) continue;
+      carryAmounts[row.key] = (carryAmounts[row.key] || 0) + row.amount;
+      manualByEnvelope[row.key] = (manualByEnvelope[row.key] || 0) + row.amount;
+      amounts[row.key] = (amounts[row.key] || 0) + row.amount;
+    }
+  }
   const savingsPayments = payments.filter(entry => entry.envelopeId === 'savings');
   const routedSavings = Object.create(null);
   let savingsOutflow = 0;
@@ -292,7 +305,8 @@ export function computeDistribution(state, period) {
     amounts[item.id] = protectedAmount;
     preserved += protectedAmount - current;
   }
-  let balance = unassignedExtras + heldSavings + Math.max(0, ordinaryBudget - allocated) - manuallyAllocated - preserved
+  const freeCarry = Math.max(0, carryTotal - Object.values(carryAmounts).reduce((sum, amount) => sum + amount, 0));
+  let balance = freeCarry + unassignedExtras + heldSavings + Math.max(0, ordinaryBudget - allocated) - manuallyAllocated - preserved
     - Math.max(0, totalFixedRequired + heldSavings + paidInactiveSavings - baseIncome - Math.max(0, totalFixedRequired - baseIncome));
   if (balance < 0) {
     const adjustable = freeItems.filter(item => !paidByEnvelope[item.id]);
@@ -371,7 +385,7 @@ export function computeDistribution(state, period) {
   const emergencySuggestion = emergencyUnits / scale;
   const riskSuggestion = (currentSavings - emergencyUnits) / scale;
   return {
-    savingsPayment, savingsManualLimit, emergencyTarget, emergencyBalance, riskBalance, remainingFreePercent, emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, totalIncome,
+    carryTotal, carryAmounts, savingsPayment, savingsManualLimit, emergencyTarget, emergencyBalance, riskBalance, remainingFreePercent, emergencySuggestion, riskSuggestion, period, div, payments, paidByEnvelope, isEnvelopeDone, periodExtras, fixedSpending, variableSpending, savings, baseSalary, totalIncome,
     activeDebts, totalDebtsPeriod, totalDebtsMonthly, totalDebtBalance, totalDebtInterestMonth,
     allItems, activeItems: allItems.filter(it => it.mode !== 'unused'),
     fixedItems, variableItems, unusedItems,

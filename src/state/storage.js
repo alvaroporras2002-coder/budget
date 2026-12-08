@@ -178,7 +178,8 @@ export function loadState(state, backup) {
       .filter(row => row && typeof row.id === 'string' && typeof row.title === 'string' &&
         row.title.trim() && ['CRC', 'USD'].includes(row.currency) && Number.isFinite(row.amount) && row.amount > 0)
       .map(row => ({ id: row.id, title: row.title.trim().slice(0, 80),
-        type: Object.hasOwn(savingsProducts.risk, row.type) ? row.type : 'other', currency: row.currency, amount: row.amount }))
+        type: Object.hasOwn(savingsProducts.risk, row.type) ? row.type : 'other', currency: row.currency, amount: row.amount,
+        ...(Number.isFinite(row.currentValue) && row.currentValue >= 0 ? { currentValue: row.currentValue } : {}) }))
       : legacy.riskBalance > 0 ? [{
         id: 'legacy-risk', title: 'Inversión registrada anteriormente', type: legacy.riskProduct?.type || 'other',
         currency: state.currency, amount: legacy.riskBalance

@@ -219,6 +219,7 @@ export const markup = `
     <p class="design-equivalent">Tu presupuesto se guarda en este dispositivo.</p>
     <section class="design-settings-group">
       <h2>Respaldos</h2>
+      <p class="txt-sec">Para mover tu presupuesto, exporta el archivo JSON y ábrelo desde Restaurar respaldo en el otro dispositivo.</p>
       <div class="glass-card row-list">
         <p id="lastBackupDate" class="txt-sec"></p>
         <button id="exportBackupBtn" type="button" class="ledger-row settings-row">${icon('data')}<span>Exportar respaldo</span>${icon('chevron')}</button>
@@ -233,6 +234,7 @@ export const markup = `
         <button id="exportPaymentCalendarBtn" type="button" class="ledger-row settings-row">${icon('calendar')}<span>Exportar recordatorios</span>${icon('chevron')}</button>
       </div>
     </section>
+    <button id="signOutMoniBtn" type="button" class="btn-secondary" hidden>Cerrar sesión</button>
     <button id="deleteMoniAccountBtn" type="button" class="btn-secondary txt-red" hidden>Eliminar cuenta</button>
     <button id="clearAllToZeroBtn" type="button" class="glass-card ledger-row settings-row txt-red"><span>Borrar datos del dispositivo</span>${icon('chevron')}</button>
   </div>

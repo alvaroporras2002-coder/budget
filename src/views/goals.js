@@ -108,7 +108,7 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
             </div>
           </div>
           <progress class="money-progress" max="100" value="${pct}" aria-label="Avance de ${esc(g.name)}"></progress>
-          <p class="txt-sec">Faltan <strong>${fmtMoney(remaining)}</strong>${remaining ? ` · Aporte sugerido: ${fmtMoney(suggestedMonthly)}/mes` : ''}</p>
+          <p class="txt-sec">Faltan <strong>${fmtMoney(remaining)}</strong>${remaining ? ` · Para llegar a tiempo: ${fmtMoney(suggestedMonthly)}/mes` : ''}</p>
           <details class="goal-contribution">
             <summary>
               <span>${pct} %</span><span class="btn-primary">Aportar</span>
@@ -130,7 +130,8 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
           <details class="secondary-details">
             <summary>Detalles de la meta</summary>
             <p class="txt-sec">Plazo previsto: ${g.months} meses</p>
-            ${remaining && projectedMonths ? `<p class="txt-sec">Al ritmo del presupuesto: aprox. ${projectedMonths} meses</p>` : ''}
+            ${remaining && projectedMonths ? `<p class="txt-sec">Con tu reparto actual: ~${projectedMonths} meses</p>` : ''}
+            ${remaining && !projectedMonths ? '<p class="txt-sec">Con tu reparto actual: sin aporte periódico.</p>' : ''}
             <button type="button" class="btn-secondary edit-goal-btn" data-gid="${esc(g.id)}">Editar meta</button>
           </details>
         </article>
@@ -138,6 +139,15 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
     }).join('');
 
     document.getElementById('goalsContainer').innerHTML = `
+      ${emergencyCard(dist.emergencyBalance, dist.emergencyTarget)}
+      ${cardsHtml || `
+        <section class="empty-state design-goal-empty">
+          <span class="design-empty-icon">${icon('target')}</span>
+          <h2>Añade una meta personal</h2>
+          <p class="txt-sec">Elige un monto objetivo y empieza a ahorrar.</p>
+          <button class="btn-primary create-first-goal" type="button">Crear primera meta</button>
+        </section>
+      `}
       ${totalSaved || state.goals.length ? `<section class="balance-hero goals-hero ux-goals-total">
         <strong>${fmtMoney(totalSaved)}</strong>
         <p>en ahorro y metas</p>
@@ -149,15 +159,6 @@ export function createView({ computeDistribution, esc, fmtInput, fmtMoney, openG
           <progress class="money-progress" value="${overallPct}" max="100" aria-label="Avance total"></progress>
         </details>
       ` : ''}
-      ${emergencyCard(dist.emergencyBalance, dist.emergencyTarget)}
-      ${cardsHtml || `
-        <section class="empty-state design-goal-empty">
-          <span class="design-empty-icon">${icon('target')}</span>
-          <h2>Añade una meta personal</h2>
-          <p class="txt-sec">Elige un monto objetivo y empieza a ahorrar.</p>
-          <button class="btn-primary create-first-goal" type="button">Crear primera meta</button>
-        </section>
-      `}
     `;
 
     document.querySelectorAll('[data-savings-form]').forEach(form => {

@@ -1,0 +1,32 @@
+.moni-spendable {
+  border: 0;
+  border-bottom: 1px dotted currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 .15rem;
+}
+.moni-review-card { display: grid; gap: .75rem; }
+.moni-review-card h2, .moni-review-card p { margin: 0; }
+.moni-review-card h2 { font-size: 1rem; }
+.moni-review-card details { border-top: 1px solid var(--separator); padding-top: .7rem; }
+.moni-review-card label, .moni-movement-filters label { display: grid; gap: .35rem; }
+.moni-review-totals { display: grid; gap: .36rem; margin: .75rem 0; }
+.moni-review-totals div { display: flex; justify-content: space-between; gap: .7rem; }
+.moni-review-totals dd, .moni-envelope-breakdown dd { margin: 0; font-weight: 750; }
+.moni-review-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.moni-review-scroll { max-width: 100%; overflow-x: auto; }
+.moni-review-scroll table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.moni-review-scroll td, .moni-review-scroll th { text-align: right; border-bottom: 1px solid var(--separator); padding: .55rem .38rem; }
+.moni-review-scroll th:first-child { text-align: left; }
+.moni-envelope-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .5rem 0; font-size: .82rem; }
+.moni-envelope-breakdown div { padding: .5rem; border-radius: .6rem; background: var(--fill-soft); overflow-wrap: anywhere; }
+.moni-movement-filters { display: grid; gap: .5rem; }
+.moni-password-rules li span { font-weight: 750; }
+.moni-password-rules li[data-met="true"] span { color: var(--ios-green); }
+#budgetReviewDialog { max-height: min(85dvh, 48rem); overflow: auto; }
+.ux-available > .moni-spendable {
+  justify-self: start;
+  font-size: clamp(1.35rem, 5vw, 2rem);
+  font-variant-numeric: tabular-nums;
+}

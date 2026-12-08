@@ -1,5 +1,6 @@
 export function getTotalSavedInHistory(state) {
   return state.history.reduce((sum, item) => {
+    if (item.kind === 'periodClose') return sum + (item.closeGoalCredit || 0);
     if (item.kind === 'goal') return sum + (item.income || 0);
     if (item.kind !== 'envelopePayment') return sum;
     if (item.envelopeId?.startsWith('goal:')) return sum + (item.income || 0);

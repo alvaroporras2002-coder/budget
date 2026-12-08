@@ -1,3 +1,4 @@
+import { createPeriodReview } from './components/period-review.js';
 import { createTour } from './components/tour.js?v=recorrido-corregido';
 import { connectFirebaseAccess } from './state/firebase-access.js?v=recorrido-corregido';
 import { movementDate } from './domain/movements.js';
@@ -52,9 +53,10 @@ document.querySelectorAll('.tab-btn').forEach(button => {
 
 const renderCalendar = createCalendarControls({ state, getPeriod: () => activePayPeriod, changePeriod, previewPaySchedule });
 const renderSplitView = split.createView({
-  renderCalendar, toggleEnvelopePayment,
+  renderCalendar, toggleEnvelopePayment, renderPeriodReview: dist => renderPeriodReview(dist),
   analyzeDebt, computeDistribution, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, saveState, setSegmentedIndex, simulateDebtPayoffPlan, state, syncCurrencyUI
 });
+const renderPeriodReview = createPeriodReview({ state, computeDistribution, fmtMoney, esc, saveState, showToast, refresh: renderSplitView });
 const { openExpense } = createExpenseLog({
   state, computeDistribution, fmtMoney, saveState, showToast, renderSplitView
 });
@@ -500,6 +502,12 @@ function applyCurrencyChange(convertAmounts) {
     if (state.connectedExtra) state.connectedExtra.amount = conv(state.connectedExtra.amount);
     state.history.forEach(h => {
       h.income = conv(h.income);
+      if (h.kind === 'periodClose') {
+        for (const key of Object.keys(h.summary || {})) h.summary[key] = Math.sign(h.summary[key]) * conv(Math.abs(h.summary[key]));
+        const assignedBefore = (h.allocations || []).reduce((sum, row) => sum + row.amount, 0);
+        h.carryTotal = conv(Math.max(0, h.carryTotal - assignedBefore)) + (h.allocations || []).reduce((sum, row) => sum + conv(row.amount), 0);
+        h.closeGoalCredit = conv(h.closeGoalCredit);
+      }
       if (h.savingsAmount) h.savingsAmount = conv(h.savingsAmount);
       if (h.emergencyCredit) h.emergencyCredit = conv(h.emergencyCredit);
       if (h.riskCredit) h.riskCredit = conv(h.riskCredit);
@@ -586,6 +594,7 @@ function renderBackupDate() {
 function setSettingsSection(section, focusHeading = true) {
   if (section === 'data') renderBackupDate();
   document.getElementById('deleteMoniAccountBtn').hidden = !activeAccountUid;
+  document.getElementById('signOutMoniBtn').hidden = !activeAccountUid;
   const back = document.getElementById('settingsBackBtn');
   back.hidden = state.activeTab !== 'settings';
   back.dataset.section = section;
@@ -1205,7 +1214,7 @@ function initEvents() {
         throw new Error('Respaldo inválido');
       }
       const period = activatePeriod(restored);
-      const details = `${restored.history.length} registros, ${restored.goals.length} metas y ${restored.debts.length} deudas.`;
+      const details = `${restored.history.length} registros, ${restored.expenses.length} gastos, ${restored.goals.length} metas, ${restored.debts.length} deudas y ${restored.investments.length} inversiones.`;
       openConfirm('¿Restaurar respaldo?', `${file.name} · ${details} Este archivo reemplazará los datos de MONI en este dispositivo.`, 'Restaurar', () => {
         rememberPeriod(restored);
         if (!persistState(restored)) { showToast('No se pudo restaurar el respaldo'); return; }
@@ -1219,6 +1228,11 @@ function initEvents() {
     } catch {
       showToast('El archivo no es un respaldo válido de MONI');
     }
+  });
+  document.getElementById('signOutMoniBtn').addEventListener('click', async () => {
+    if (!activeAccountUid || !accountAccess) return;
+    try { await accountAccess.signOut(); window.location.reload(); }
+    catch { showToast('No se pudo cerrar sesión.'); }
   });
   document.getElementById('deleteMoniAccountBtn').addEventListener('click', () => {
     if (!activeAccountUid || !accountAccess?.deleteAccount) return;
@@ -1479,7 +1493,23 @@ function initAccess() {
   const status = document.getElementById('authStatus');
   const name = document.getElementById('authName');
   const screen = document.getElementById('authScreen');
-  const defaultStatus = status.textContent;
+  const hostless = location.protocol === 'file:';
+  const defaultStatus = hostless
+    ? 'Para acceder con tu cuenta, abre MONI desde un sitio HTTPS autorizado. Puedes empezar sin cuenta aquí.'
+    : status.textContent;
+  const reset = document.getElementById('authResetPassword');
+  const showPassword = document.getElementById('authShowPassword');
+  showPassword.addEventListener('click', () => {
+    const showing = password.type === 'password';
+    password.type = confirmation.type = showing ? 'text' : 'password';
+    showPassword.textContent = showing ? 'Ocultar contraseña' : 'Mostrar contraseña';
+    showPassword.setAttribute('aria-pressed', String(showing));
+  });
+  form.addEventListener('reset', () => {
+    password.type = confirmation.type = 'password';
+    showPassword.textContent = 'Mostrar contraseña';
+    showPassword.setAttribute('aria-pressed', 'false');
+  });
   document.getElementById('authResetPassword').addEventListener('click', async () => {
     const email = document.getElementById('authEmail');
     if (!email.value.trim() || !email.reportValidity()) { email.focus(); return; }
@@ -1504,9 +1534,13 @@ function initAccess() {
   function validateRegistrationPassword() {
     const signup = screen.dataset.mode === 'signup';
     const value = password.value;
-    const valid = Array.from(value).length >= 16 && /\p{Lu}/u.test(value) &&
-      /\p{Ll}/u.test(value) && /[0-9]/.test(value) &&
-      /[\p{P}\p{S}]/u.test(value) && !/[\s\p{C}]/u.test(value);
+    const passes = [Array.from(value).length >= 16, /\p{Lu}/u.test(value), /\p{Ll}/u.test(value),
+      /[0-9]/.test(value), /[\p{P}\p{S}]/u.test(value), !!value && !/[\s\p{C}]/u.test(value)];
+    rules.querySelectorAll('[data-password-check]').forEach((item, index) => {
+      item.dataset.met = String(passes[index]);
+      item.querySelector('span').textContent = passes[index] ? 'Cumplido' : 'Pendiente';
+    });
+    const valid = passes.every(Boolean);
     password.setCustomValidity?.(signup && !valid ? 'Cumple todas las reglas de la contraseña.' : '');
     confirmation.setCustomValidity?.(signup && confirmation.value !== value ? 'Las contraseñas deben coincidir.' : '');
     return !signup || (valid && confirmation.value === value);
@@ -1548,6 +1582,7 @@ function initAccess() {
     document.getElementById('authGoogleLabel').textContent = signup ? 'Registrarme con Google' : 'Iniciar sesión con Google';
     face.hidden = signup || !accountAccess?.signInWithFaceId;
     rules.hidden = !signup;
+    reset.hidden = signup;
     confirmation.disabled = !signup;
     confirmation.required = signup;
     confirmation.value = '';
@@ -1634,6 +1669,11 @@ function initAccess() {
     }
   });
   if (localMode) showLocalApp();
+  if (hostless) {
+    status.textContent = defaultStatus;
+    ['authSubmit', 'authGoogle', 'authResetPassword'].forEach(id => { document.getElementById(id).disabled = true; });
+    return;
+  }
   connectFirebaseAccess().then(access => {
     accountAccess = access;
     face.hidden = !access.signInWithFaceId || screen.dataset.mode === 'signup';
@@ -1647,4 +1687,4 @@ function initAccess() {
   });
 }
 
-initAccess();
+showLocalApp();

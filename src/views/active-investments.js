@@ -1,4 +1,4 @@
-import { todayDate } from '../domain/calendar.js';
+import { formatDate } from '../domain/calendar.js';
 import { editAmount, esc, fmtInput, fmtMoney } from '../domain/format.js?v=fondo-emergencia';
 import { savingsProducts } from '../domain/savings.js';
 import { cachedExchangeRate, refreshExchangeRate } from '../domain/exchange-rate.js';
@@ -8,7 +8,7 @@ const types = savingsProducts.risk;
 export const activeInvestmentsMarkup = `
   <section class="investment-tool" data-invest-panel="active" hidden>
     <div class="balance-hero investment-total">
-      <span>Total invertido por moneda</span>
+      <span>Capital aportado por moneda</span>
       <div id="investmentTotals"></div>
       <p id="investmentFx" class="txt-sec" aria-live="polite"></p>
       <small id="investmentFxAge" class="txt-sec" hidden></small>
@@ -27,7 +27,8 @@ export const activeInvestmentsMarkup = `
         <label>Moneda<select class="input-box" name="currency">
           <option value="CRC">Colones (CRC)</option><option value="USD">Dólares (USD)</option>
         </select></label>
-        <label>Monto invertido<input class="input-box" name="amount" inputmode="decimal" required></label>
+        <label>Capital aportado<input class="input-box" name="amount" inputmode="decimal" required></label>
+        <label>Valor actual (opcional)<input class="input-box" name="currentValue" inputmode="decimal" placeholder="Sin registrar"></label>
         <div class="expense-actions">
           <button type="button" class="btn-secondary txt-red" data-remove-investment hidden>Eliminar</button>
           <button type="submit" class="btn-primary">Guardar inversión</button>
@@ -40,7 +41,7 @@ export function createActiveInvestments({ state, saveState, computeDistribution 
   const get = id => document.getElementById(id);
   const dialog = get('activeInvestmentDialog');
   const form = dialog.querySelector('form');
-  const { title, type, currency, amount } = form.elements;
+  const { title, type, currency, amount, currentValue } = form.elements;
   const list = get('activeInvestmentList');
   const remove = form.querySelector('[data-remove-investment]');
   let editingId = null;
@@ -57,8 +58,8 @@ export function createActiveInvestments({ state, saveState, computeDistribution 
     ` : '';
     list.innerHTML = rows.length ? rows.map(row => `
       <button type="button" class="investment-row" data-edit-investment="${esc(row.id)}">
-        <span><strong>${esc(row.title)}</strong><small>${types[row.type]} · ${row.currency}</small></span>
-        <strong>${fmtMoney(row.amount, row.currency)} <span aria-hidden="true">›</span></strong>
+        <span><strong>${esc(row.title)}</strong><small>${types[row.type]} · ${row.currency}</small>${row.currentValue != null ? `<small>Valor actual registrado: ${fmtMoney(row.currentValue, row.currency)}</small>` : ''}</span>
+        <strong>Capital ${fmtMoney(row.amount, row.currency)} <span aria-hidden="true">›</span></strong>
       </button>`).join('') : '<p class="txt-sec">Agrega una inversión para llevar el registro de tu capital invertido.</p>';
   }
 
@@ -67,8 +68,8 @@ export function createActiveInvestments({ state, saveState, computeDistribution 
       ? `US$1 = ${fmtMoney(quote.rate, 'CRC')}`
       : 'Tipo de cambio no disponible. Se consultará de nuevo automáticamente.';
     const age = get('investmentFxAge');
-    age.hidden = !quote || quote.date >= todayDate();
-    age.textContent = age.hidden ? '' : 'Última cotización guardada';
+    age.hidden = !quote;
+    age.textContent = quote ? `Tipo de cambio del ${formatDate(quote.date)}` : '';
     renderList();
   }
 
@@ -86,6 +87,8 @@ export function createActiveInvestments({ state, saveState, computeDistribution 
     currency.value = row?.currency ?? state.currency;
     amount.value = row ? fmtInput(row.amount, row.currency) : '';
     amount.setCustomValidity('');
+    currentValue.value = row?.currentValue != null ? fmtInput(row.currentValue, row.currency) : '';
+    currentValue.setCustomValidity('');
     remove.hidden = !row;
     remove.textContent = 'Eliminar';
     dialog.showModal();
@@ -99,12 +102,19 @@ export function createActiveInvestments({ state, saveState, computeDistribution 
     return value;
   };
   amount.addEventListener('input', validateAmount);
+  const validateCurrentValue = () => {
+    const value = currentValue.value.trim() === '' ? undefined : editAmount(currentValue, currency.value);
+    currentValue.setCustomValidity(value === null ? 'Ingresa un valor válido o deja el campo vacío.' : '');
+    return value;
+  };
+  currentValue.addEventListener('input', validateCurrentValue);
   title.addEventListener('input', () => title.setCustomValidity(''));
   currency.addEventListener('change', () => {
     // Changing the currency changes the label. It leaves the typed number available for correction.
     const match = amount.value.match(/^([\d,]+)(?:\.\d*)?$/);
     if (currency.value === 'CRC' && match) amount.value = match[1];
     validateAmount();
+    validateCurrentValue();
   });
   list.addEventListener('click', event => {
     const id = event.target.closest('[data-edit-investment]')?.dataset.editInvestment;
@@ -114,12 +124,13 @@ export function createActiveInvestments({ state, saveState, computeDistribution 
   form.addEventListener('submit', event => {
     event.preventDefault();
     const value = validateAmount();
+    const marketValue = validateCurrentValue();
     const name = title.value.trim();
     title.setCustomValidity(name ? '' : 'Ingresa un nombre.');
     if (!form.reportValidity()) return;
     const before = state.investments;
     const record = { id: editingId ?? globalThis.crypto.randomUUID(), title: name, type: type.value,
-      currency: currency.value, amount: value };
+      currency: currency.value, amount: value, currentValue: marketValue };
     state.investments = editingId ? before.map(row => row.id === editingId ? record : row) : [...before, record];
     if (!saveState()) { state.investments = before; return; }
     dialog.close();

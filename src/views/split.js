@@ -1,11 +1,13 @@
 import { editAmount } from '../domain/format.js?v=fondo-emergencia';
+import { periodReviewMarkup } from '../components/period-review.js';
+import { dueCommitments, periodClosing, reviewPeriod, rounded } from '../domain/period-review.js';
 import { paymentReminder } from '../domain/commitments.js';
-import { goalTransfersForPeriod, savingsRemainderTargets } from '../domain/budget.js?v=limpieza';
+import { savingsRemainderTargets } from '../domain/budget.js?v=limpieza';
 import { expensesForPeriod } from '../domain/expenses.js';
 import { envelopeIcons, icon, savedIconName, goalIconName } from '../components/icons.js';
 import { formatDate, getPayPeriod, monthlyShare } from '../domain/calendar.js';
 import { calendarMarkup } from '../components/pay-calendar.js?v=moni-design';
-import { convertReportedIncome, reportedIncomeForPeriod } from '../state/pay-periods.js?v=moni-design';
+import { convertReportedIncome } from '../state/pay-periods.js?v=moni-design';
 
 const frequencyLabel = { monthly: 'Mensual', biweekly: 'Quincenal', weekly: 'Semanal' };
 import { expenseMarkup } from '../components/expense-log.js?v=moni-design';
@@ -41,9 +43,10 @@ export const markup = `
 
   <section class="glass-card p-16 ux-available">
     <span id="spendableLabel">Disponible para gastar</span>
-    <strong id="spendableAmount">—</strong>
+    <button id="spendableDetails" type="button" class="moni-spendable" aria-label="Ver desglose del disponible"><strong id="spendableAmount">—</strong></button>
     <small id="spendableHint">Reporta tu cobro para calcularlo.</small>
   </section>
+  ${periodReviewMarkup}
   <section class="budget-totals" aria-label="Movimientos del período">
     <button type="button" id="editIncomeBtn" aria-controls="incomeEditor" aria-expanded="false" aria-label="Editar ingreso recibido">
       <span id="budgetIncomeLabel">Ingreso previsto</span><strong id="receivedBudgetAmount">₡0</strong>
@@ -186,39 +189,36 @@ export const markup = `
 `;
 
 export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fmtMoney, openDebtSheet, openItemSheet, saveState, simulateDebtPayoffPlan, state, syncCurrencyUI,
-  renderCalendar, toggleEnvelopePayment }) {
+  renderCalendar, toggleEnvelopePayment, renderPeriodReview }) {
   function renderSplitView() {
     const dist = computeDistribution();
     syncCurrencyUI();
     renderCalendar(dist.period);
     const expenses = expensesForPeriod(state.expenses, dist.period);
 
-    const paid = key => Math.max(expenses.byCategory[key] || 0, dist.paidByEnvelope[key] || 0);
-    const spending = expenses.total + Object.entries(dist.paidByEnvelope).reduce((sum, [key, amount]) =>
-      sum + Math.max(0, amount - (expenses.byCategory[key] || 0)), 0);
-    const reserved = new Set(dist.fixedItems.map(item => item.id));
-    for (const item of dist.activeItems) if (item.id === 'savings' || item.type === 'goal') reserved.add(item.id);
-    if (dist.activeDebts.length) reserved.add('debts');
-    const transfers = goalTransfersForPeriod(state.history, dist.period);
-    const transferred = Object.values(transfers).reduce((sum, amount) => sum + amount, 0);
-    const committed = [...reserved].reduce((sum, key) => sum + Math.max(0, (dist.amounts[key] || 0) - paid(key) - (transfers[key] || 0)), 0);
-    document.getElementById('committedBudgetAmount').textContent = fmtMoney(committed);
+    const review = reviewPeriod(state, dist);
+    const { paid, transfers, transferred, committed, reported } = review;
+    const closing = periodClosing(state, dist.period.key);
+    const spending = review.spent;
+    renderPeriodReview(dist);
+    document.getElementById('committedBudgetAmount').textContent = fmtMoney(closing ? 0 : committed);
     document.getElementById('spentBudgetAmount').textContent = fmtMoney(spending);
-    const reported = reportedIncomeForPeriod(state, dist.period);
-    const available = Math.round((dist.totalIncome - committed - spending - transferred) * 100) / 100;
-    document.getElementById('spendableLabel').textContent = available < 0 && reported ? 'Faltante del período' : 'Disponible para gastar';
-    document.getElementById('spendableAmount').textContent = reported ? fmtMoney(Math.abs(available)) : '—';
-    document.getElementById('spendableHint').textContent = reported
-      ? 'Ingresos de esta vista menos reservas, gastos y transferencias.'
+    const deductions = closing ? closing.carryTotal + closing.closeGoalCredit : committed;
+    const available = rounded(review.forecastCash - deductions);
+    const hasCash = Boolean(reported || review.extra || review.incoming);
+    document.getElementById('spendableLabel').textContent = available < 0 && hasCash ? 'Faltante del período' : 'Disponible para gastar';
+    document.getElementById('spendableAmount').textContent = hasCash ? fmtMoney(Math.abs(available)) : '—';
+    document.getElementById('spendableHint').textContent = hasCash
+      ? 'Toca el monto para ver el desglose.'
       : 'Reporta tu cobro para calcularlo.';
     document.getElementById('budgetHeroLabel').textContent = reported && !reported.exact
-      ? 'Equivalente ' + frequencyLabel[state.period].toLowerCase() : 'Pago reportado';
+      ? 'Equivalente estimado · ' + frequencyLabel[state.period].toLowerCase() : 'Dinero recibido';
     document.getElementById('availableBudgetAmount').textContent = reported ? fmtMoney(reported.amount) : 'Sin reportar';
     const origin = document.getElementById('reportedIncomeOrigin');
     origin.hidden = !reported;
     origin.textContent = reported ? `Cobro ${frequencyLabel[reported.frequency].toLowerCase()}${reported.record.periodStart ? ' · ' + formatDate(reported.record.periodStart) : ''}` : '';
     document.getElementById('equivalentIncome').hidden = !reported || reported.exact;
-    document.getElementById('equivalentIncomeLabel').textContent = `Cobro original ${reported ? '· ' + frequencyLabel[reported.frequency].toLowerCase() : ''}`;
+    document.getElementById('equivalentIncomeLabel').textContent = `Dinero recibido en el cobro original ${reported ? '· ' + frequencyLabel[reported.frequency].toLowerCase() : ''}`;
     document.getElementById('equivalentIncomeAmount').textContent = reported ? fmtMoney(reported.original) : '';
     document.getElementById('budgetViewFrequency').value = state.period;
     document.querySelectorAll('[data-view-frequency]').forEach(button => {
@@ -348,6 +348,11 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
             <span class="design-envelope-right"><strong>${fmtMoney(amt - paid(it.id) - (transfers[it.id] || 0))}</strong><small class="sr-only">disponible</small>${icon('chevron')}</span>
           </summary>
           <div class="envelope-actions">
+            <dl class="moni-envelope-breakdown">
+              <div><dt>Asignado</dt><dd>${fmtMoney(amt)}</dd></div>
+              <div><dt>${it.id === 'savings' || isGoal ? 'Confirmado' : 'Gastado'}</dt><dd>${fmtMoney(paid(it.id))}</dd></div>
+              <div><dt>Disponible</dt><dd>${fmtMoney(amt - paid(it.id) - (transfers[it.id] || 0))}</dd></div>
+            </dl>
             ${envelopeExpenses.length ? `<ul class="design-envelope-movements">${envelopeExpenses.map(expense => `<li><span>${esc(expense.note || formatDate(expense.date))}</span><strong>${fmtMoney(expense.amount)}</strong></li>`).join('')}</ul>` : ''}
             ${it.id === 'savings' ? `<div class="savings-suggestion savings-compact">
               <div class="savings-progress-summary"><strong>${savingsPayment ? 'Reparto registrado' : 'Reparto de este cobro'}</strong>${pillHtml}</div>
@@ -469,6 +474,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
     const activeCount = dist.activeDebts.length;
     const isDone = dist.isEnvelopeDone('debts');
     const fixedTag = 'Fijo';
+    const obligations = new Map(dueCommitments(state, dist, reviewPeriod(state, dist)).filter(row => row.key === 'debts').map(row => [row.id, row]));
     const sim = simulateDebtPayoffPlan(state.debtSim.extraMonthly, state.debtSim.strategy);
 
     const detailsHtml = state.debtsExpanded ? `
@@ -476,6 +482,7 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
         ${state.debts.length === 0
           ? `<p class="txt-sec" style="font-size:0.78125rem;margin:0;">Sin deudas registradas (0). Agrega una cuando la necesites con cuota, saldo y tasa.</p>`
           : state.debts.map(d => {
+              const debt = obligations.get(d.id);
               const pAmt = monthlyShare(d.amount, dist.period, state.currency);
               const info = analyzeDebt(d);
               return `
@@ -492,7 +499,8 @@ export function createView({ analyzeDebt, computeDistribution, esc, fmtInput, fm
                   </div>
                   ${d.active ? `
                     <div class="flex items-center justify-between flex-wrap gap-6 mt-6 txt-sec" style="font-size:0.6875rem;">
-                      ${d.dueDay ? `<span>${paymentReminder(d, dist.period)}</span>` : ''}
+                      ${debt?.due ? `<span>Vence el ${formatDate(debt.due)}</span>` : '<span>Fecha por configurar</span>'}
+                      ${debt ? `<span>Cuota completa <strong>${fmtMoney(debt.quota)}</strong> · Ya apartado (est.) <strong>${fmtMoney(debt.reserved)}</strong> · Falta por cubrir <strong>${fmtMoney(debt.missing)}</strong></span>` : ''}
                       <span>Saldo: <strong>${fmtMoney(info.bal)}</strong> · Tasa: <strong>${info.apr === null ? 'Por completar' : info.apr + '%'}</strong></span>
                       ${info.payoffLabel ? `<span>Fin estimado: <strong>${info.payoffLabel}</strong></span>` : ''}
                     </div>

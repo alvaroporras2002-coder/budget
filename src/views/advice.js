@@ -27,12 +27,13 @@ export const markup = `
   <section class="investment-tool design-invest-tool" data-invest-panel="interest">
     <div class="balance-hero design-interest-summary" id="interestResults" aria-live="polite"></div>
     <div id="interestChart" class="investment-chart"></div>
+    <details id="interestAnnual" class="glass-card p-16" hidden><summary>Evolución por año</summary><div id="interestAnnualRows" class="moni-review-scroll"></div></details>
     <p class="txt-sec">Proyección educativa con tasa constante y aportes al cierre de cada período.</p>
     <form id="interestForm" class="investment-grid">
       <label>Monto inicial<input name="principal" class="input-box" inputmode="decimal" placeholder="0"></label>
       <label id="contributionLabel"><span>Aporte mensual</span><input name="contribution" class="input-box" inputmode="decimal" placeholder="0"></label>
       <button id="useMonthlySavings" type="button" class="text-control ux-use-savings">Usar mi ahorro mensual estimado</button>
-      <label>Tasa anual nominal (%)<input name="rate" class="input-box" type="number" min="0" max="100" step="any" value="5"></label>
+      <label>Tasa anual nominal de ejemplo (%)<input name="rate" class="input-box" type="number" min="0" max="100" step="any" value="5"></label>
       <label>Plazo en años<input name="years" class="input-box" type="number" min="1" max="60" value="5"></label>
       <label>Frecuencia de aporte<select name="deposits" class="input-box">${frequency}</select></label>
       <label>Capitalización<select name="compounding" class="input-box">${frequency}</select><small class="txt-sec field-note">Si eliges mensual, el interés se suma al saldo cada mes.</small></label>
@@ -114,13 +115,17 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
     }[projection.deposits];
     const result = projectInterest(projection);
     get('interestChart').hidden = !result.contributed;
+    get('interestAnnual').hidden = !result.contributed;
+    get('interestAnnualRows').innerHTML = `<table><thead><tr><th>Año</th><th>Aportado</th><th>Interés estimado</th><th>Total estimado</th></tr></thead><tbody>
+      ${result.points.slice(1).map(point => `<tr><th>${decimal.format(point.year)}</th><td>${fmtMoney(point.contributed)}</td>
+        <td>${fmtMoney(point.total - point.contributed)}</td><td>${fmtMoney(point.total)}</td></tr>`).join('')}</tbody></table>`;
     if (!result.contributed) {
       get('interestResults').textContent = 'Ingresa un monto para ver la proyección.';
       return;
     }
     get('interestResults').innerHTML = `<span>Monto final estimado</span><strong>${fmtMoney(result.total)}</strong>
-      <div class="design-interest-breakdown"><span>Aportes <b>${fmtMoney(result.contributed)}</b></span>
-      <span>Intereses <b>${fmtMoney(result.interest)}</b></span></div>`;
+      <div class="design-interest-breakdown"><span>Tu capital y aportes <b>${fmtMoney(result.contributed)}</b></span>
+      <span>Interés estimado <b>${fmtMoney(result.interest)}</b></span></div>`;
     get('interestChart').innerHTML = `<div role="img" aria-label="Aportes ${fmtMoney(result.contributed)} más interés ${fmtMoney(result.interest)}">
       <span style="width:${result.total ? result.contributed / result.total * 100 : 0}%"></span>
     </div><small>Aportes <span>Interés</span></small>`;
@@ -166,7 +171,13 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
     const money = new Intl.NumberFormat('es-CR', { style: 'currency', currency: currency.value });
     positionOutput.innerHTML = `<p>Lotes <strong>${decimal.format(result.lots)}</strong></p>
       <p>Unidades <strong>${decimal.format(result.units)}</strong></p>
-      <p>Dinero en riesgo <strong>${money.format(result.risk)}</strong></p>`;
+      <p>Dinero en riesgo <strong>${money.format(result.risk)}</strong></p>
+      <dl class="moni-review-totals">
+        <div><dt>Stop en pips</dt><dd>${decimal.format(readNumber(stopPips.value))}</dd></div>
+        <div><dt>Variación de precio por pip (USD)</dt><dd>${decimal.format(readNumber(pipSize.value))}</dd></div>
+        <div><dt>Tamaño del contrato</dt><dd>${decimal.format(readNumber(unitsPerLot.value))} unidades por lote</dd></div>
+        ${conversionField.disabled ? '' : `<div><dt>Tipo de cambio ingresado</dt><dd>1 USD = ${decimal.format(readNumber(conversionField.value))} ${currency.value}</dd></div>`}
+      </dl><p class="txt-sec">Verifica las especificaciones de tu bróker. El cálculo usa el riesgo teórico sin comisiones ni deslizamiento.</p>`;
   });
   position.addEventListener('input', event => {
     const { balance, riskInput, riskMode, stopPips, pipSize, unitsPerLot } = position.elements;
@@ -177,7 +188,7 @@ export function createView({ computeDistribution, fmtMoney, parseNum, saveState,
     }
     resetPosition();
   });
-  position.elements.currency.addEventListener('change', updatePositionCurrency);
+  position.elements.currency.addEventListener('change', () => { updatePositionCurrency(); resetPosition(); });
   updatePositionInstrument();
   updatePositionCurrency();
 

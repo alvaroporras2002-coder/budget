@@ -1,3 +1,5 @@
+import { formatDate } from '../domain/calendar.js';
+import { computeDistribution as distribute } from '../domain/budget.js';
 import { editAmount } from '../domain/format.js?v=fondo-emergencia';
 import { extraTargets } from '../domain/extras.js';
 import { icon } from '../components/icons.js';
@@ -31,6 +33,10 @@ export const markup = `
       <button type="button" class="segmented-btn" data-strategy="manual">Manual</button>
     </div>
     <div id="extraManualInputs" class="glass-card p-14" hidden></div>
+    <p id="extraPeriodLabel" class="txt-sec"></p>
+    <details class="glass-card p-16"><summary>Por qué este reparto</summary>
+      <p id="extraWhyText" class="txt-sec"></p><div id="extraAfter"></div>
+    </details>
     <div id="extraBreakdownList" class="glass-card row-list"></div>
     <p id="extraStrategySubtitle" class="txt-sec"></p>
   </section>
@@ -44,6 +50,28 @@ export function createView({ computeDistribution, computeExtraPlan, allocateExtr
   function renderExtrasView() {
     const dist = computeDistribution();
     const plan = computeExtraPlan(dist);
+    document.getElementById('extraPeriodLabel').textContent = `Período: ${formatDate(dist.period.start)} – ${formatDate(dist.period.end)}`;
+    const explanations = {
+      smart: 'Primero cubre el faltante de los gastos fijos. El resto usa los porcentajes de la estrategia.',
+      wealth: 'Envía 70 % a ahorro y metas y 30 % a sobres variables.',
+      debt: dist.activeDebts.length ? 'Envía 75 % a deudas y 25 % a ahorro y metas.' : 'Envía el total a ahorro y metas.',
+      manual: 'Las cifras vienen de tu reparto manual.'
+    };
+    document.getElementById('extraWhyText').textContent = explanations[state.extraDraft.strategy] +
+      (state.extraDraft.strategy === 'manual' ? '' : ' Dentro de cada grupo, MONI divide el monto según el peso de cada sobre y redondea a la unidad de la moneda.');
+    function renderAfter() {
+      const { allocations, remaining } = allocateExtra(dist);
+      const node = document.getElementById('extraAfter');
+      if (remaining) { node.textContent = 'Completa el reparto para ver la asignación de los sobres.'; return; }
+      const projected = distribute({ ...state, history: [...state.history, {
+        kind: 'extra', extraPeriodKey: dist.period.key, income: state.extraDraft.amount, allocations
+      }] }, dist.period);
+      node.innerHTML = '<p>Asignación actual → con el extra</p>' + extraTargets(dist).map(item =>
+        `<div class="history-detail-row"><span>${esc(item.name)}</span><strong>${fmtMoney(dist.amounts[item.key] || 0)} → ${fmtMoney(projected.amounts[item.key] || 0)}</strong></div>`).join('') +
+        allocations.filter(row => row.coversFixed || row.key === 'unassigned').map(row =>
+          `<p class="txt-sec">${row.coversFixed ? 'Cubre una reserva existente' : 'Sin asignar'} · ${esc(row.name)} · ${fmtMoney(row.amount)}</p>`).join('');
+    }
+    renderAfter();
 
     const amtIn = document.getElementById('extraAmountInput');
     if (document.activeElement !== amtIn) amtIn.value = state.extraDraft.amount > 0 ? fmtInput(state.extraDraft.amount) : '';
@@ -93,6 +121,7 @@ export function createView({ computeDistribution, computeExtraPlan, allocateExtr
         field.setCustomValidity(amount === null ? 'Ingresa un monto válido.' : '');
         if (amount !== null) state.extraDraft.manual[field.dataset.envelope] = amount;
         updateRemaining();
+        renderAfter();
         saveState();
       };
       manualInputs.onclick = event => {

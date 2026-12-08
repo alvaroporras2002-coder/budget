@@ -1,6 +1,7 @@
 import { editAmount, fmtInput, parseNum } from '../domain/format.js?v=fondo-emergencia';
 import { todayDate } from '../domain/calendar.js';
-import { expenseCategories, normalizeExpense } from '../domain/expenses.js';
+import { goalTransfersForPeriod } from '../domain/budget.js';
+import { expenseCategories, expensesForPeriod, normalizeExpense } from '../domain/expenses.js';
 
 export const expenseMarkup = `
   <p id="addExpenseHint" class="txt-sec" aria-live="polite" hidden></p>
@@ -27,6 +28,7 @@ export const expenseMarkup = `
         <input class="input-box" id="expenseNote" type="text" maxlength="90" placeholder="Ej. Supermercado" />
       </label>
       </details>
+      <output id="expenseBalancePreview" class="txt-sec" aria-live="polite"></output>
       <div class="expense-actions">
         <button type="button" class="btn-secondary txt-red" id="deleteExpenseBtn" hidden>Eliminar</button>
         <button type="submit" class="btn-primary">Guardar gasto</button>
@@ -61,6 +63,23 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
       field.setCustomValidity(value === null || value > 999999999999 ? 'Ingresa un monto válido.' : '');
     });
   }
+
+  function previewBalance() {
+    const dist = computeDistribution();
+    const category = categoryField.value;
+    const allocated = dist.amounts[category];
+    const preview = get('expenseBalancePreview');
+    if (!Number.isFinite(allocated)) { preview.textContent = ''; return; }
+    const used = expensesForPeriod(state.expenses, dist.period).byCategory[category] || 0;
+    const old = state.expenses.find(entry => entry.id === editingId && entry.category === category);
+    const marked = dist.paidByEnvelope[category] || 0;
+    const transfers = goalTransfersForPeriod(state.history, dist.period)[category] || 0;
+    const before = allocated - Math.max(marked, used) - transfers;
+    const after = allocated - Math.max(marked, used - (old?.amount || 0) + parseNum(amount.value, state.currency)) - transfers;
+    preview.textContent = `Disponible en el sobre: ${fmtMoney(before)} → ${fmtMoney(after)}`;
+  }
+  categoryField.addEventListener('change', previewBalance);
+  amount.addEventListener('input', previewBalance);
 
   function applyPrincipal(expense, direction) {
     const debt = state.debts.find(item => item.id === expense?.debtId);
@@ -100,6 +119,7 @@ export function createExpenseLog({ state, computeDistribution, fmtMoney, saveSta
     get('expenseDialogTitle').textContent = expense ? 'Editar gasto' : 'Registrar gasto';
     remove.hidden = !expense;
     remove.textContent = 'Eliminar';
+    previewBalance();
     dialog.showModal();
   }
 
